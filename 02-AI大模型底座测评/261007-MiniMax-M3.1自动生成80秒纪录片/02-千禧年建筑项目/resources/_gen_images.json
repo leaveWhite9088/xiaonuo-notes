@@ -1,0 +1,64 @@
+{
+  "requests": [
+    {
+      "prompt": "Late 1990s Chinese city architecture, Y2K era: a vast glass-domed atrium lobby with polished stainless steel railings and blue-green tinted glazing, chrome columns, glossy stone floor reflecting the dome, a few people in silhouette for scale. Golden hour warm sunlight raking through the dome. Photographic, 35mm film look, subtle grain, optimistic futurist mood, nostalgic.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_01_dome_atrium"
+    },
+    {
+      "prompt": "Late 1990s Chinese residential tower clad in curved brushed stainless steel panels and blue reflective curtain wall, rounded corners, deep window reveals, low angle looking up into a clear sky. Warm sunset light, photographic, 35mm film grain, nostalgic optimistic Y2K architecture.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_02_steel_curve"
+    },
+    {
+      "prompt": "Close-up of a late 1990s building crown shaped like a flying saucer: a wide saucer-like observation deck with ribbed metallic underside and a blue glass band, perched on a cylindrical white clad shaft, against a deep blue sky. Low angle, warm golden light on the metal, photographic, 35mm grain, retro-futurist.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_03_saucer_crown"
+    },
+    {
+      "prompt": "Extreme low angle looking straight up a late 1990s office tower: blue-green coated glass curtain wall converging to a vanishing point, horizontal stainless steel banding, a conical metal spire with antenna at the top, bright sky with thin clouds. Warm light, photographic, 35mm film grain, Y2K optimism.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_04_spire_upward"
+    },
+    {
+      "prompt": "Late 1990s shopping mall atrium seen from below: a ribbed white vaulted ceiling with a circular skylight ring, pastel coloured glass panels in turquoise and amber, chrome escalators, glossy floor, soft diffused daylight. Photographic, 35mm grain, warm nostalgic commercial architecture of the millennium decade.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_05_mall_atrium"
+    },
+    {
+      "prompt": "A rooftop terrace of a late 1990s tower at golden hour: a cluster of white parabolic satellite dishes and thin antenna masts against a warm orange and deep blue gradient sky, chrome railing, a cylindrical stair penthouse with a saucer roof. Photographic, 35mm film grain, nostalgic retro-futurist.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_06_rooftop_dishes"
+    },
+    {
+      "prompt": "Late 1990s Chinese street corner at dusk: a postmodern building with red ceramic tiled pitched roofs, cream stone cladding, a cylindrical corner turret with a conical blue roof, big neon signage glowing warm red and cyan, wet asphalt reflections. Photographic, 35mm film grain, nostalgic Y2K urban nightscape.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_07_neon_dusk"
+    },
+    {
+      "prompt": "A late 1990s enclosed skybridge: a white tubular steel and glass corridor with rounded ends spanning between two buildings against an open sky, chrome handrails, curved glazing, seen from below at an angle. Warm late afternoon light, photographic, 35mm film grain, optimistic Y2K megastructure.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_08_skybridge"
+    },
+    {
+      "prompt": "A late 1990s building facade of stacked circular and semicircular volumes clad in white glazed ceramic tile, with ribbon windows following the curves, against a vivid blue sky with clouds. Strong warm sunlight, photographic, 35mm film grain, post-modern millennium architecture.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_09_tile_curves"
+    },
+    {
+      "prompt": "Late 1990s mixed-use complex at golden hour: cream stone volumes with red tiled mansard roofs, a large blue-green glass barrel vault, chrome canopies, palm trees and a paved plaza, long warm shadows. Photographic, 35mm film grain, nostalgic optimistic architecture of the year 2000.",
+      "aspect_ratio": "16:9",
+      "resolution": "2K",
+      "output_file": "y2k_10_golden_complex"
+    }
+  ]
+}

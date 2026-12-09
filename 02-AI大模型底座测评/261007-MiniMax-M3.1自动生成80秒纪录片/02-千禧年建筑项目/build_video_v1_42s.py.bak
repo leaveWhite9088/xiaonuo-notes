@@ -1,0 +1,887 @@
+# -*- coding: utf-8 -*-
+"""
+千禧年建筑 · 复古温暖 Y2K 短片
+================================
+
+用 resources/图片素材 里的 7 张实拍照片 + 纯代码生成的千禧年视觉元素
+(铬金属字、地平线网格、胶片颗粒、光晕、暗角、扫描线),合成一支约 42 秒的
+横版短片,讲述千禧年建筑的风格词汇与文化寓意。
+
+管线:
+    调色/光晕(每镜头一次)  ->  Ken Burns 裁切推拉  ->  转场混合
+    ->  字幕图层(每镜头一次,按帧做位移与淡入淡出)  ->  逐帧颗粒/暗角/漏光
+    ->  多进程渲染 JPEG 帧  ->  ffmpeg (libx264) 封装
+
+运行:
+    python build_video.py                 # 完整渲染
+    python build_video.py --preview 4.0   # 只渲染前 4 秒,快速验证
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+from multiprocessing import Pool
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+# --------------------------------------------------------------------------
+# 基础参数
+# --------------------------------------------------------------------------
+W, H, FPS = 1920, 1080, 30
+DURATION = 42.4
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+ASSET_DIR = os.path.join(ROOT, "resources", "图片素材")
+OUT_DIR = os.path.join(ROOT, "output")
+TMP_DIR = os.path.join(OUT_DIR, "_frames")
+FINAL_NAME = "千禧年建筑_Y2K_42s.mp4"
+
+# 千禧年调色板:冷铬银 + 暖琥珀
+P = {
+    "night": (9, 16, 44),
+    "deep": (20, 34, 78),
+    "indigo": (38, 46, 104),
+    "teal": (74, 214, 206),
+    "amber": (255, 176, 92),
+    "amber_deep": (206, 96, 44),
+    "sunset": (233, 118, 82),
+    "cream": (253, 243, 226),
+    "ink": (8, 11, 24),
+}
+
+FONT_SONG = r"C:\Windows\Fonts\STZHONGS.TTF"     # 华文中宋 —— 主标题
+FONT_HEI_B = r"C:\Windows\Fonts\msyhbd.ttc"      # 微软雅黑 Bold —— 小标题
+FONT_HEI = r"C:\Windows\Fonts\msyh.ttc"          # 微软雅黑 —— 正文
+FONT_KAI = r"C:\Windows\Fonts\simkai.ttf"        # 楷体 —— 点睛句
+FONT_DISPLAY = r"C:\Windows\Fonts\bahnschrift.ttf"  # 几何数字 / 拉丁
+
+F_EASE = lambda t: t * t * (3 - 2 * t)          # noqa: E731  smoothstep
+
+# --------------------------------------------------------------------------
+# 字体与文字排版
+# --------------------------------------------------------------------------
+_font_cache: dict = {}
+
+
+def font(path: str, size: int, variation: str | None = None):
+    key = (path, size, variation)
+    f = _font_cache.get(key)
+    if f is None:
+        f = ImageFont.truetype(path, size)
+        if variation:
+            try:
+                f.set_variation_by_name(variation)
+            except Exception:
+                pass
+        _font_cache[key] = f
+    return f
+
+
+_scratch = ImageDraw.Draw(Image.new("L", (8, 8)))
+
+
+def vgradient(size, stops) -> Image.Image:
+    """stops = [(pos0..1, (r,g,b)), ...] 竖直线性渐变。"""
+    w, h = size
+    ys = np.linspace(0.0, 1.0, h, dtype=np.float32)
+    pos = np.array([s[0] for s in stops], np.float32)
+    cols = np.array([s[1] for s in stops], np.float32)
+    out = np.zeros((h, 3), np.float32)
+    for c in range(3):
+        out[:, c] = np.interp(ys, pos, cols[:, c])
+    return Image.fromarray(np.repeat(out[:, None, :], w, axis=1).astype(np.uint8))
+
+
+def _draw_into(tile: Image.Image, text: str, fnt, tracking: float, xy, fill) -> None:
+    """单段绘制(整段一次,保留字偶距);需要字距时走 _draw_segments。"""
+    ImageDraw.Draw(tile).text(xy, text, font=fnt, fill=fill)
+
+
+def is_cjk(ch: str) -> bool:
+    o = ord(ch)
+    return (0x2E80 <= o <= 0x9FFF) or (0xFF00 <= o <= 0xFFEF) or (0x3000 <= o <= 0x303F)
+
+
+def split_runs(text: str):
+    """按 中英文 切分,让数字/拉丁走几何体、中文走黑体,基线一致。"""
+    runs, cur, cur_cjk = [], "", None
+    for ch in text:
+        c = is_cjk(ch)
+        if cur_cjk is None or c == cur_cjk:
+            cur += ch
+            cur_cjk = c
+        else:
+            runs.append((cur, cur_cjk))
+            cur, cur_cjk = ch, c
+    if cur:
+        runs.append((cur, cur_cjk))
+    return runs
+
+
+def _measure_segments(segs, tracking: float):
+    w = 0.0
+    top, bot = 10 ** 6, 0
+    for txt, fnt in segs:
+        if tracking == 0:
+            w += _scratch.textlength(txt, font=fnt)
+        else:
+            for ch in txt:
+                w += _scratch.textlength(ch, font=fnt) + tracking
+        if tracking:
+            w -= tracking
+        box = _scratch.textbbox((0, 0), txt, font=fnt)
+        top, bot = min(top, box[1]), max(bot, box[3])
+    return max(0.0, w), bot - top, top
+
+
+def _draw_segments(tile: Image.Image, segs, tracking: float, xy, fill) -> None:
+    d = ImageDraw.Draw(tile)
+    x, y = xy
+    for txt, fnt in segs:
+        if tracking == 0:
+            d.text((x, y), txt, font=fnt, fill=fill)
+            x += _scratch.textlength(txt, font=fnt)
+            continue
+        for ch in txt:
+            d.text((x, y), ch, font=fnt, fill=fill)
+            x += _scratch.textlength(ch, font=fnt) + tracking
+        x -= tracking
+
+
+def add_text(layer: Image.Image, text: str, fnt, anchor="lt", pos=(0, 0),
+             tracking=0.0, fill=(255, 255, 255, 255), chrome=None,
+             outline=None, outline_w=3, shadow=(6, 3, 0, 120),
+             glow=None, glow_radius=22, glow_alpha=150, opacity=1.0,
+             latin_font=None) -> None:
+    """在 RGBA 图层上叠加一段文字,支持描边/阴影/辉光/铬金渐变填充/字距。
+    传入 latin_font 时,数字与拉丁字母自动改用该字体(中英混排)。"""
+    if not text:
+        return
+    if latin_font is not None:
+        segs = []
+        for run, cjk in split_runs(text):
+            segs.append((run, fnt if cjk else latin_font))
+    else:
+        segs = [(text, fnt)]
+    tw, th, toff = _measure_segments(segs, tracking)
+    pad = int(max(glow_radius, outline_w * 2, 6)) + max(0, shadow[1]) + 6
+    size = (int(math.ceil(tw)) + pad * 2, th + pad * 2)
+    tile = Image.new("RGBA", size, (0, 0, 0, 0))
+    _draw_segments(tile, segs, tracking, (pad, pad - toff), (255, 255, 255, 255))
+    alpha = tile.split()[3]
+
+    # 描边:膨胀的 alpha 减去本体
+    if outline and outline_w > 0:
+        k = outline_w * 2 + 1
+        grown = alpha.filter(ImageFilter.MaxFilter(min(k, 9)))
+        if k > 9:  # 更大描边再叠一次
+            grown = grown.filter(ImageFilter.MaxFilter(9))
+        ring = ImageChops.subtract(grown, alpha)
+        ol = Image.new("RGBA", size, outline[:3] + (0,))
+        ol.putalpha(ring.point(lambda v: int(v * outline[3] / 255)))
+        layer.alpha_composite(ol, _anchor_xy(anchor, pos, size, (W, H)))
+
+    if shadow and shadow[3] > 0:
+        sl = Image.new("RGBA", size, shadow[:3] + (0,))
+        sa = alpha.point(lambda v: int(v * shadow[3] / 255))
+        sl.putalpha(sa)
+        layer.alpha_composite(sl, _anchor_xy(anchor, pos, size, (W, H), (shadow[0], shadow[1])))
+
+    if glow and glow_alpha > 0:
+        gl = Image.new("RGBA", size, glow[:3] + (0,))
+        ga = alpha.filter(ImageFilter.GaussianBlur(glow_radius))
+        gl.putalpha(ga.point(lambda v: int(v * glow_alpha / 255)))
+        layer.alpha_composite(gl, _anchor_xy(anchor, pos, size, (W, H)))
+
+    body = Image.new("RGBA", size, (0, 0, 0, 0))
+    if chrome:
+        grad = vgradient(size, chrome).convert("RGBA")
+        grad.putalpha(alpha)
+        body = grad
+    else:
+        body.paste(fill[:3] + (0,), (0, 0, size[0], size[1]))
+        body.putalpha(alpha)
+    if opacity < 1.0:
+        body.putalpha(body.split()[3].point(lambda v: int(v * opacity)))
+    layer.alpha_composite(body, _anchor_xy(anchor, pos, size, (W, H)))
+
+
+def _anchor_xy(anchor, pos, tile_size, canvas, offset=(0, 0)) -> tuple[int, int]:
+    x, y = pos
+    tw, th = tile_size
+    cw, ch = canvas
+    if "l" in anchor:
+        px = x
+    elif "r" in anchor:
+        px = x - tw
+    else:
+        px = x - tw / 2
+    if "t" in anchor:
+        py = y
+    elif "b" in anchor:
+        py = y - th
+    else:
+        py = y - th / 2
+    return int(px + offset[0]), int(py + offset[1])
+
+
+# --------------------------------------------------------------------------
+# 影像调色:复古暖调 + 高光晕散
+# --------------------------------------------------------------------------
+def _luma(a: np.ndarray) -> np.ndarray:
+    return a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
+
+
+def warm_grade(a: np.ndarray) -> np.ndarray:
+    """float32 HxWx3,0..1 -> 复古暖调。抬黑、暖高光、S 曲线、提饱和、高光滚降。"""
+    lum = _luma(a)
+    # 高光滚降:0.85 以上渐近,让天空奶油化而不是死白
+    over = a > 0.85
+    a = np.where(over, a / (1.0 + (a - 0.85) * 0.92), a)
+    # 分离色调:暗部偏暖褐,亮部偏琥珀
+    t = np.clip(_luma(a), 0, 1)[..., None]
+    shadow_tint = np.array([1.03, 0.985, 0.955], np.float32)
+    high_tint = np.array([1.055, 1.005, 0.918], np.float32)
+    a = a * (shadow_tint + (high_tint - shadow_tint) * t)
+    # 抬黑(胶片褪黑)+ 暖雾
+    a = a * 0.965 + np.array([0.022, 0.011, 0.004], np.float32)
+    # 对比 S 曲线
+    a = np.clip((a - 0.5) * 1.13 + 0.5, 0, 1)
+    # 饱和
+    lum = _luma(a)[..., None]
+    a = np.clip(lum + (a - lum) * 1.14, 0, 1)
+    return a
+
+
+def make_halation(graded: np.ndarray) -> Image.Image:
+    """高光溢出(胶片光晕),暖橙色,bloom 后返回 uint8 供 screen 叠加。"""
+    hi = np.clip((_luma(graded) - 0.66) / 0.34, 0, 1) ** 1.6
+    small = Image.fromarray((hi * 255).astype(np.uint8))
+    sw, sh = small.size
+    small = small.resize((max(8, sw // 4), max(8, sh // 4)), Image.BILINEAR)
+    blur = small.filter(ImageFilter.GaussianBlur(4.2)).resize((sw, sh), Image.BILINEAR)
+    g = np.asarray(blur, np.float32) / 255.0
+    warm = np.array([1.0, 0.52, 0.26], np.float32)
+    out = np.clip(g[..., None] * warm * 0.55, 0, 1)
+    return Image.fromarray((out * 255).astype(np.uint8))
+
+
+VIGNETTE_CACHE: dict = {}
+
+
+def vignette_mask() -> np.ndarray:
+    if "m" not in VIGNETTE_CACHE:
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        cx, cy = W / 2, H / 2
+        r = np.sqrt(((xx - cx) / cx) ** 2 + ((yy - cy) / cy) ** 2) / 1.414
+        v = 1.0 - 0.34 * np.clip((r - 0.34) / 0.66, 0, 1) ** 1.7
+        VIGNETTE_CACHE["m"] = v.astype(np.float32)
+    return VIGNETTE_CACHE["m"]
+
+
+# --------------------------------------------------------------------------
+# 程序化背景:地平线网格(千禧年 / vaporwave 母题)
+# --------------------------------------------------------------------------
+GW, GH = 640, 360
+
+
+def render_grid_bg(t: float, warm: float = 1.0) -> Image.Image:
+    """t 为秒数。返回低分辨率背景(会被放大,柔焦反而更像当年)。"""
+    hy = GH * 0.50
+    yy, xx = np.mgrid[0:GH, 0:GW].astype(np.float32)
+    vx = GW * 0.5
+
+    # --- 天空渐变:深靛蓝 -> 暖琥珀 -> 暮紫
+    pos = np.array([0.00, 0.24, 0.42, 0.49, 0.505, 0.53, 0.72, 1.00], np.float32)
+    sky = np.array([
+        [16, 22, 58], [34, 42, 104], [104, 72, 130], [215, 128, 88],
+        [252, 186, 120], [158, 84, 66], [74, 42, 66], [38, 22, 40],
+    ], np.float32)
+    grad = np.stack([np.interp(yy, pos, sky[:, c]) for c in range(3)], axis=-1)
+
+    below = yy > hy
+    # --- 太阳:暖色圆盘,下半部开横向缝隙
+    sr = GH * 0.145
+    scy = hy - sr * 0.22
+    d = np.sqrt((xx - vx) ** 2 + (yy - scy) ** 2)
+    disc = np.clip((sr - d) / 3.0, 0, 1)
+    sun_col = np.array([1.0, 0.72, 0.42], np.float32)
+    sun_hi = np.array([1.0, 0.93, 0.72], np.float32)
+    sun = disc[..., None] * (sun_col + (sun_hi - sun_col) * np.clip((scy + sr - yy) / (2 * sr), 0, 1)[..., None])
+    gaps = 1.0
+    for i in range(5):
+        gy = scy + sr * (0.34 + i * 0.15)
+        gaps *= 1.0 - 0.90 * np.clip(1 - np.abs(yy - gy) / (0.8 + i * 0.35), 0, 1)
+    sun *= gaps[..., None]
+    grad = grad * (1 - sun * 0.92) + sun * 255.0 * 0.98
+    glow = np.clip(1 - d / (sr * 3.2), 0, 1) ** 2.6
+    grad = grad + glow[..., None] * np.array([58, 30, 10], np.float32)
+
+    # --- 星星
+    rng = np.random.default_rng(20000101)
+    sx = rng.random(190).astype(np.float32) * GW
+    sy = rng.random(190).astype(np.float32) * hy * 0.86
+    tw = 0.55 + 0.45 * np.sin(t * (1.1 + rng.random(190) * 2.4))
+    stars = np.zeros((GH, GW), np.float32)
+    for i in range(len(sx)):
+        x0, y0 = int(sx[i]), int(sy[i])
+        if 0 <= x0 < GW - 1 and 0 <= y0 < GH - 1:
+            stars[y0, x0] = tw[i]
+    stars = np.asarray(
+        Image.fromarray((stars * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6)),
+        np.float32) / 255.0
+
+    # --- 地平线网格(透视。线宽按屏幕空间自适应,否则近地平线会走样成射线)
+    A = GH - hy
+    dy = np.maximum(yy - hy, 1.0)
+
+    # 纵向线:向消失点收敛,并随时间向外移动
+    sc = 1.0 / dy
+    wx = (xx - vx) * sc * 0.42 - t * 0.10
+    dvx = np.abs(((wx + 0.5) % 1.0) - 0.5)
+    wvx = np.clip(1.15 / np.maximum(0.42 * sc, 1e-6), 0.026, 0.42)
+    vlines = np.exp(-(dvx / wvx) ** 2)
+
+    # 横向线:A/dy 落在整数带内即是一条线
+    zz = A / dy - t * 0.85
+    dvz = np.abs(((zz + 0.5) % 1.0) - 0.5)
+    spacing = A / np.maximum(zz * zz, 1e-6)
+    wvz = np.clip(1.15 / np.maximum(spacing, 1e-6), 0.030, 0.42)
+    hlines = np.exp(-(dvz / wvz) ** 2)
+
+    fade = F_EASE(np.clip((yy - hy) / (GH * 0.13), 0, 1))
+    fade *= np.clip((GH - 1.5 - yy) / 5.0, 0, 1)
+    depth = np.clip(1.0 - (yy - hy) / (GH * 2.4), 0.28, 1.0)   # 近处地面收敛,别糊成一片
+    grid = np.clip(hlines + vlines, 0, 1.5) * fade * below * depth
+
+    gl = Image.fromarray((np.clip(grid, 0, 1) * 255).astype(np.uint8))
+    gblur = np.asarray(gl.filter(ImageFilter.GaussianBlur(1.7)), np.float32) / 255.0
+    gsharp = np.asarray(gl, np.float32) / 255.0
+
+    out = grad
+    # 地平线亮线
+    hl = np.clip(1 - np.abs(yy - hy) / 1.3, 0, 1) * np.clip(1 - np.abs(xx - vx) / (GW * 0.85), 0, 1) ** 2
+    out = out + hl[..., None] * np.array([44, 32, 17], np.float32)
+    out = out + stars[..., None] * np.array([190, 200, 225], np.float32)
+    # 网格:青绿只作点缀,暖调才是主角
+    grid_col = np.array([96, 198, 196], np.float32)
+    out = out + (gblur * 0.14 + gsharp * 0.40)[..., None] * grid_col * warm
+    # 地平线附近的暖雾,把网格"化"进夕阳里
+    haze = np.clip(1 - np.abs(yy - hy) / (GH * 0.16), 0, 1) ** 1.8
+    out = out * (1 - haze[..., None] * 0.55) + haze[..., None] * np.array([236, 158, 104], np.float32) * 0.55
+    out = np.clip(out, 0, 255)
+    return Image.fromarray(out.astype(np.uint8))
+
+
+# --------------------------------------------------------------------------
+# Ken Burns 裁切
+# --------------------------------------------------------------------------
+def kb_box(sw: int, sh: int, focus, t01: float, z0: float, z1: float,
+           pan0: float = 0.0, pan1: float = 0.0, rise0: float = 0.0, rise1: float = 0.0):
+    target = W / H
+    e = F_EASE(np.clip(t01, 0, 1))
+    z = z0 + (z1 - z0) * e
+    if sw / sh > target:
+        vh = sh
+        vw = vh * target
+    else:
+        vw = sw
+        vh = vw / target
+    vw /= z
+    vh /= z
+    fx = focus[0] + pan0 + (pan1 - pan0) * e
+    fy = focus[1] + rise0 + (rise1 - rise0) * e
+    cx = fx * sw
+    cy = fy * sh
+    left = min(max(cx - vw / 2, 0), sw - vw)
+    top = min(max(cy - vh / 2, 0), sh - vh)
+    return (int(round(left)), int(round(top)),
+            int(round(min(left + vw, sw))), int(round(min(top + vh, sh))))
+
+
+# --------------------------------------------------------------------------
+# 镜头表
+# --------------------------------------------------------------------------
+# 转场: (类型, 时长) —— dissolve 交叉溶解 / flash 白闪 / chroma 色散溶解
+SHOTS = [
+    dict(id="open", bg="grid", t=0.0, dur=4.2, trans=("cut", 0.0),
+         grid_phase=0.0),
+
+    dict(id="style", img="4b5ce1c300", t=4.2, dur=5.6, trans=("flash", 0.42),
+         focus=(0.50, 0.34), z=(1.02, 1.16), pan=(0.02, -0.03), rise=(0.05, -0.05),
+         shake=1.6, ca=0,
+         text=dict(anchor="l", x=132, kicker="壹 · 风格  /  STYLE",
+                   title="先把未来造出来",
+                   body="1990 年代末,没有人知道 2000 年长什么样,\n却已经开始动手建造它。",
+                   note="建筑是那个年代最直接的一封未来日记。")),
+
+    dict(id="form", img="60a4a593f0", t=9.8, dur=5.6, trans=("dissolve", 0.5),
+         focus=(0.50, 0.20), z=(1.04, 1.14), pan=(0.0, 0.02), rise=(-0.02, 0.06),
+         shake=1.2, ca=0,
+         text=dict(anchor="l", x=132, kicker="贰 · 造型  /  FORM",
+                   title="飞行器的隐喻",
+                   body="飞碟形观景台 · 收束的天线 · 锥形塔顶",
+                   note="房子不只要站得稳,还要看起来正在起飞。")),
+
+    dict(id="mat", img="035da7d108", t=15.4, dur=5.6, trans=("dissolve", 0.5),
+         focus=(0.52, 0.42), z=(1.14, 1.30), pan=(0.02, -0.03), rise=(-0.02, -0.07),
+         shake=1.4, ca=0,
+         text=dict(anchor="l", x=132, kicker="叁 · 材料  /  MATERIAL",
+                   title="金属与釉面",
+                   body="不锈钢 · 镀膜玻璃 · 彩色釉面砖 · 亚克力灯箱",
+                   note="机器的皮肤,也是那个年代最贵的自信。")),
+
+    dict(id="patch", img="a4f6d5bcf0", t=21.0, dur=5.6, trans=("flash", 0.42),
+         focus=(0.58, 0.40), z=(1.02, 1.15), pan=(-0.02, 0.03), rise=(0.04, -0.04),
+         shake=1.2, ca=0,
+         text=dict(anchor="l", x=132, kicker="肆 · 拼贴  /  COLLAGE",
+                   title="后现代拼贴",
+                   body="红色坡屋顶 · 圆窗 · 券拱与塔楼",
+                   note="老符号和新材料缝在一起,就叫“新千年”。")),
+
+    dict(id="vol", img="db0b023487", t=26.6, dur=4.2, trans=("dissolve", 0.45),
+         focus=(0.66, 0.36), z=(1.03, 1.12), pan=(0.02, -0.03), rise=(0.03, -0.03),
+         shake=1.2, ca=0,
+         text=dict(anchor="l", x=132, kicker="伍 · 体量  /  VOLUME",
+                   title="圆,与方",
+                   body="弧线 · 穹顶 · 退台 · 旋转",
+                   note="所有曲线都在宣告:方盒子时代结束了。")),
+
+    dict(id="land", img="d5174be29", t=30.8, dur=4.4, trans=("dissolve", 0.45),
+         focus=(0.50, 0.28), z=(1.02, 1.12), pan=(0.0, 0.02), rise=(-0.02, 0.04),
+         shake=1.3, ca=0,
+         text=dict(anchor="l", x=132, kicker="陆 · 地标  /  ICON",
+                   title="招牌比楼更高",
+                   body="广告牌就是宣言,高度就是信仰",
+                   note="一栋楼,替一整座城市相信未来。")),
+
+    dict(id="bug", img="f9783e349f", t=35.2, dur=3.8, trans=("dissolve", 0.45),
+         focus=(0.42, 0.42), z=(1.02, 1.10), pan=(0.03, -0.02), rise=(0.03, -0.02),
+         shake=1.0, ca=0, side="r", x=132,
+         text=dict(anchor="r", x=W - 132, kicker="柒 · 寓意  /  THE SYMBOL",
+                   title="千年虫的虚惊",
+                   body="1999.12.31  全世界屏住呼吸\n2000.01.01  什么也没有发生",
+                   note="这些造型,成了那场虚惊唯一的纪念碑。")),
+
+    dict(id="outro", bg="grid", t=39.0, dur=3.4, trans=("dissolve", 0.7),
+         grid_phase=140.0),
+]
+
+
+def shot_at(t: float):
+    for i, s in enumerate(SHOTS):
+        if s["t"] <= t < s["t"] + s["dur"]:
+            return i, s
+    return len(SHOTS) - 1, SHOTS[-1]
+
+
+# --------------------------------------------------------------------------
+# 字幕图层(每镜头只构建一次)
+# --------------------------------------------------------------------------
+CHROME = [(0.00, (246, 251, 255)), (0.34, (196, 212, 232)),
+          (0.47, (120, 138, 166)), (0.50, (232, 242, 252)),
+          (0.68, (150, 168, 194)), (1.00, (240, 247, 255))]
+
+AMBER = [(0.00, (255, 226, 172)), (0.55, (255, 172, 84)), (1.00, (226, 104, 48))]
+
+
+_SCRIM: dict = {}
+
+
+def scrim_layer(anchor: str = "l") -> Image.Image:
+    """字幕底纹:整幅底部渐深 + 文字所在侧的角落加重,保证任何底图上都读得清。"""
+    key = anchor
+    if key in _SCRIM:
+        return _SCRIM[key]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / W, yy / H
+    if anchor == "l":
+        corner = np.clip(1.0 - u / 0.80, 0, 1) ** 1.45
+    elif anchor == "r":
+        corner = np.clip((u - 0.20) / 0.80, 0, 1) ** 1.45
+    else:  # 居中(网格片头/片尾)
+        corner = np.clip(1.0 - np.abs(u - 0.5) / 0.46, 0, 1) ** 1.30
+    low = np.clip((v - 0.40) / 0.60, 0, 1) ** 1.25
+    a = np.clip(0.60 * corner * (0.30 + 0.70 * low) + 0.30 * low, 0, 0.80)
+    col = np.array([15, 11, 20], np.float32)
+    rgb = np.clip(a[..., None] * col * 3.2, 0, 255).astype(np.uint8)
+    layer = Image.merge("RGBA", (*[Image.fromarray(rgb[:, :, c], "L") for c in range(3)],
+                                 Image.fromarray((a * 255).astype(np.uint8), "L")))
+    _SCRIM[key] = layer
+    return layer
+
+
+def build_text_layer(shot) -> Image.Image:
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    td = shot.get("text")
+    if not td:
+        return layer
+
+    layer.alpha_composite(scrim_layer(td["anchor"]))
+
+    anchor = td["anchor"]
+    al = "l" if anchor == "l" else "r"
+    x = td["x"]
+
+    # 从底部往上堆叠,保证点睛句位置固定、正文行数变化时不打架
+    n = len(td["body"].split("\n"))
+    y_note = H - 112
+    y_body = (y_note - 64) - (n - 1) * 56
+    y_title = y_body - 94
+    y_kicker = y_title - 96
+
+    latin_big = font(FONT_DISPLAY, 36, "SemiBold Condensed")
+    ink_glow = (10, 8, 16)
+
+    add_text(layer, td["kicker"], font(FONT_HEI_B, 27), anchor=al,
+             pos=(x, y_kicker), tracking=7.0, latin_font=font(FONT_DISPLAY, 29, "SemiBold Condensed"),
+             fill=P["amber"] + (238,),
+             glow=(255, 168, 74), glow_radius=13, glow_alpha=115,
+             shadow=(2, 2, 0, 170))
+
+    add_text(layer, td["title"], font(FONT_HEI_B, 78), anchor=al,
+             pos=(x, y_title), tracking=5.0, chrome=CHROME,
+             outline=(9, 14, 32, 215), outline_w=3,
+             shadow=(4, 5, 0, 185),
+             glow=(120, 190, 255), glow_radius=26, glow_alpha=130)
+
+    for i, ln in enumerate(td["body"].split("\n")):
+        add_text(layer, ln, font(FONT_HEI, 35), anchor=al,
+                 pos=(x, y_body + i * 56), tracking=1.2, latin_font=latin_big,
+                 fill=P["cream"] + (246,), shadow=(2, 3, 0, 215),
+                 glow=ink_glow, glow_radius=16, glow_alpha=205)
+
+    add_text(layer, "— " + td["note"], font(FONT_KAI, 34), anchor=al,
+             pos=(x, y_note), tracking=1.5, latin_font=font(FONT_HEI, 34),
+             fill=(255, 216, 172, 244), shadow=(2, 3, 0, 210),
+             glow=ink_glow, glow_radius=15, glow_alpha=195)
+    return layer
+
+
+def build_grid_text_layer(shot) -> Image.Image:
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    is_open = shot["id"] == "open"
+    layer.alpha_composite(scrim_layer("c"))
+    if is_open:
+        add_text(layer, "1999", font(FONT_DISPLAY, 250, "Bold Condensed"),
+                 anchor="c", pos=(W / 2, 452), tracking=26.0, chrome=CHROME,
+                 outline=(10, 16, 40, 190), outline_w=3,
+                 glow=(255, 190, 110), glow_radius=46, glow_alpha=165,
+                 shadow=(6, 8, 0, 120))
+        add_text(layer, "千禧年建筑", font(FONT_SONG, 116), anchor="c", pos=(W / 2, 812),
+                 tracking=26.0, chrome=CHROME,
+                 outline=(10, 16, 40, 175), outline_w=3,
+                 glow=(255, 176, 92), glow_radius=34, glow_alpha=140,
+                 shadow=(5, 6, 0, 130))
+        add_text(layer, "MILLENNIUM ARCHITECTURE  ·  Y2K", font(FONT_DISPLAY, 30, "SemiBold Condensed"),
+                 anchor="c", pos=(W / 2, 976), tracking=13.0,
+                 fill=(214, 240, 240, 226), glow=(70, 214, 206), glow_radius=18, glow_alpha=120)
+    else:
+        add_text(layer, "2026", font(FONT_DISPLAY, 168, "Bold Condensed"),
+                 anchor="c", pos=(W / 2, 404), tracking=20.0, chrome=CHROME,
+                 outline=(10, 16, 40, 180), outline_w=3,
+                 glow=(255, 190, 110), glow_radius=38, glow_alpha=150,
+                 shadow=(5, 6, 0, 120))
+        add_text(layer, "当未来真的到来,它变成了怀旧", font(FONT_SONG, 84),
+                 anchor="c", pos=(W / 2, 748), tracking=7.0, chrome=CHROME,
+                 outline=(10, 16, 40, 170), outline_w=3,
+                 glow=(255, 176, 92), glow_radius=30, glow_alpha=135,
+                 shadow=(4, 5, 0, 130))
+        add_text(layer, "千禧年建筑  ·  一个时代对未来的想象", font(FONT_HEI, 36),
+                 anchor="c", pos=(W / 2, 922), tracking=9.0,
+                 fill=(226, 242, 242, 230), glow=(70, 214, 206), glow_radius=18, glow_alpha=110)
+    return layer
+
+
+# --------------------------------------------------------------------------
+# 全局叠加:页眉/进度条、漏光、颗粒、扫描线
+# --------------------------------------------------------------------------
+FOOTER = None
+
+
+def footer_layer() -> Image.Image:
+    global FOOTER
+    if FOOTER is None:
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        add_text(layer, "Y2K ARCHIVE", font(FONT_DISPLAY, 21, "SemiBold Condensed"),
+                 anchor="lt", pos=(132, 96), tracking=8.0, fill=(255, 210, 158, 180),
+                 shadow=(1, 2, 0, 190), glow=(10, 8, 16), glow_radius=12, glow_alpha=170)
+        add_text(layer, "千禧年档案", font(FONT_HEI, 21), anchor="lt", pos=(132, 126),
+                 tracking=5.0, fill=(230, 238, 248, 150),
+                 shadow=(1, 2, 0, 190), glow=(10, 8, 16), glow_radius=11, glow_alpha=160)
+        d = ImageDraw.Draw(layer)
+        x0, y0, x1 = W - 132 - 196, H - 62, W - 132
+        d.rectangle([x0, y0, x1, y0 + 2], fill=(255, 255, 255, 46))
+        FOOTER = layer
+    return FOOTER
+
+
+def light_leak(size, cx: float, cy: float, r: float, strength: float) -> Image.Image:
+    w, h = size
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    d = np.sqrt(((xx - cx * w) / (r * w)) ** 2 + ((yy - cy * h) / (r * w)) ** 2)
+    a = np.clip(1.0 - d, 0, 1) ** 2.4 * strength
+    col = np.stack([a * 255, a * 150, a * 78], axis=-1)
+    return Image.fromarray(np.clip(col, 0, 255).astype(np.uint8))
+
+
+def grain_field(rng) -> np.ndarray:
+    """半分辨率白噪声上采样 —— 得到约 2px 的颗粒。
+
+    胶片颗粒本身就有有限的颗粒尺寸;全分辨率逐像素白噪声视觉上没有额外收益,
+    却是纯高频噪声,会把 H.264 码率直接顶飞(实测 42 秒能顶到 400MB)。
+    """
+    gh, gw = H // 2, W // 2
+    n = rng.integers(-127, 128, (gh, gw), dtype=np.int16)
+    img = Image.fromarray((n + 128).astype(np.uint8), "L").resize((W, H), Image.BILINEAR)
+    return np.asarray(img, np.int16) - 128
+
+
+def apply_grade_finish(img: Image.Image, t: float, frame_idx: int, rng,
+                       ca: int = 0, scanline: bool = False) -> Image.Image:
+    arr = np.asarray(img, np.int16)
+
+    # 漏光(暖色,从画面右侧/左下缓慢漂移)
+    lx = 0.5 + 0.46 * math.sin(t * 0.19 + 0.7)
+    ly = 0.42 + 0.30 * math.sin(t * 0.27 + 2.1)
+    leak = light_leak((240, 135), lx, ly, 0.62, 0.22 + 0.08 * math.sin(t * 0.5))
+    leak = leak.resize((W, H), Image.BILINEAR)
+    arr = np.clip(arr + (np.asarray(leak, np.int16) - 26), 0, 255)
+
+    # 色散:数码错位质感(仅网格镜头)
+    if ca:
+        out = arr.copy()
+        out[:, :-ca, 0] = arr[:, ca:, 0]
+        out[:, ca:, 2] = arr[:, :-ca, 2]
+        arr = out
+
+    # 暗角
+    arr = (arr * vignette_mask()[..., None]).astype(np.int16)
+
+    # 扫描线(网格镜头)
+    if scanline:
+        sl = np.ones((H, 1), np.float32)
+        sl[::3] = 0.955
+        arr = (arr * sl[:, :, None]).astype(np.int16)
+
+    # 胶片颗粒:暗部更重。幅度控制在 ±5/255 左右(≈ISO 1600),再高就纯属给编码器添堵
+    lum = arr[..., 0] * 0.299 + arr[..., 1] * 0.587 + arr[..., 2] * 0.114
+    k = (1.3 + 3.6 * (1.0 - lum / 255.0)).astype(np.int16)[..., None]
+    arr = arr + (grain_field(rng)[..., None] * k) // 100
+
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+
+# --------------------------------------------------------------------------
+# 单镜头渲染
+# --------------------------------------------------------------------------
+_SHOT_CACHE: dict = {}
+
+
+def resolve_asset(prefix: str) -> str:
+    """素材文件名为 32 位哈希,镜头表里用前 10 位前缀引用。"""
+    hits = sorted(glob.glob(os.path.join(ASSET_DIR, prefix + "*.jpg")))
+    if not hits:
+        raise FileNotFoundError(f"找不到素材前缀 {prefix} (目录 {ASSET_DIR})")
+    return hits[0]
+
+
+def get_shot_resources(shot):
+    sid = shot["id"]
+    if sid in _SHOT_CACHE:
+        return _SHOT_CACHE[sid]
+    if shot.get("bg") == "grid":
+        _SHOT_CACHE[sid] = ("grid", None, None)
+        return _SHOT_CACHE[sid]
+    path = resolve_asset(shot["img"])
+    src = Image.open(path).convert("RGB")
+    a = np.asarray(src, np.float32) / 255.0
+    a = warm_grade(a)
+    graded = Image.fromarray((a * 255).astype(np.uint8), "RGB")
+    hal = make_halation(a)
+    _SHOT_CACHE[sid] = ("photo", graded, hal)
+    return _SHOT_CACHE[sid]
+
+
+def render_shot_base(shot, t_abs: float) -> Image.Image:
+    """返回 t_abs 时刻该镜头的底片(已调色 + 已做 KB 推拉 + 已叠光晕)。"""
+    kind, graded, hal = get_shot_resources(shot)
+    if kind == "grid":
+        bg = render_grid_bg(shot.get("grid_phase", 0.0) + t_abs)
+        return bg.resize((W, H), Image.LANCZOS)
+    loc = max(0.0, t_abs - shot["t"])
+    t01 = np.clip(loc / shot["dur"], 0, 1)
+    box = kb_box(graded.width, graded.height, shot["focus"], t01,
+                 shot["z"][0], shot["z"][1], shot["pan"][0], shot["pan"][1],
+                 shot["rise"][0], shot["rise"][1])
+    if shot.get("shake"):
+        t_abs_local = loc
+        sx = math.sin(t_abs_local * 1.7) * shot["shake"] * 2.2
+        sy = math.cos(t_abs_local * 2.3) * shot["shake"] * 1.8
+        l, t, r, b = box
+        l = int(min(max(l + sx, 0), graded.width - 1))
+        t = int(min(max(t + sy, 0), graded.height - 1))
+        r = int(min(max(r + sx, 0), graded.width))
+        b = int(min(max(b + sy, 0), graded.height))
+        box = (l, t, r, b)
+    base = graded.crop(box).resize((W, H), Image.LANCZOS)
+    halo = hal.crop(box).resize((W, H), Image.BILINEAR)
+    return ImageChops.screen(base, halo)
+
+
+def render_frame(frame_idx: int) -> bytes:
+    import io
+    t = frame_idx / FPS
+    i, shot = shot_at(t)
+    base = render_shot_base(shot, t)
+
+    kind = shot.get("bg")
+    ttype, tdur = shot.get("trans", ("cut", 0.0))
+    if tdur > 0 and t < shot["t"] + tdur and i > 0:
+        prev = SHOTS[i - 1]
+        a = F_EASE((t - shot["t"]) / tdur)
+        prev_base = render_shot_base(prev, t)
+        if ttype == "dissolve":
+            base = Image.blend(prev_base, base, a)
+        elif ttype == "chroma":
+            base = Image.blend(prev_base, base, a)
+            split = int((1 - a) * 26)
+            if split > 1:
+                r, g, b = base.split()
+                r = ImageChops.offset(r, split, 0)
+                b = ImageChops.offset(b, -split, 0)
+                base = Image.merge("RGB", (r, g, b))
+        elif ttype == "flash":
+            base = Image.blend(prev_base, base, min(1.0, a * 1.6))
+
+    img = base.convert("RGB")
+
+    # 白闪
+    if ttype == "flash" and tdur > 0 and i > 0:
+        p = (t - shot["t"]) / tdur
+        flash = math.sin(np.clip(p, 0, 1) * math.pi) ** 6 * 0.82
+        if flash > 0.004:
+            img = Image.blend(img, Image.new("RGB", (W, H), (255, 250, 238)), flash)
+
+    # 字幕
+    if kind == "grid":
+        if "tl" not in _SHOT_CACHE:
+            _SHOT_CACHE["tl_" + shot["id"]] = build_grid_text_layer(shot)
+        layer = _SHOT_CACHE["tl_" + shot["id"]]
+    else:
+        if "tl_" + shot["id"] not in _SHOT_CACHE:
+            _SHOT_CACHE["tl_" + shot["id"]] = build_text_layer(shot)
+        layer = _SHOT_CACHE["tl_" + shot["id"]]
+
+    loc = t - shot["t"]
+    delay = tdur + 0.18 if tdur > 0 else 0.12
+    fade_in = np.clip((loc - delay) / 0.62, 0, 1)
+    if shot is SHOTS[-1]:
+        fade_out = np.clip((shot["t"] + shot["dur"] - t) / 0.55, 0, 1)
+    else:
+        fade_out = np.clip((shot["t"] + shot["dur"] - 0.12 - t) / 0.45, 0, 1)
+    op = F_EASE(fade_in) * fade_out
+    dy = int((1 - F_EASE(fade_in)) * 30)
+    if op > 0.004:
+        lay = layer.copy()
+        if dy:
+            lay = lay.transform(lay.size, Image.AFFINE, (1, 0, 0, 0, 1, -dy),
+                                resample=Image.BILINEAR)
+        a8 = lay.split()[3].point(lambda v: int(v * op))
+        lay.putalpha(a8)
+        img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
+
+    # 页眉 + 进度
+    fl = footer_layer().copy()
+    prog = np.clip(t / DURATION, 0, 1)
+    x0, y0 = W - 132 - 196, H - 62
+    ImageDraw.Draw(fl).rectangle(
+        [x0, y0, x0 + 196 * prog, y0 + 2], fill=P["amber"] + (215,))
+    fl.putalpha(fl.split()[3].point(lambda v: int(v * 0.92)))
+    img = Image.alpha_composite(img.convert("RGBA"), fl).convert("RGB")
+
+    rng = np.random.default_rng(20261004 + frame_idx * 7919)
+    img = apply_grade_finish(img, t, frame_idx, rng,
+                             ca=1 if kind == "grid" else 0,
+                             scanline=(kind == "grid"))
+
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=95, subsampling=0)
+    return buf.getvalue()
+
+
+# --------------------------------------------------------------------------
+# 编码
+# --------------------------------------------------------------------------
+def render(duration: float = DURATION, workers: int | None = None):
+    import imageio_ffmpeg
+
+    os.makedirs(OUT_DIR, exist_ok=True)
+    if os.path.isdir(TMP_DIR):
+        shutil.rmtree(TMP_DIR, ignore_errors=True)
+    os.makedirs(TMP_DIR, exist_ok=True)
+
+    total = int(round(duration * FPS))
+    tmp_mp4 = os.path.join(TMP_DIR, "_render.mp4")
+    exe = imageio_ffmpeg.get_ffmpeg_exe()
+    cmd = [
+        exe, "-y", "-loglevel", "error",
+        "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", str(FPS), "-i", "-",
+        "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-tune", "film",
+        # 极轻度降噪:只吃掉最细的颗粒噪点,换取合理体积,肉眼几乎无感;
+        # mjpeg 输入是全范围,显式转成电视范围 + bt709,避免播放器偏色
+        "-vf", "hqdn3d=1.6:1.2:4:3,scale=in_range=full:out_range=tv",
+        "-pix_fmt", "yuv420p", "-color_range", "tv",
+        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+        "-movflags", "+faststart", tmp_mp4,
+    ]
+    print("编码器:", " ".join(cmd[:3]), f"| 帧数 {total} | 时长 {duration:.1f}s")
+
+    workers = workers or max(1, (os.cpu_count() or 4) - 2)
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, bufsize=10 ** 7)
+    t0 = time.time()
+    done = 0
+    with Pool(workers) as pool:
+        for buf in pool.imap(render_frame, range(total), chunksize=4):
+            proc.stdin.write(buf)
+            done += 1
+            if done % 60 == 0 or done == total:
+                el = time.time() - t0
+                eta = el / done * (total - done)
+                print(f"  {done}/{total}  {el:6.1f}s  ETA {eta:5.1f}s", flush=True)
+    proc.stdin.close()
+    rc = proc.wait()
+    if rc != 0:
+        raise RuntimeError(f"ffmpeg 退出码 {rc}")
+
+    final = os.path.join(OUT_DIR, FINAL_NAME)
+    if os.path.exists(final):
+        os.remove(final)
+    shutil.move(tmp_mp4, final)
+    size = os.path.getsize(final) / 1048576
+    print(f"\n完成:{final}\n大小:{size:.1f} MB  用时 {time.time() - t0:.1f}s")
+    shutil.rmtree(TMP_DIR, ignore_errors=True)
+    return final
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--preview", type=float, default=None,
+                    help="只渲染前 N 秒(快速验证画面)")
+    ap.add_argument("--workers", type=int, default=None)
+    a = ap.parse_args()
+    dur = a.preview if a.preview else DURATION
+    print(f"分辨率 {W}x{H} @{FPS}fps | 素材 {len(glob.glob(os.path.join(ASSET_DIR, '*.jpg')))} 张")
+    render(dur, a.workers)
+
+
+if __name__ == "__main__":
+    main()

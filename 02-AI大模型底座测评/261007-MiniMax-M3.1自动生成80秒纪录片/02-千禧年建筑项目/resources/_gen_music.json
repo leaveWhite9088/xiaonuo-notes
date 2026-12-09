@@ -1,0 +1,25 @@
+{
+  "requests": [
+    {
+      "prompt": "Nostalgic warm retro synth-pop instrumental film score, early-2000s Y2K memory, analog synthesiser pads, soft felt electric piano, gentle slow tempo around 70 BPM, lush warm strings, shimmering glassy arpeggios, subtle tape hiss and cassette warmth, bittersweet yet hopeful, cinematic arc, no vocals, no lyrics",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "bitrate": 256000,
+      "output_file": "m1_main"
+    },
+    {
+      "prompt": "Sparse suspended minimal electronic ambient, very slow tempo, single sustained low pad, faint pulsing analogue arpeggio, cold blue tension that is restrained not scary, long silences, sense of waiting through midnight, cinematic, no vocals, no lyrics, no percussion",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "bitrate": 256000,
+      "output_file": "m2_midnight"
+    },
+    {
+      "prompt": "Warm resolving piano and string ensemble, gentle optimistic swell building then settling, soft analog synth warmth, hopeful and reflective, like sunrise after a long wait, slow tempo, cinematic ending, no vocals, no lyrics",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "bitrate": 256000,
+      "output_file": "m3_resolve"
+    }
+  ]
+}

@@ -1,0 +1,4235 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>METRO PULSE · 城市轨道交通实时调度台</title>
+<meta name="description" content="融合极简地铁图美学与指挥中心数据大屏的实时调度仿真沙盘：动态寻路、拖拽修线、运力投放与突发演练。">
+<style>
+/* METRO PULSE · styles */
+:root {
+  --bg: #F2EFE7;
+  --panel: #FBFAF6;
+  --panel-2: #F4F1EA;
+  --elev: rgba(255, 255, 255, .94);
+  --line: rgba(27, 36, 48, .11);
+  --line-2: rgba(27, 36, 48, .065);
+  --ink: #1B2430;
+  --ink-2: #55606E;
+  --ink-3: #8A94A1;
+  --accent: #E0413A;
+  --good: #17936A;
+  --warn: #C77A00;
+  --bad: #DC3B41;
+  --dem: #DC3B41;
+  --sup: #0E9C8D;
+  --chip: rgba(27, 36, 48, .055);
+  --chip-h: rgba(27, 36, 48, .10);
+  --chip-on: #1B2430;
+  --chip-on-ink: #FBFAF6;
+  --shadow: 0 1px 2px rgba(27, 36, 48, .05), 0 12px 32px rgba(27, 36, 48, .11);
+  --shadow-s: 0 1px 2px rgba(27, 36, 48, .06), 0 4px 12px rgba(27, 36, 48, .07);
+  --t-res: #D9822B;
+  --t-cbd: #3B7DD8;
+  --t-tech: #12A594;
+  --t-air: #C2418F;
+  --t-hub: #D99A00;
+  --font-cjk: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
+  --font-num: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
+  --topbar-h: 60px;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0A0F18;
+  --panel: #0E1520;
+  --panel-2: #121A27;
+  --elev: rgba(18, 26, 39, .93);
+  --line: rgba(150, 180, 230, .14);
+  --line-2: rgba(150, 180, 230, .085);
+  --ink: #E7EEF8;
+  --ink-2: #9FB0C7;
+  --ink-3: #6B7C94;
+  --accent: #FF5A5F;
+  --good: #2CC7A0;
+  --warn: #FFB020;
+  --bad: #FF5A5F;
+  --dem: #FF5A5F;
+  --sup: #2CC7B3;
+  --chip: rgba(150, 180, 230, .10);
+  --chip-h: rgba(150, 180, 230, .17);
+  --chip-on: #E7EEF8;
+  --chip-on-ink: #0A0F18;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 36px rgba(0, 0, 0, .5);
+  --shadow-s: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 16px rgba(0, 0, 0, .36);
+  --t-res: #F0A04B;
+  --t-cbd: #5B9BF5;
+  --t-tech: #2CC7B3;
+  --t-air: #E866B0;
+  --t-hub: #F5C451;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--font-cjk);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--bg);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+h2, h3, h4, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+[hidden] { display: none !important; }
+
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; overflow: hidden; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  flex: none; height: var(--topbar-h);
+  display: flex; align-items: center; gap: 22px;
+  padding: 0 16px 0 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: relative; z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 11px; flex: none; }
+.logo { width: 34px; height: 34px; display: block; }
+.logo-bg { fill: var(--ink); }
+.logo-line { fill: none; stroke: var(--panel); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.logo-dot { fill: var(--accent); }
+.brand-text { display: flex; flex-direction: column; gap: 1px; }
+.brand-text strong { font: 700 16px/1.1 var(--font-num); letter-spacing: .15em; }
+.brand-text span { font-size: 11.5px; color: var(--ink-2); letter-spacing: .04em; white-space: nowrap; }
+
+.clock { display: flex; align-items: center; gap: 14px; margin-left: 6px; padding-left: 22px; border-left: 1px solid var(--line); flex: none; }
+.clock-main { display: flex; flex-direction: column; gap: 0; }
+.clock-time { font: 600 29px/1 var(--font-num); letter-spacing: .02em; font-variant-numeric: tabular-nums; min-width: 82px; }
+.clock-day { font-size: 10.5px; color: var(--ink-3); margin-top: 3px; letter-spacing: .06em; }
+.clock-side { display: flex; flex-direction: column; gap: 5px; width: 168px; }
+.period {
+  align-self: flex-start; height: 20px; padding: 0 8px; border-radius: 10px;
+  font-size: 11px; font-weight: 600; line-height: 20px; letter-spacing: .06em;
+  background: var(--chip); color: var(--ink-2);
+}
+.period.peak { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.period.surge { background: var(--bad); color: #fff; }
+.daybar { position: relative; height: 6px; border-radius: 3px; background: var(--chip); }
+.daybar .peak { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--warn) 38%, transparent); }
+.daybar b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--ink); opacity: .82; }
+.daybar u { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.daybar-ticks { display: flex; justify-content: space-between; font: 500 9.5px/1 var(--font-num); color: var(--ink-3); }
+
+.controls { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--chip); }
+.seg button {
+  min-width: 38px; height: 30px; padding: 0 9px; border-radius: 7px;
+  font: 600 13px/1 var(--font-num); color: var(--ink-2);
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background .15s, color .15s;
+}
+.seg button:hover { color: var(--ink); background: var(--chip-h); }
+.seg button.on { background: var(--chip-on); color: var(--chip-on-ink); }
+.seg svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.ibtn {
+  width: 36px; height: 36px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink-2); transition: background .15s, color .15s;
+}
+.ibtn:hover { background: var(--chip); color: var(--ink); }
+.ibtn[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-ink); }
+.ibtn:disabled { opacity: .32; cursor: default; background: none; }
+.ibtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ibtn svg .f { fill: currentColor; stroke: none; }
+.ibtn svg .d { opacity: .45; }
+.ico-moon { display: none; }
+:root[data-theme="dark"] .ico-sun { display: none; }
+:root[data-theme="dark"] .ico-moon { display: block; }
+.side-toggle { display: none; }
+
+/* ---------- stage ---------- */
+.stage { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+.map { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--bg); }
+#canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; cursor: grab; outline: none; }
+
+/* floating cards on the map */
+.hint, .legend, .palette, .drills, .zoom-btns, .popup, .tip, .toast {
+  background: var(--elev);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+.hint {
+  position: absolute; left: 16px; top: 14px; z-index: 4;
+  max-width: min(640px, calc(100% - 300px));
+  min-height: 36px; padding: 6px 8px 6px 12px;
+  border-radius: 11px; box-shadow: var(--shadow-s);
+  display: flex; align-items: center; gap: 9px;
+  font-size: 12.5px; color: var(--ink-2); line-height: 1.35;
+}
+.hint b { color: var(--ink); font-weight: 600; }
+.hint-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.hint.editing { box-shadow: var(--shadow-s), inset 3px 0 0 var(--c); padding-left: 13px; }
+.hint.editing .hint-dot { background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+.hint-acts { display: flex; gap: 4px; margin-left: 4px; flex: none; }
+.hint-acts button, .hint-done {
+  height: 24px; padding: 0 9px; border-radius: 7px;
+  font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  background: var(--chip); color: var(--ink-2);
+  transition: background .15s, color .15s;
+}
+.hint-acts button:hover, .hint-done:hover { background: var(--chip-h); color: var(--ink); }
+.hint-acts button:disabled { opacity: .4; cursor: default; }
+.hint-done { background: var(--chip-on); color: var(--chip-on-ink); flex: none; }
+.hint-done:hover { background: var(--chip-on); color: var(--chip-on-ink); opacity: .88; }
+
+.chips { position: absolute; left: 16px; top: 58px; z-index: 4; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
+.chip {
+  height: 28px; padding: 0 11px 0 9px; border-radius: 14px;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 600; color: var(--ink);
+  background: var(--elev); border: 1px solid var(--line); box-shadow: var(--shadow-s);
+  font-variant-numeric: tabular-nums;
+}
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: blink 1s steps(2, start) infinite; }
+.chip.warn i { background: var(--warn); }
+.chip em { font: 600 12px/1 var(--font-num); font-style: normal; color: var(--ink-2); min-width: 30px; text-align: right; }
+@keyframes blink { 50% { opacity: .25; } }
+
+.toasts { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 8; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast {
+  padding: 7px 13px; border-radius: 9px; box-shadow: var(--shadow-s);
+  font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap;
+  animation: toast-in .22s cubic-bezier(.2, .8, .2, 1);
+}
+.toast.out { opacity: 0; transform: translateY(6px); transition: opacity .3s, transform .3s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+
+.legend {
+  position: absolute; right: 16px; top: 14px; z-index: 3;
+  padding: 8px 12px 7px; border-radius: 11px; box-shadow: var(--shadow-s);
+  font-size: 11.5px; color: var(--ink-2);
+}
+.legend-row { display: flex; gap: 12px; align-items: center; }
+.legend-row.sub { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line-2); font-size: 11px; color: var(--ink-3); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.legend svg { width: 14px; height: 14px; display: block; }
+.legend-row.sub svg { width: 30px; height: 11px; }
+.legend .s { stroke-width: 1.2; stroke-linejoin: round; }
+.legend .s.res { fill: var(--t-res); stroke: var(--t-res); }
+.legend .s.cbd { fill: var(--t-cbd); stroke: var(--t-cbd); }
+.legend .s.tech { fill: var(--t-tech); stroke: var(--t-tech); }
+.legend .s.air { fill: var(--t-air); stroke: var(--t-air); }
+.legend .s.hub { fill: var(--t-hub); stroke: var(--t-hub); }
+.legend .s.none { fill: none; stroke: var(--ink-3); stroke-dasharray: 2.4 2.2; }
+.legend .s.xfer { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
+.legend .s.par { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linecap: round; }
+
+.palette {
+  position: absolute; left: 16px; bottom: 16px; z-index: 4;
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 9px 7px 12px; border-radius: 13px; box-shadow: var(--shadow-s);
+}
+.pal-label { font-size: 11px; font-weight: 600; color: var(--ink-3); letter-spacing: .1em; margin-right: 3px; }
+.sw {
+  --c: #000; --on: #fff;
+  position: relative; width: 44px; height: 30px; border-radius: 8px;
+  background: var(--c); color: var(--on);
+  font: 700 11.5px/1 var(--font-num); letter-spacing: .04em;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: transform .15s, box-shadow .15s;
+}
+.sw:hover { transform: translateY(-1.5px); }
+.sw.unbuilt { background: transparent; color: var(--c); box-shadow: inset 0 0 0 1.6px var(--c); }
+.sw.unbuilt::after {
+  content: "+"; position: absolute; right: -5px; top: -6px;
+  width: 15px; height: 15px; border-radius: 50%;
+  background: var(--c); color: var(--on);
+  font: 700 11px/15px var(--font-num); text-align: center; letter-spacing: 0;
+}
+.sw.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--c); }
+.sw.unbuilt.on { box-shadow: inset 0 0 0 1.6px var(--c), 0 0 0 2px var(--panel), 0 0 0 4px var(--c); }
+
+.drills {
+  position: absolute; left: max(381px, calc(50% - 201px)); bottom: 16px; z-index: 4;
+  display: flex; gap: 2px; padding: 4px; border-radius: 13px; box-shadow: var(--shadow-s);
+}
+.drills button {
+  height: 34px; padding: 0 11px; border-radius: 9px;
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.drills button:hover { background: var(--chip); color: var(--ink); }
+.drills button:active { transform: translateY(1px); }
+.drills button[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-ink); }
+.drills svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.drills svg .f { fill: currentColor; stroke: none; }
+.drills svg .d { opacity: .45; }
+
+.zoomctl { position: absolute; right: 16px; bottom: 16px; z-index: 4; display: flex; align-items: flex-end; gap: 10px; }
+.scale { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font: 500 10px/1 var(--font-num); color: var(--ink-3); padding-bottom: 3px; }
+.scale i { display: block; height: 5px; width: 80px; border: 1.5px solid var(--ink-3); border-top: 0; border-radius: 0 0 2px 2px; }
+.zoom-btns { display: flex; flex-direction: column; border-radius: 11px; box-shadow: var(--shadow-s); overflow: hidden; }
+.zoom-btns button {
+  width: 34px; height: 32px; display: flex; align-items: center; justify-content: center;
+  font: 500 18px/1 var(--font-num); color: var(--ink-2);
+}
+.zoom-btns button + button { border-top: 1px solid var(--line-2); }
+.zoom-btns button:hover { background: var(--chip); color: var(--ink); }
+.zoom-btns svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* popups */
+.popup {
+  position: absolute; left: 0; top: 0; z-index: 6;
+  width: 258px; padding: 12px 14px 13px; border-radius: 13px; box-shadow: var(--shadow);
+  font-size: 12px; color: var(--ink-2);
+}
+.pop-head { display: flex; align-items: center; gap: 9px; }
+.pop-glyph { flex: none; width: 26px; height: 26px; }
+.pop-glyph svg { width: 26px; height: 26px; display: block; }
+.pop-title { flex: 1; min-width: 0; }
+.pop-title strong { display: block; font-size: 14.5px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.pop-title span { font-size: 10.5px; color: var(--ink-3); letter-spacing: .04em; }
+.pop-x { flex: none; width: 24px; height: 24px; border-radius: 7px; font-size: 17px; line-height: 1; color: var(--ink-3); }
+.pop-x:hover { background: var(--chip); color: var(--ink); }
+.pop-lines { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 9px; }
+.pchip { height: 18px; padding: 0 6px; border-radius: 5px; background: var(--c); color: var(--on, #fff); font: 700 10px/18px var(--font-num); letter-spacing: .03em; }
+.pchip.none { background: var(--chip); color: var(--ink-3); font-family: var(--font-cjk); font-weight: 600; }
+.pop-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.pop-stat { padding: 7px 8px 6px; border-radius: 8px; background: var(--chip); }
+.pop-stat b { display: block; font: 600 17px/1.1 var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pop-stat span { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+.pop-stat.bad b { color: var(--bad); }
+.pop-sec { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line-2); }
+.pop-sec > h4 { font-size: 10.5px; font-weight: 600; color: var(--ink-3); letter-spacing: .1em; margin-bottom: 8px; }
+.pop-mix { display: flex; gap: 12px; align-items: center; }
+.donut { flex: none; width: 62px; height: 62px; border-radius: 50%; position: relative; background: var(--chip); }
+.donut::after { content: ""; position: absolute; inset: 15px; border-radius: 50%; background: var(--panel); }
+.mix-list { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.mix-row { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.mix-row i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.mix-row span { flex: 1; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mix-row b { font: 600 11.5px/1 var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pop-empty { font-size: 11.5px; color: var(--ink-3); padding: 4px 0 2px; }
+.pop-btn {
+  width: 100%; height: 31px; margin-top: 11px; border-radius: 8px;
+  font-size: 12px; font-weight: 600; color: var(--ink);
+  background: var(--chip); transition: background .15s;
+}
+.pop-btn:hover { background: var(--chip-h); }
+.pop-btn.danger { color: var(--bad); }
+.pop-btn.on { background: var(--chip-on); color: var(--chip-on-ink); }
+.pop-btn[disabled] { opacity: .4; cursor: default; }
+.pop-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 11.5px; }
+.pop-row b { font: 600 12.5px/1 var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; }
+.cars { display: flex; gap: 4px; margin-top: 8px; }
+.cars i { flex: 1; height: 22px; border-radius: 4px; background: var(--chip); position: relative; overflow: hidden; }
+.cars i::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--v, 0%); background: var(--c); transition: height .3s; }
+.cars i.full::after { background: var(--bad); }
+.stk { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--chip); margin-top: 8px; }
+.stk i { display: block; height: 100%; background: var(--c); }
+.pop-actions { display: flex; gap: 6px; }
+.pop-actions .pop-btn { margin-top: 11px; }
+
+.tip {
+  position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none;
+  padding: 5px 9px; border-radius: 8px; box-shadow: var(--shadow-s);
+  font-size: 11.5px; font-weight: 600; color: var(--ink); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tip b { font-family: var(--font-num); }
+
+/* help */
+.help { position: absolute; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 55%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.help-card { position: relative; width: min(680px, calc(100% - 40px)); max-height: calc(100% - 40px); overflow: auto; padding: 22px 24px 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.help-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+.help-x { position: absolute; right: 12px; top: 12px; width: 28px; height: 28px; border-radius: 8px; font-size: 20px; line-height: 1; color: var(--ink-3); }
+.help-x:hover { background: var(--chip); color: var(--ink); }
+.help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 26px; }
+.help-grid h4 { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--ink-3); margin-bottom: 6px; }
+.help-grid ul { display: grid; gap: 5px; font-size: 12.5px; color: var(--ink-2); }
+.help-grid li b { color: var(--ink); font-weight: 600; }
+.help-grid .keys { grid-template-columns: 1fr 1fr; }
+kbd { display: inline-block; min-width: 18px; height: 19px; padding: 0 5px; margin-right: 5px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2); font: 600 10.5px/17px var(--font-num); color: var(--ink); text-align: center; }
+
+/* ---------- side dashboard ---------- */
+.side {
+  flex: none; width: clamp(340px, 27vw, 416px);
+  background: var(--panel); border-left: 1px solid var(--line);
+  overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.side::-webkit-scrollbar { width: 8px; }
+.side::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; border: 2px solid var(--panel); }
+.sec { padding: 14px 16px 15px; border-bottom: 1px solid var(--line-2); }
+.sec.last { border-bottom: 0; padding-bottom: 20px; }
+.sec-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; margin-bottom: 10px; }
+.sec-title span { font: 500 10px/1 var(--font-num); letter-spacing: .1em; color: var(--ink-3); white-space: nowrap; }
+
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.kpi { position: relative; overflow: hidden; padding: 8px 9px 7px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-2); min-width: 0; }
+.kpi.span2 { grid-column: span 2; }
+.kpi-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.kpi-head em { font: 500 10px/1 var(--font-num); font-style: normal; color: var(--ink-3); letter-spacing: .06em; }
+.kpi-head .kpi-em { font: 600 18px/1 var(--font-num); color: var(--ink); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.kpi-val { position: relative; z-index: 1; font: 600 23px/1.12 var(--font-num); letter-spacing: .01em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.kpi-sub { position: relative; z-index: 1; font-size: 10px; line-height: 1.3; color: var(--ink-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-sub.two { white-space: normal; }
+.spark { position: absolute; right: 0; top: 21px; width: 48%; height: 24px; pointer-events: none; }
+.spark .a { fill: var(--ink); opacity: .07; }
+.spark .l { fill: none; stroke: var(--ink); stroke-width: 1.4; opacity: .5; vector-effect: non-scaling-stroke; }
+.ring { position: absolute; right: 7px; top: 50%; width: 30px; height: 30px; margin-top: -11px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 4.5; }
+.ring .bg { stroke: var(--chip); }
+.ring .fg { stroke: var(--good); stroke-linecap: round; stroke-dasharray: 87.96; stroke-dashoffset: 0; transition: stroke-dashoffset .5s, stroke .3s; }
+.gauge { position: relative; height: 8px; margin: 9px 0 7px; border-radius: 4px; background: var(--chip); }
+.gauge i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: var(--good); transition: width .4s ease, background .3s; }
+.gauge b { position: absolute; left: 85%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-3); opacity: .75; }
+.gauge.warn i { background: var(--warn); }
+.gauge.bad i { background: var(--bad); }
+
+.chart { padding: 8px 8px 7px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-2); }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart svg text { font: 500 9px var(--font-num); fill: var(--ink-3); }
+.chart svg .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
+.chart svg .axis { stroke: var(--line); stroke-width: 1; }
+.chart svg .dem-a { fill: var(--dem); opacity: .13; }
+.chart svg .dem-l { fill: none; stroke: var(--dem); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.chart svg .sup-l { fill: none; stroke: var(--sup); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.chart svg .sup-a { fill: var(--sup); opacity: .08; }
+.chart svg .gap { fill: url(#gapHatch); }
+.chart svg .dot-dem { fill: var(--dem); stroke: var(--panel-2); stroke-width: 1.5; }
+.chart svg .dot-sup { fill: var(--sup); stroke: var(--panel-2); stroke-width: 1.5; }
+.chart svg .lbl { font-weight: 700; font-size: 9.5px; }
+.chart svg .lbl.dem { fill: var(--dem); }
+.chart svg .lbl.sup { fill: var(--sup); }
+.chart-legend { display: flex; gap: 14px; padding: 4px 4px 0; font-size: 10.5px; color: var(--ink-3); }
+.chart-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+.chart-legend i { width: 12px; height: 3px; border-radius: 2px; background: var(--dem); }
+.chart-legend .sup i { background: var(--sup); }
+.chart-legend .gap i { height: 8px; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--dem) 0 1.5px, transparent 1.5px 4px); opacity: .8; }
+
+.lines { display: grid; gap: 5px; }
+.lrow { --c: #000; --on: #fff; position: relative; padding: 7px 9px 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-2); transition: border-color .15s, box-shadow .15s; }
+.lrow.on { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.lrow-top { display: flex; align-items: center; gap: 6px; }
+.lrow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; }
+.lchip { flex: none; width: 30px; height: 19px; border-radius: 6px; background: var(--c); color: var(--on); font: 700 10.5px/19px var(--font-num); text-align: center; letter-spacing: .03em; }
+.lrow.unbuilt .lchip { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); color: var(--c); }
+.lname { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lstat { margin-left: auto; font: 500 11px/1 var(--font-num); color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lstat b { color: var(--ink); font-weight: 600; }
+.lacts { flex: none; display: flex; gap: 4px; }
+.lacts button { height: 22px; padding: 0 7px; border-radius: 6px; background: var(--chip); font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background .15s, color .15s; }
+.lacts button:hover { background: var(--chip-h); color: var(--ink); }
+.lacts button:disabled { opacity: .35; cursor: default; background: var(--chip); }
+.lrow-bot { display: flex; align-items: center; gap: 8px; margin-top: 7px; min-height: 11px; }
+.lbar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; }
+.lbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--c); transition: width .45s ease; }
+.lbar u { position: absolute; left: 83.33%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--panel); opacity: .9; }
+.lpct { flex: none; width: 34px; text-align: right; font: 600 11px/1 var(--font-num); font-variant-numeric: tabular-nums; }
+.lhot { flex: none; width: 112px; text-align: right; font-size: 10.5px; line-height: 1; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lhot.warn { color: var(--warn); }
+.lhot.bad { color: var(--bad); font-weight: 600; }
+.lrow.unbuilt .lrow-bot { margin-top: 6px; font-size: 11px; color: var(--ink-3); }
+.lrow.unbuilt .lacts { display: none; }
+
+.alerts { display: grid; gap: 7px; }
+.alerts li { display: grid; grid-template-columns: 34px 8px 1fr; align-items: start; gap: 7px; font-size: 11.5px; line-height: 1.4; color: var(--ink-2); }
+.alerts time { font: 500 10.5px/1.55 var(--font-num); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.alerts i { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--ink-3); }
+.alerts li.warn i { background: var(--warn); }
+.alerts li.bad i { background: var(--bad); }
+.alerts li.good i { background: var(--good); }
+.alerts li:first-child { color: var(--ink); font-weight: 600; }
+
+.fatal { position: fixed; left: 50%; top: 50%; z-index: 99; transform: translate(-50%, -50%); max-width: 80vw; padding: 14px 18px; border-radius: 12px; background: #fff; color: #b4232a; font: 600 13px/1.5 var(--font-cjk); box-shadow: 0 10px 40px rgba(0, 0, 0, .25); }
+
+/* shared shape colours (legend, popups) */
+.s.res { fill: var(--t-res); stroke: var(--t-res); }
+.s.cbd { fill: var(--t-cbd); stroke: var(--t-cbd); }
+.s.tech { fill: var(--t-tech); stroke: var(--t-tech); }
+.s.air { fill: var(--t-air); stroke: var(--t-air); }
+.s.hub { fill: var(--t-hub); stroke: var(--t-hub); }
+.pop-glyph .s { stroke-width: 1; stroke-linejoin: round; }
+.chart svg .gapbg { fill: var(--dem); opacity: .1; }
+.chart svg .gapln { fill: var(--dem); opacity: .55; }
+.lunbuilt { display: none; }
+.lrow.unbuilt .lunbuilt { display: block; }
+.lrow.unbuilt .lbar, .lrow.unbuilt .lpct, .lrow.unbuilt .lhot { display: none; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1180px) {
+  .side { position: absolute; right: 0; top: 0; bottom: 0; z-index: 15; box-shadow: var(--shadow); transform: translateX(102%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+  .side.open { transform: none; }
+  .side-toggle { display: inline-flex; }
+}
+@media (max-width: 1000px) {
+  .brand-text span { display: none; }
+  .clock { padding-left: 16px; }
+  .clock-side { width: 130px; }
+  .legend { display: none; }
+  .hint { max-width: calc(100% - 32px); }
+}
+@media (max-width: 860px) {
+  .clock-side { display: none; }
+  .topbar { gap: 12px; padding: 0 10px 0 12px; }
+  .clock { padding-left: 12px; margin-left: 0; }
+  .clock-time { font-size: 24px; min-width: 68px; }
+  .brand-text strong { font-size: 14px; letter-spacing: .1em; }
+  .ibtn { width: 32px; height: 32px; }
+  .seg button { min-width: 32px; padding: 0 6px; }
+  .drills button span { display: none; }
+  .drills button { padding: 0 10px; }
+  .drills { left: max(300px, calc(50% - 92px)); }
+  .hint { font-size: 11.5px; }
+  .hint-acts { display: none; }
+  .help-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .brand-text { display: none; }
+  .pal-label { display: none; }
+  .sw { width: 34px; height: 28px; font-size: 10.5px; }
+  .palette { gap: 5px; padding: 6px; }
+  .scale { display: none; }
+  .zoomctl { bottom: 62px; }
+  .drills { left: 16px; bottom: 62px; }
+}
+@media (max-height: 780px) {
+  .sec { padding: 11px 16px 12px; }
+  .sec-title { margin-bottom: 8px; }
+  .kpi { padding: 7px 10px 7px; }
+  .kpi-val { font-size: 23px; }
+  .kpi-head .kpi-em { font-size: 16px; }
+  .ring { width: 32px; height: 32px; margin-top: -12px; right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip i { animation: none; }
+  .toast { animation: none; }
+}
+
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="1" y="1" width="34" height="34" rx="9.5" class="logo-bg"/>
+        <path d="M5.5 19.5h6.2l2.9-7.6 4.2 13 3.4-9 2.1 3.6h6.2" class="logo-line"/>
+        <circle cx="5.5" cy="19.5" r="2.3" class="logo-dot"/>
+        <circle cx="30.5" cy="19.5" r="2.3" class="logo-dot"/>
+      </svg>
+      <div class="brand-text">
+        <strong>METRO PULSE</strong>
+        <span>城市轨道交通实时调度台</span>
+      </div>
+    </div>
+
+    <div class="clock" id="clock">
+      <div class="clock-main">
+        <span class="clock-time" id="clkTime">07:00</span>
+        <span class="clock-day" id="clkDay">第 1 日</span>
+      </div>
+      <div class="clock-side">
+        <span class="period" id="clkPeriod">早高峰</span>
+        <div class="daybar" title="运营日 06:00 — 24:00">
+          <i class="peak" style="left:5.56%;width:13.89%"></i>
+          <i class="peak" style="left:61.11%;width:16.67%"></i>
+          <b id="dayFill"></b><u id="dayHead"></u>
+        </div>
+        <div class="daybar-ticks"><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="seg" id="speedSeg" role="group" aria-label="仿真倍速">
+        <button type="button" data-speed="0" aria-label="暂停" title="暂停 / 继续 (空格)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6M11 3.2v9.6"/></svg>
+        </button>
+        <button type="button" data-speed="1" class="on" title="1 倍速 (1)">1×</button>
+        <button type="button" data-speed="2" title="2 倍速 (2)">2×</button>
+        <button type="button" data-speed="4" title="4 倍速 (3)">4×</button>
+      </div>
+      <button type="button" class="ibtn" id="btnHeat" aria-pressed="false" title="客流热力图 (H)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="1.6" class="f"/><circle cx="8" cy="8" r="4.2"/><circle cx="8" cy="8" r="7" class="d"/></svg>
+      </button>
+      <button type="button" class="ibtn" id="btnUndo" title="撤销上一次线路调整 (Ctrl+Z)" disabled>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 3.2 2.8 6.6l3.4 3.4"/><path d="M3 6.6h6.2a3.6 3.6 0 0 1 0 7.2H7"/></svg>
+      </button>
+      <button type="button" class="ibtn" id="btnTheme" title="日间 / 夜间模式 (T)">
+        <svg viewBox="0 0 16 16" aria-hidden="true" class="ico-sun"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.4v1.7M8 12.9v1.7M1.4 8h1.7M12.9 8h1.7M3.3 3.3l1.2 1.2M11.5 11.5l1.2 1.2M3.3 12.7l1.2-1.2M11.5 4.5l1.2-1.2"/></svg>
+        <svg viewBox="0 0 16 16" aria-hidden="true" class="ico-moon"><path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8Z"/></svg>
+      </button>
+      <button type="button" class="ibtn" id="btnHelp" title="操作指南 (?)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.9 6a2.2 2.2 0 1 1 3.4 1.8c-.8.5-1.3 1-1.3 2"/><circle cx="8" cy="12.4" r=".6" class="f"/></svg>
+      </button>
+      <button type="button" class="ibtn side-toggle" id="btnSide" aria-pressed="false" title="显示 / 隐藏指挥大屏">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.8"/><path d="M10 2.8v10.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="map" id="map">
+      <canvas id="canvas" aria-label="城市地铁网络实时沙盘"></canvas>
+
+      <div class="hint" id="hint"></div>
+      <div class="chips" id="chips"></div>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+
+      <div class="legend" id="legend">
+        <div class="legend-row">
+          <span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" class="s res"/></svg>住宅</span>
+          <span><svg viewBox="0 0 16 16"><path d="M8 2.4 14 13H2Z" class="s cbd"/></svg>商务</span>
+          <span><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" class="s tech"/></svg>科创</span>
+          <span><svg viewBox="0 0 16 16"><path d="M8 1.8 14.2 8 8 14.2 1.8 8Z" class="s air"/></svg>枢纽</span>
+          <span><svg viewBox="0 0 16 16"><path d="M8 1.4l1.9 4.2 4.5.5-3.4 3 1 4.4L8 11.2l-4 2.3 1-4.4-3.4-3 4.5-.5Z" class="s hub"/></svg>换乘大站</span>
+        </div>
+        <div class="legend-row sub">
+          <span><svg viewBox="0 0 34 12"><circle cx="6" cy="6" r="4.2" class="s none"/></svg>待接入</span>
+          <span><svg viewBox="0 0 34 12"><rect x="2" y="2" width="30" height="8" rx="4" class="s xfer"/></svg>换乘站</span>
+          <span><svg viewBox="0 0 34 12"><path d="M2 4h30M2 8h30" class="s par"/></svg>共线段</span>
+        </div>
+      </div>
+
+      <div class="palette" id="palette" role="group" aria-label="选择线路"></div>
+
+      <div class="drills" id="drills" role="group" aria-label="突发演练">
+        <button type="button" data-drill="surge" title="模拟早高峰潮汐客流激增 30 分钟">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.2 1.6 3.4 9h3.8l-.9 5.4L12.6 7H8.6Z" class="f"/></svg><span>早高峰激增</span>
+        </button>
+        <button type="button" data-drill="fault" title="随机一座换乘枢纽信号故障，封站 30 秒">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.9 15 14H1Z"/><path d="M8 6.2v3.6"/><circle cx="8" cy="11.9" r=".6" class="f"/></svg><span>枢纽故障</span>
+        </button>
+        <button type="button" data-drill="bridge" title="跨江桥梁与隧道限速 60 秒">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 10.5h13M1.5 6.5c2.2 0 2.2 4 4.5 4s2.3-4 4.5-4 2.3 4 4 4"/><path d="M4 6.5V4.2M12 6.5V4.2"/></svg><span>大桥限速</span>
+        </button>
+        <button type="button" data-drill="heat" id="btnHeat2" aria-pressed="false" title="叠加全城站点拥堵热力 (H)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="1.6" class="f"/><circle cx="8" cy="8" r="4.2"/><circle cx="8" cy="8" r="7" class="d"/></svg><span>热力图</span>
+        </button>
+      </div>
+
+      <div class="zoomctl">
+        <div class="scale" id="scale"><i id="scaleBar"></i><span id="scaleText">2 km</span></div>
+        <div class="zoom-btns">
+          <button type="button" id="zoomIn" aria-label="放大" title="放大">+</button>
+          <button type="button" id="zoomOut" aria-label="缩小" title="缩小">−</button>
+          <button type="button" id="zoomFit" aria-label="复位视图" title="复位视图 (F)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="popup" id="popup" hidden></div>
+      <div class="tip" id="tip" hidden></div>
+
+      <div class="help" id="help" hidden>
+        <div class="help-card" role="dialog" aria-label="操作指南">
+          <button type="button" class="help-x" id="helpX" aria-label="关闭">×</button>
+          <h3>操作指南</h3>
+          <div class="help-grid">
+            <div>
+              <h4>浏览</h4>
+              <ul>
+                <li><b>点击车站</b>：滞留、换乘与去向透视</li>
+                <li><b>右键车站</b>：手动封站 / 恢复运营</li>
+                <li><b>点击列车</b>：满载率、下一站与到站预计，可开启跟踪镜头</li>
+                <li>滚轮缩放 · 拖动空白处平移 · <b>F</b> 复位</li>
+              </ul>
+            </div>
+            <div>
+              <h4>调度</h4>
+              <ul>
+                <li>在左下角选择线路，或直接点击地图上的线路</li>
+                <li><b>按住车站拖向另一车站</b>：新建 / 延长 / 改道</li>
+                <li><b>拖动线路中段</b>到车站：加挂途经站</li>
+                <li><b>拖动线路末端圆钮</b>：撤回一站；拖到另一端即成环</li>
+                <li>选中线路后可增派列车、加挂车厢</li>
+              </ul>
+            </div>
+            <div>
+              <h4>演练</h4>
+              <ul>
+                <li><b>早高峰激增</b>：潮汐客流 ×2.2 持续 30 分钟</li>
+                <li><b>枢纽故障</b>：换乘站封站 30 秒，乘客自动绕行</li>
+                <li><b>大桥限速</b>：跨江通道限速 60 秒，乘客重新选线</li>
+              </ul>
+            </div>
+            <div>
+              <h4>快捷键</h4>
+              <ul class="keys">
+                <li><kbd>空格</kbd>暂停</li><li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>倍速</li>
+                <li><kbd>H</kbd>热力图</li><li><kbd>T</kbd>日 / 夜</li>
+                <li><kbd>Ctrl</kbd>+<kbd>Z</kbd>撤销</li><li><kbd>Esc</kbd>取消</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side" id="side" aria-label="指挥中心大屏">
+      <section class="sec">
+        <h2 class="sec-title">运营指标<span>REAL-TIME</span></h2>
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-head"><span>在网客流</span><em>人</em></div>
+            <div class="kpi-val" id="vNet">0</div>
+            <div class="kpi-sub two" id="sNet">候车 0<br>乘车 0</div>
+            <svg class="spark" id="spNet" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path class="a"/><path class="l"/></svg>
+          </div>
+          <div class="kpi">
+            <div class="kpi-head"><span>累计运送</span><em>人次</em></div>
+            <div class="kpi-val" id="vDone">0</div>
+            <div class="kpi-sub" id="sDone">今日 0 人次</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-head"><span>平均候车</span><em>分钟</em></div>
+            <div class="kpi-val" id="vWait">0.0</div>
+            <div class="kpi-sub" id="sWait">最长候车 —</div>
+            <svg class="spark" id="spWait" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path class="a"/><path class="l"/></svg>
+          </div>
+          <div class="kpi">
+            <div class="kpi-head"><span>系统准点率</span><em>%</em></div>
+            <div class="kpi-val" id="vOn">100</div>
+            <div class="kpi-sub" id="sOn">间隔偏差 ≤ 35%</div>
+            <svg class="ring" id="ringOn" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="14"/><circle class="fg" cx="18" cy="18" r="14"/></svg>
+          </div>
+          <div class="kpi span2">
+            <div class="kpi-head"><span>当前满载率</span><em class="kpi-em" id="vLoad">0%</em></div>
+            <div class="gauge" id="gauge"><i id="gLoad"></i><b></b></div>
+            <div class="kpi-sub" id="sLoad">在线 0 列 · 0 节 · 运力 0 人</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-title">进站客流 vs 运力供给<span>近 60 分钟 · 人/分钟</span></h2>
+        <div class="chart">
+          <svg id="ts" viewBox="0 0 360 172" role="img" aria-label="进站客流与运力供给时序图"></svg>
+          <div class="chart-legend">
+            <span class="lg dem"><i></i>进站客流</span>
+            <span class="lg sup"><i></i>运力供给</span>
+            <span class="lg gap"><i></i>运力缺口</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-title">线路负载<span>点击选择 · 调度运力</span></h2>
+        <div class="lines" id="lineRows"></div>
+      </section>
+
+      <section class="sec last">
+        <h2 class="sec-title">告警与事件<span id="alertCount">实时</span></h2>
+        <ul class="alerts" id="alerts"></ul>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+/* METRO PULSE · core — constants, math helpers, themes */
+(function (g) {
+  'use strict';
+  var MP = g.MP = g.MP || {};
+
+  MP.TAU = Math.PI * 2;
+  MP.clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+  MP.lerp = function (a, b, t) { return a + (b - a) * t; };
+  MP.smoothstep = function (a, b, x) { var t = MP.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  MP.damp = function (cur, target, rate, dt) { return cur + (target - cur) * (1 - Math.exp(-rate * dt)); };
+  MP.easeOutCubic = function (t) { t = MP.clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); };
+  MP.easeInOut = function (t) { t = MP.clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  MP.easeOutBack = function (t) { t = MP.clamp(t, 0, 1); var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+  /* deterministic PRNG (mulberry32) so the opening state is reproducible */
+  MP.makeRng = function (seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  MP.rng = MP.makeRng(20261202);
+
+  MP.CFG = {
+    WORLD: { x0: 70, y0: 30, x1: 1530, y1: 985 },
+    GRID: 40,
+    LINE_W: 7,
+    LINE_PITCH: 10,          // centre-to-centre spacing of parallel (shared) tracks
+    CORNER_R: 18,            // fillet radius of 45° bends
+    VMAX: 110,               // px per sim-minute
+    ACC: 150,
+    DEC: 150,
+    CAR_LEN: 20, CAR_W: 9.5, CAR_PITCH: 22.5, CAR_CAP: 12,
+    MAX_CARS: 6, MAX_TRAINS: 12,
+    DWELL_ALIGHT: 0.16, DWELL_BOARD: 0.18, DWELL_PAX: 0.006, DWELL_CLOSE: 0.10,
+    DWELL_AVG: 0.52,         // used for cycle-time estimates
+    TURNAROUND: 0.25,
+    START_MIN: 6 * 60, END_MIN: 24 * 60,
+    PREWARM_MIN: 50,         // simulated minutes run before the first frame
+    SIM_MIN_PER_SEC: 1,      // at 1x one real second = one simulated minute
+    CLOSE_SECONDS: 30,
+    BRIDGE_SECONDS: 60,
+    BRIDGE_FACTOR: 0.35,
+    SURGE_MINUTES: 30,
+    SURGE_FACTOR: 2.2,
+    STATION_R: 9.5,
+    PAX_R: 3.3,
+    QUEUE_COLS: 8, QUEUE_MAX: 72,
+    ROUTE_EXT: 160,
+    TRANSFER_COST: 0,
+    HOLD_FACTOR: 1.0,         // a train leaves no sooner than the planned headway after the one ahead
+    HOLD_MAX: 0.6,            // …but never waits longer than this share of the headway
+    DEMAND_BASE: 8, DEMAND_DAY: 4, DEMAND_AM: 13, DEMAND_PM: 12, DEMAND_LUNCH: 3
+  };
+
+  MP.TYPES = ['res', 'cbd', 'tech', 'air', 'hub'];
+  MP.TYPE_INFO = {
+    res:  { name: '住宅', en: 'RESIDENTIAL', shape: 'circle' },
+    cbd:  { name: '商务', en: 'BUSINESS', shape: 'triangle' },
+    tech: { name: '科创', en: 'TECH', shape: 'square' },
+    air:  { name: '枢纽', en: 'HUB', shape: 'diamond' },
+    hub:  { name: '换乘大站', en: 'INTERCHANGE', shape: 'star' }
+  };
+
+  MP.FONT_CJK = '"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC","Source Han Sans SC",system-ui,sans-serif';
+  MP.FONT_NUM = '"Bahnschrift","DIN Alternate","Roboto Condensed","Segoe UI",system-ui,sans-serif';
+
+  MP.THEMES = {
+    light: {
+      key: 'light',
+      bg: '#F2EFE7', grid: 'rgba(27,36,48,0.11)',
+      ink: '#1B2430', ink2: '#55606E', ink3: '#8A94A1',
+      river: '#CFE4EE', riverEdge: '#A9CBDB', riverFlow: 'rgba(255,255,255,0.9)', riverLine: 'rgba(110,165,192,0.28)',
+      stationFill: '#FFFFFF', stationStroke: '#1B2430',
+      label: '#1B2430', labelEn: '#66707D', labelHalo: 'rgba(242,239,231,0.94)',
+      structure: '#7B8693', structureEdge: '#48525F', tunnel: '#FFFFFF',
+      zoneFill: 0.105, zoneStroke: 0.30, zoneLabel: 'rgba(27,36,48,0.40)',
+      trainFill: '#FFFFFF', door: '#FFC53D',
+      ring: '#E5484D', ringWarn: '#E08A00',
+      glow: 0, dim: 0.4, heatMode: 'multiply',
+      types: ['#D9822B', '#3B7DD8', '#12A594', '#C2418F', '#D99A00'],
+      badgeText: '#FFFFFF'
+    },
+    dark: {
+      key: 'dark',
+      bg: '#0A0F18', grid: 'rgba(150,180,230,0.10)',
+      ink: '#E7EEF8', ink2: '#9FB0C7', ink3: '#6B7C94',
+      river: '#0D2132', riverEdge: '#17395A', riverFlow: 'rgba(120,200,255,0.20)', riverLine: 'rgba(90,160,230,0.12)',
+      stationFill: '#0C1420', stationStroke: '#E7EEF8',
+      label: '#E7EEF8', labelEn: '#8FA2BC', labelHalo: 'rgba(10,15,24,0.88)',
+      structure: '#3A4962', structureEdge: '#6C7E99', tunnel: '#0A0F18',
+      zoneFill: 0.075, zoneStroke: 0.26, zoneLabel: 'rgba(200,215,240,0.42)',
+      trainFill: '#0C1420', door: '#FFE08A',
+      ring: '#FF5A5F', ringWarn: '#FFB020',
+      glow: 1, dim: 0.42, heatMode: 'lighter',
+      types: ['#F0A04B', '#5B9BF5', '#2CC7B3', '#E866B0', '#F5C451'],
+      badgeText: '#FFFFFF'
+    }
+  };
+  MP.theme = MP.THEMES.light;
+
+  MP.clock = function (min) {
+    var m = Math.floor(min) % 1440;
+    var h = Math.floor(m / 60), mm = m % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+  };
+  MP.int = function (n) { return Math.round(n).toLocaleString('en-US'); };
+  MP.fixed = function (n, d) { return Number(n).toFixed(d); };
+
+  /* tiny event bus */
+  var handlers = {};
+  MP.on = function (name, fn) { (handlers[name] = handlers[name] || []).push(fn); };
+  MP.emit = function (name, data) {
+    var list = handlers[name];
+    if (list) for (var i = 0; i < list.length; i++) list[i](data);
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · geometry — octilinear paths, fillets, parallel offsets, polyline sampling */
+(function (g) {
+  'use strict';
+  var MP = g.MP, CFG = MP.CFG;
+  var G = MP.Geom = {};
+
+  G.edgeKey = function (a, b) { return a < b ? a + '|' + b : b + '|' + a; };
+
+  /* Canonical octilinear path A→B: either straight, or one 45° bend.
+     variant 'D' = diagonal first, 'S' = straight first. The bend is filleted with
+     an arc; the path is returned as a dense polyline plus the analytic pieces
+     needed to offset it exactly (concentric arcs, see offsetPath). */
+  G.buildPath = function (ax, ay, bx, by, variant) {
+    var dx = bx - ax, dy = by - ay;
+    var adx = Math.abs(dx), ady = Math.abs(dy);
+    var sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+    var m = Math.min(adx, ady);
+    var path = { ax: ax, ay: ay, bx: bx, by: by, P: null, pts: null, len: 0, r: 0, s: 0, turn: 0 };
+    if (adx < 0.5 || ady < 0.5 || Math.abs(adx - ady) < 0.5) {
+      var L = Math.sqrt(dx * dx + dy * dy) || 1;
+      path.u1 = path.u2 = { x: dx / L, y: dy / L };
+      path.n1 = path.n2 = { x: -path.u1.y, y: path.u1.x };
+      path.pts = [{ x: ax, y: ay }, { x: bx, y: by }];
+      path.len = L;
+      return path;
+    }
+    var P;
+    if (variant === 'S') {
+      P = adx > ady ? { x: ax + sx * (adx - m), y: ay } : { x: ax, y: ay + sy * (ady - m) };
+    } else {
+      P = { x: ax + sx * m, y: ay + sy * m };
+    }
+    var l1 = Math.hypot(P.x - ax, P.y - ay), l2 = Math.hypot(bx - P.x, by - P.y);
+    var u1 = { x: (P.x - ax) / l1, y: (P.y - ay) / l1 };
+    var u2 = { x: (bx - P.x) / l2, y: (by - P.y) / l2 };
+    var n1 = { x: -u1.y, y: u1.x }, n2 = { x: -u2.y, y: u2.x };
+    var cross = u1.x * u2.y - u1.y * u2.x;
+    var turn = Math.atan2(Math.abs(cross), u1.x * u2.x + u1.y * u2.y);
+    var th = Math.tan(turn / 2);
+    var t = Math.min(CFG.CORNER_R * th, l1 * 0.5, l2 * 0.5);
+    var r = t / th;
+    var s = cross > 0 ? 1 : -1;
+    var T1 = { x: P.x - u1.x * t, y: P.y - u1.y * t };
+    var C = { x: T1.x + n1.x * r * s, y: T1.y + n1.y * r * s };
+    var a0 = Math.atan2(T1.y - C.y, T1.x - C.x);
+    var N = Math.max(3, Math.ceil(turn * r / 2.2));
+    var pts = [{ x: ax, y: ay }];
+    for (var i = 0; i <= N; i++) {
+      var a = a0 + s * turn * i / N;
+      pts.push({ x: C.x + Math.cos(a) * r, y: C.y + Math.sin(a) * r });
+    }
+    pts.push({ x: bx, y: by });
+    path.P = P; path.u1 = u1; path.u2 = u2; path.n1 = n1; path.n2 = n2;
+    path.r = r; path.s = s; path.C = C; path.turn = turn; path.pts = pts;
+    path.len = l1 + l2 - 2 * t + turn * r;
+    return path;
+  };
+
+  /* Exact parallel offset of a filleted octilinear path by signed distance d.
+     Straight parts shift along their normal; the fillet becomes a concentric arc
+     of radius r - d·s. When the offset exceeds the fillet radius the arc collapses
+     to the sharp corner where the two offset straights meet. */
+  G.offsetPath = function (path, d) {
+    if (Math.abs(d) < 1e-6) return path.pts.map(function (p) { return { x: p.x, y: p.y }; });
+    var n1 = path.n1, n2 = path.n2;
+    var A = { x: path.ax + n1.x * d, y: path.ay + n1.y * d };
+    var B = { x: path.bx + n2.x * d, y: path.by + n2.y * d };
+    if (!path.P) return [A, B];
+    var r2 = path.r - d * path.s;
+    if (r2 < 0.8) {
+      var k = d / (1 + n1.x * n2.x + n1.y * n2.y);
+      return [A, { x: path.P.x + (n1.x + n2.x) * k, y: path.P.y + (n1.y + n2.y) * k }, B];
+    }
+    var out = [A], C = path.C, f = r2 / path.r;
+    for (var i = 1; i < path.pts.length - 1; i++) {
+      var p = path.pts[i];
+      out.push({ x: C.x + (p.x - C.x) * f, y: C.y + (p.y - C.y) * f });
+    }
+    out.push(B);
+    return out;
+  };
+
+  G.cum = function (pts) {
+    var c = new Float64Array(pts.length);
+    for (var i = 1; i < pts.length; i++) {
+      c[i] = c[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    }
+    return c;
+  };
+
+  /* position + heading at arc length s */
+  var _at = { x: 0, y: 0, a: 0 };
+  G.at = function (pts, cum, s, out) {
+    out = out || _at;
+    var n = pts.length;
+    if (s <= 0) {
+      var a = pts[0], b = pts[1];
+      out.x = a.x + (b.x - a.x) * s; out.y = a.y + (b.y - a.y) * s;
+      out.a = Math.atan2(b.y - a.y, b.x - a.x);
+      return out;
+    }
+    if (s >= cum[n - 1]) {
+      var p = pts[n - 2], q = pts[n - 1], e = s - cum[n - 1];
+      var L = cum[n - 1] - cum[n - 2] || 1;
+      out.x = q.x + (q.x - p.x) / L * e; out.y = q.y + (q.y - p.y) / L * e;
+      out.a = Math.atan2(q.y - p.y, q.x - p.x);
+      return out;
+    }
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      var mid = (lo + hi) >> 1;
+      if (cum[mid] <= s) lo = mid; else hi = mid;
+    }
+    var A = pts[lo], B = pts[hi], seg = cum[hi] - cum[lo] || 1, t = (s - cum[lo]) / seg;
+    out.x = A.x + (B.x - A.x) * t; out.y = A.y + (B.y - A.y) * t;
+    out.a = Math.atan2(B.y - A.y, B.x - A.x);
+    return out;
+  };
+
+  /* nearest point on a polyline → arc length */
+  G.project = function (pts, cum, x, y) {
+    var best = Infinity, bs = 0;
+    for (var i = 0; i < pts.length - 1; i++) {
+      var A = pts[i], B = pts[i + 1];
+      var vx = B.x - A.x, vy = B.y - A.y, l2 = vx * vx + vy * vy;
+      var t = l2 > 0 ? ((x - A.x) * vx + (y - A.y) * vy) / l2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var qx = A.x + vx * t - x, qy = A.y + vy * t - y, d2 = qx * qx + qy * qy;
+      if (d2 < best) { best = d2; bs = cum[i] + Math.sqrt(l2) * t; }
+    }
+    return { s: bs, d: Math.sqrt(best) };
+  };
+
+  /* distance from a point to a polyline */
+  G.distTo = function (pts, x, y) {
+    var best = Infinity;
+    for (var i = 0; i < pts.length - 1; i++) {
+      var A = pts[i], B = pts[i + 1];
+      var vx = B.x - A.x, vy = B.y - A.y, l2 = vx * vx + vy * vy;
+      var t = l2 > 0 ? ((x - A.x) * vx + (y - A.y) * vy) / l2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var qx = A.x + vx * t - x, qy = A.y + vy * t - y, d2 = qx * qx + qy * qy;
+      if (d2 < best) best = d2;
+    }
+    return Math.sqrt(best);
+  };
+
+  /* evenly spaced samples along a polyline */
+  G.resample = function (pts, step) {
+    var out = [], carry = 0;
+    for (var i = 0; i < pts.length - 1; i++) {
+      var A = pts[i], B = pts[i + 1];
+      var L = Math.hypot(B.x - A.x, B.y - A.y);
+      if (L < 1e-6) continue;
+      var d = carry;
+      while (d <= L) { out.push({ x: A.x + (B.x - A.x) * d / L, y: A.y + (B.y - A.y) * d / L }); d += step; }
+      carry = d - L;
+    }
+    var last = pts[pts.length - 1];
+    out.push({ x: last.x, y: last.y });
+    return out;
+  };
+
+  /* trace a sub-range [s0,s1] of a polyline into a 2D context (no beginPath) */
+  G.trace = function (ctx, pts, cum, s0, s1) {
+    var n = pts.length, i;
+    if (s1 <= s0) return;
+    var p = G.at(pts, cum, s0);
+    ctx.moveTo(p.x, p.y);
+    for (i = 1; i < n; i++) {
+      if (cum[i] <= s0) continue;
+      if (cum[i] >= s1) break;
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    p = G.at(pts, cum, s1);
+    ctx.lineTo(p.x, p.y);
+  };
+
+  G.subPath = function (pts, cum, s0, s1) {
+    var out = [], n = pts.length, i;
+    out.push({ x: G.at(pts, cum, s0).x, y: G.at(pts, cum, s0).y });
+    for (i = 1; i < n; i++) {
+      if (cum[i] <= s0) continue;
+      if (cum[i] >= s1) break;
+      out.push({ x: pts[i].x, y: pts[i].y });
+    }
+    out.push({ x: G.at(pts, cum, s1).x, y: G.at(pts, cum, s1).y });
+    return out;
+  };
+
+  /* point-normal offset of a dense smooth polyline (used for river flow lines) */
+  G.offsetSmooth = function (pts, d) {
+    var n = pts.length, out = [];
+    for (var i = 0; i < n; i++) {
+      var a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      var tx = b.x - a.x, ty = b.y - a.y, L = Math.hypot(tx, ty) || 1;
+      out.push({ x: pts[i].x - ty / L * d, y: pts[i].y + tx / L * d });
+    }
+    return out;
+  };
+
+  /* Catmull-Rom spline through control points */
+  G.spline = function (P, closed, per) {
+    var n = P.length, out = [];
+    per = per || 14;
+    var get = function (i) {
+      if (closed) return P[((i % n) + n) % n];
+      return P[i < 0 ? 0 : i >= n ? n - 1 : i];
+    };
+    var segs = closed ? n : n - 1;
+    for (var i = 0; i < segs; i++) {
+      var p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+      for (var k = 0; k < per; k++) {
+        var t = k / per, t2 = t * t, t3 = t2 * t;
+        out.push({
+          x: 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+          y: 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+        });
+      }
+    }
+    if (!closed) out.push({ x: P[n - 1][0], y: P[n - 1][1] });
+    return out;
+  };
+
+  /* run time (sim minutes) of a trapezoidal speed profile over distance L */
+  G.runTime = function (L) {
+    var v = CFG.VMAX, a = CFG.ACC, d = CFG.DEC;
+    if (L <= 0) return 0;
+    var vp = Math.sqrt(2 * L * a * d / (a + d));
+    if (vp < v) return vp / a + vp / d;
+    return L / v + v / (2 * a) + v / (2 * d);
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · world — the city: stations, lines, river, districts, demand matrix */
+(function (g) {
+  'use strict';
+  var MP = g.MP, G = MP.Geom;
+
+  /* type: res 住宅 ● / cbd 商务 ▲ / tech 科创 ■ / air 枢纽 ◆ / hub 换乘大站 ★ */
+  var stations = [
+    ['云栖',     'YUNQI',          160, 160, 'res'],
+    ['梧桐',     'WUTONG',         160, 360, 'res'],
+    ['柳浪',     'LIULANG',        320, 360, 'res'],
+    ['金融街',   'FINANCIAL ST',   560, 360, 'cbd'],
+    ['剧院',     'THEATRE',        620, 260, 'cbd'],
+    ['中央公园', 'CENTRAL PARK',   800, 200, 'cbd'],
+    ['市民中心', 'CIVIC CENTER',   800, 360, 'hub'],
+    ['国贸',     'WORLD TRADE',    980, 260, 'cbd'],
+    ['科创园',   'TECH PARK',     1040, 360, 'tech'],
+    ['奥体中心', 'OLYMPIC',       1240, 360, 'cbd'],
+    ['东站',     'EAST RAILWAY',  1400, 360, 'air'],
+    ['滨江东',   'RIVERSIDE E',    980, 460, 'cbd'],
+    ['滨江',     'RIVERSIDE',      800, 520, 'cbd'],
+    ['望江',     'RIVER VIEW',     620, 460, 'res'],
+    ['西岸',     'WEST BANK',      400, 440, 'res'],
+    ['江南里',   'JIANGNAN',       480, 760, 'res'],
+    ['南湖',     'SOUTH LAKE',     600, 880, 'res'],
+    ['白鹭洲',   'EGRET ISLE',     800, 880, 'res'],
+    ['南站',     'SOUTH RAILWAY',  800, 760, 'air'],
+    ['未来城',   'FUTURE CITY',   1320, 160, 'tech'],
+    ['会展中心', 'EXPO CENTER',   1200, 680, 'cbd'],
+    ['机场',     'AIRPORT',       1400, 800, 'air'],
+    /* not yet served — waiting for a new line */
+    ['创意园',   'CREATIVE PARK', 1160, 120, 'tech'],
+    ['渔人码头', 'FISHER WHARF',  1280, 520, 'cbd'],
+    ['空港新城', 'AIRPORT TOWN',  1280, 840, 'res']
+  ];
+
+  var lines = [
+    { code: 'M1', name: '东西干线', color: '#E0413A', stations: [0, 1, 2, 3, 6, 8, 9, 10], trains: 9, cars: 4 },
+    { code: 'M2', name: '环城线',   color: '#2F6FE0', stations: [6, 3, 2, 14, 15, 16, 17, 18, 12, 6], trains: 10, cars: 4 },
+    { code: 'M3', name: '中央环线', color: '#F2B01E', stations: [5, 7, 8, 11, 12, 13, 3, 4, 5], trains: 8, cars: 4 },
+    { code: 'M4', name: '机场快线', color: '#1FA672', stations: [19, 8, 11, 20, 21], trains: 6, cars: 3 },
+    { code: 'M5', name: '规划线',   color: '#8E55D9', stations: [], trains: 3, cars: 3 },
+    { code: 'M6', name: '规划线',   color: '#19A7CE', stations: [], trains: 3, cars: 3 }
+  ];
+
+  /* hand-tuned bend choice for the opening network (key = "min|max", direction = low → high) */
+  var bend = {
+    '5|7': 'S', '7|8': 'D', '8|11': 'S', '11|12': 'D', '12|13': 'S', '3|13': 'D', '3|4': 'S', '4|5': 'D',
+    '8|19': 'D', '20|21': 'D', '14|15': 'D'
+  };
+
+  /* how each opening river crossing is drawn */
+  var crossKind = { '14|15': 'bridge', '12|18': 'tunnel', '11|20': 'bridge' };
+
+  var river = [[-140, 642], [120, 615], [360, 650], [600, 612], [840, 632], [1080, 610], [1320, 628], [1740, 598]];
+  var riverWidth = 56;
+
+  var zones = [
+    { type: 'cbd',  name: '中央商务区', en: 'CBD',          label: [585, 172], align: 'left',
+      pts: [[500, 340], [545, 205], [700, 122], [905, 122], [1065, 205], [1105, 345], [1060, 478], [940, 556], [650, 556], [525, 478]] },
+    { type: 'res',  name: '西城住宅区', en: 'RESIDENTIAL',  label: [292, 122], align: 'left',
+      pts: [[92, 150], [250, 92], [410, 170], [468, 330], [458, 486], [310, 528], [150, 505], [82, 340]] },
+    { type: 'res',  name: '南岸住宅区', en: 'RESIDENTIAL',  label: [690, 792], align: 'center',
+      pts: [[400, 765], [520, 716], [700, 722], [880, 742], [905, 862], [822, 952], [620, 962], [462, 922], [390, 842]] },
+    { type: 'tech', name: '东城科创园', en: 'TECH PARK',    label: [1255, 88], align: 'center',
+      pts: [[1098, 122], [1180, 58], [1345, 58], [1425, 150], [1402, 272], [1280, 292], [1140, 252], [1078, 182]] },
+    { type: 'air',  name: '枢纽机场',   en: 'AIRPORT',      label: [1352, 906], align: 'center',
+      pts: [[1128, 702], [1262, 646], [1432, 656], [1512, 762], [1490, 882], [1350, 936], [1200, 916], [1114, 822]] },
+    { type: 'air',  name: '东站枢纽',   en: '',             label: null, align: 'center',
+      pts: [[1338, 322], [1400, 298], [1462, 322], [1474, 384], [1412, 424], [1344, 402]] }
+  ];
+
+  /* how attractive each station type is as an origin / destination */
+  var weight = { res: 1.5, cbd: 1.15, tech: 1.1, air: 0.95, hub: 1.35 };
+
+  /* time-of-day origin→destination type multipliers (tidal commuting) */
+  var od = {
+    am: {
+      res:  { res: 0.9, cbd: 3.6, tech: 2.6, air: 1.0, hub: 2.4 },
+      cbd:  { res: 0.7, cbd: 1.2, tech: 1.5, air: 1.0, hub: 1.0 },
+      tech: { res: 0.7, cbd: 1.3, tech: 1.0, air: 0.9, hub: 0.9 },
+      air:  { res: 0.9, cbd: 1.6, tech: 1.2, air: 0.6, hub: 0.9 },
+      hub:  { res: 0.8, cbd: 1.6, tech: 1.4, air: 1.0, hub: 0 }
+    },
+    pm: {
+      res:  { res: 1.2, cbd: 1.4, tech: 0.9, air: 0.9, hub: 1.0 },
+      cbd:  { res: 3.6, cbd: 0.9, tech: 1.1, air: 1.2, hub: 1.2 },
+      tech: { res: 3.0, cbd: 1.1, tech: 0.8, air: 1.0, hub: 1.0 },
+      air:  { res: 2.6, cbd: 1.1, tech: 1.0, air: 0.6, hub: 0.9 },
+      hub:  { res: 2.8, cbd: 1.0, tech: 1.0, air: 1.0, hub: 0 }
+    },
+    day: {
+      res:  { res: 1.0, cbd: 1.4, tech: 1.0, air: 0.9, hub: 1.0 },
+      cbd:  { res: 1.1, cbd: 1.0, tech: 1.6, air: 1.1, hub: 1.0 },
+      tech: { res: 1.0, cbd: 1.6, tech: 1.0, air: 1.0, hub: 0.9 },
+      air:  { res: 1.2, cbd: 1.4, tech: 1.2, air: 0.5, hub: 0.9 },
+      hub:  { res: 1.1, cbd: 1.3, tech: 1.2, air: 1.0, hub: 0 }
+    },
+    night: {
+      res:  { res: 1.0, cbd: 1.5, tech: 0.6, air: 0.6, hub: 1.0 },
+      cbd:  { res: 1.7, cbd: 0.8, tech: 0.6, air: 0.7, hub: 0.8 },
+      tech: { res: 1.3, cbd: 0.8, tech: 0.5, air: 0.6, hub: 0.6 },
+      air:  { res: 1.3, cbd: 0.9, tech: 0.7, air: 0.4, hub: 0.6 },
+      hub:  { res: 1.5, cbd: 1.0, tech: 0.7, air: 0.7, hub: 0 }
+    }
+  };
+
+  var W = MP.World = {
+    stations: stations, lines: lines, bend: bend, crossKind: crossKind,
+    river: river, riverWidth: riverWidth, zones: zones,
+    weight: weight, od: od, demandScale: 2.3
+  };
+
+  W.riverPts = G.spline(river, false, 16);
+  W.riverCum = G.cum(W.riverPts);
+  W.riverFlow = [-15, 1, 16].map(function (d) { return G.offsetSmooth(W.riverPts, d); });
+
+  W.riverDist = function (x, y) { return G.distTo(W.riverPts, x, y); };
+  W.inRiver = function (x, y) { return W.riverDist(x, y) < riverWidth / 2; };
+
+  W.zonePts = zones.map(function (z) { return G.spline(z.pts, true, 12); });
+
+  W.traceZone = function (ctx, zi) {
+    var p = W.zonePts[zi];
+    ctx.moveTo(p[0].x, p[0].y);
+    for (var i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y);
+    ctx.closePath();
+  };
+  W.traceRiver = function (ctx) {
+    var p = W.riverPts;
+    ctx.moveTo(p[0].x, p[0].y);
+    for (var i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y);
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · network — edges, shared-track offsets, routes, stations, trains, line editing */
+(function (g) {
+  'use strict';
+  var MP = g.MP, CFG = MP.CFG, G = MP.Geom, W = MP.World;
+  var N = MP.Net = {};
+  var S = null;
+  var trainSeq = 1;
+
+  N.init = function () {
+    S = N.stations = W.stations.map(function (s, i) {
+      return {
+        id: i, name: s[0], en: s[1], x: s[2], y: s[3], type: s[4], typeIdx: MP.TYPES.indexOf(s[4]),
+        lines: [], ports: [], waiting: [], closed: false, closedUntil: 0,
+        cap: 30, ring: 0, heat: 0, denied: 0, xfer: 0, xferRate: 0, entries: 0,
+        geom: null, label: null, overloadSince: -1, alertAt: -999, flash: 0
+      };
+    });
+    N.lines = W.lines.map(function (l, i) {
+      return {
+        id: i, code: l.code, name: l.name, color: l.color,
+        stations: l.stations.slice(), cars: l.cars, wantTrains: l.trains,
+        trains: [], built: false, isLoop: false, route: null, routeB: null, stS: [], stSB: null, len: 0,
+        cycle: 1, headway: 1, load: 0, zones: [], lastHeadwayChange: -999,
+        maxWait: 0, maxWaitSt: -1, denied: 0, lastArr: {}, lastDep: {}
+      };
+    });
+    N.lines.forEach(function (l) {
+      var c = l.color, r = parseInt(c.slice(1, 3), 16), gg = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+      l.textDark = (0.299 * r + 0.587 * gg + 0.114 * b) > 150;
+    });
+    N.edges = new Map();
+    N.crossCount = 0;
+    N.version = 0;
+    N.undo = [];
+    N.rebuild();
+    N.lines.forEach(function (line) { if (line.built) N.spawnTrain(line.id); });
+    N.refreshTiming();
+  };
+
+  /* ---------- edges ---------- */
+
+  N.makeEdge = function (a, b, skip) {
+    var lo = Math.min(a, b), hi = Math.max(a, b), key = lo + '|' + hi;
+    var variant = W.bend[key] || N.autoBend(lo, hi, skip);
+    var path = G.buildPath(S[lo].x, S[lo].y, S[hi].x, S[hi].y, variant);
+    var e = { a: lo, b: hi, key: key, path: path, len: path.len, lines: [], tracks: [], off: {}, crossing: null, ride: G.runTime(path.len), rideSlow: 0 };
+    e.hasTrack = function (lid, k) { for (var q = 0; q < e.tracks.length; q++) if (e.tracks[q].line === lid && e.tracks[q].k === k) return true; return false; };
+    var samples = G.resample(path.pts, 4), first = -1, last = -1, i;
+    for (i = 0; i < samples.length; i++) {
+      if (W.inRiver(samples[i].x, samples[i].y)) { if (first < 0) first = i; last = i; }
+    }
+    if (first >= 0) {
+      var s0 = Math.max(0, first * 4 - 8), s1 = Math.min(path.len, last * 4 + 8);
+      var kind = W.crossKind[key] || (N.crossCount % 2 === 0 ? 'tunnel' : 'bridge');
+      N.crossCount++;
+      e.crossing = { kind: kind, s0: s0, s1: s1 };
+      var z = s1 - s0;
+      e.rideSlow = e.ride + z * (1 / (CFG.VMAX * CFG.BRIDGE_FACTOR) - 1 / CFG.VMAX);
+    }
+    return e;
+  };
+
+  /* pick the bend variant that stays clear of existing tracks and stations */
+  /* skip: optional map of edge keys that are about to disappear (ignored as obstacles) */
+  N.autoBend = function (a, b, skip) {
+    var A = S[a], B = S[b];
+    if (Math.abs(Math.abs(B.x - A.x) - Math.abs(B.y - A.y)) < 0.5) return 'D';
+    var cell = 18, hash = new Map();
+    N.edges.forEach(function (e) {
+      if (skip && skip[e.key]) return;
+      G.resample(e.path.pts, 8).forEach(function (p) {
+        var k = Math.floor(p.x / cell) + ',' + Math.floor(p.y / cell);
+        hash.set(k, (hash.get(k) || 0) + 1);
+      });
+    });
+    var best = 'D', bestCost = Infinity;
+    ['D', 'S'].forEach(function (v) {
+      var p = G.buildPath(A.x, A.y, B.x, B.y, v), cost = v === 'S' ? 0.8 : 0;
+      G.resample(p.pts, 8).forEach(function (q) {
+        var cx = Math.floor(q.x / cell), cy = Math.floor(q.y / cell);
+        for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) {
+          var c = hash.get((cx + i) + ',' + (cy + j));
+          if (c) cost += Math.min(c, 4) * 0.9;
+        }
+        for (var k = 0; k < S.length; k++) {
+          if (k === a || k === b) continue;
+          if (Math.hypot(S[k].x - q.x, S[k].y - q.y) < 22) cost += 6;
+        }
+      });
+      if (cost < bestCost) { bestCost = cost; best = v; }
+    });
+    return best;
+  };
+
+  N.edgeBetween = function (a, b) { return N.edges.get(G.edgeKey(a, b)); };
+
+  /* ---------- rebuild: edges → offsets → routes → station geometry ---------- */
+
+  N.rebuild = function (skip) {
+    var L = N.lines, i, k;
+    N.edges = new Map();
+    S.forEach(function (s) { s.lines = []; s.ports = []; });
+    L.forEach(function (line) {
+      var seq = line.stations, n = seq.length;
+      line.built = n >= 2;
+      line.isLoop = n >= 3 && seq[0] === seq[n - 1];
+      if (!line.built) { line.route = null; line.routeB = null; line.stS = []; line.stSB = null; line.zones = []; line.zonesB = null; line.len = 0; return; }
+      var nk = line.isLoop ? 2 : 1;
+      for (i = 0; i < n - 1; i++) {
+        var key = G.edgeKey(seq[i], seq[i + 1]);
+        var e = N.edges.get(key);
+        if (!e) { e = N.makeEdge(seq[i], seq[i + 1], skip); N.edges.set(key, e); }
+        if (e.lines.indexOf(line.id) < 0) e.lines.push(line.id);
+        var sig = seq[i] === e.a ? 1 : -1;
+        for (k = 0; k < nk; k++) {
+          if (!e.hasTrack(line.id, k)) e.tracks.push({ line: line.id, k: k, pref: nk === 2 ? (k === 0 ? -0.5 : 0.5) * sig : 0 });
+        }
+      }
+      for (i = 0; i < n; i++) if (S[seq[i]].lines.indexOf(line.id) < 0) S[seq[i]].lines.push(line.id);
+    });
+    /* parallel offsets: every track on an edge fans out symmetrically, ordered by line index;
+       a loop line owns two tracks (one per direction) that stay on consistent sides */
+    N.edges.forEach(function (e) {
+      e.tracks.sort(function (a, b) { return (a.line - b.line) || (a.pref - b.pref); });
+      var n2 = e.tracks.length;
+      e.off = {};
+      e.tracks.forEach(function (t, j) { e.off[t.line + '.' + t.k] = (j - (n2 - 1) / 2) * CFG.LINE_PITCH; });
+    });
+    L.forEach(function (line) { if (line.built) N.buildRoute(line); });
+    S.forEach(N.layoutStation);
+    N.version++;
+  };
+
+  /* one track of a line: its parallel-offset polyline through every station */
+  N.buildTrack = function (line, k) {
+    var seq = line.stations, n = seq.length, pts = [], starts = [], zones = [], i, j;
+    for (i = 0; i < n - 1; i++) {
+      var a = seq[i], b = seq[i + 1];
+      var e = N.edgeBetween(a, b);
+      var seg = G.offsetPath(e.path, e.off[line.id + '.' + k]);
+      if (a !== e.a) seg.reverse();
+      starts.push(pts.length);
+      S[a].ports.push(seg[0]);
+      S[b].ports.push(seg[seg.length - 1]);
+      if (e.crossing) {
+        var sc = G.cum(seg), sm = G.resample(seg, 4), f = -1, l = -1;
+        for (j = 0; j < sm.length; j++) if (W.inRiver(sm[j].x, sm[j].y)) { if (f < 0) f = j; l = j; }
+        if (f >= 0) zones.push({ s0: Math.max(0, f * 4 - 8), s1: Math.min(sc[sc.length - 1], l * 4 + 8), kind: e.crossing.kind, key: e.key, _i: i });
+      }
+      for (j = 0; j < seg.length; j++) pts.push(seg[j]);
+    }
+    var total, route, stS;
+    if (line.isLoop) {
+      pts.push({ x: pts[0].x, y: pts[0].y });
+      var cum = G.cum(pts);
+      total = cum[cum.length - 1];
+      stS = starts.map(function (ix) { return cum[ix]; });
+      stS.push(total);
+      route = { pts: pts, cum: cum, len: total, base: 0, loop: true };
+    } else {
+      var p0 = pts[0], p1 = pts[1], q0 = pts[pts.length - 1], q1 = pts[pts.length - 2];
+      var d0 = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1, d1 = Math.hypot(q0.x - q1.x, q0.y - q1.y) || 1;
+      var ext = CFG.ROUTE_EXT;
+      var pre = { x: p0.x - (p1.x - p0.x) / d0 * ext, y: p0.y - (p1.y - p0.y) / d0 * ext };
+      var post = { x: q0.x + (q0.x - q1.x) / d1 * ext, y: q0.y + (q0.y - q1.y) / d1 * ext };
+      var all = [pre].concat(pts, [post]);
+      var cum2 = G.cum(all);
+      total = cum2[cum2.length - 1] - 2 * ext;
+      /* station positions are measured from the first station (the lead-in extension is not part of s) */
+      stS = starts.map(function (ix) { return cum2[ix + 1] - ext; });
+      stS.push(total);
+      route = { pts: all, cum: cum2, len: total, base: ext, loop: false };
+    }
+    /* zones in route coordinates */
+    zones.forEach(function (z) {
+      var st = stS[z._i] + route.base;
+      z.s0 += st; z.s1 += st;
+    });
+    route.stS = stS;
+    route.zones = zones;
+    return route;
+  };
+
+  N.buildRoute = function (line) {
+    line.route = N.buildTrack(line, 0);
+    line.stS = line.route.stS; line.zones = line.route.zones; line.len = line.route.len;
+    if (line.isLoop) {
+      line.routeB = N.buildTrack(line, 1);
+      line.stSB = line.routeB.stS; line.zonesB = line.routeB.zones;
+    } else { line.routeB = null; line.stSB = null; line.zonesB = null; }
+  };
+
+  N.refreshTiming = function () {
+    N.lines.forEach(function (line) {
+      if (!line.built) { line.cycle = 1; line.headway = 1; return; }
+      var seq = line.stations, one = 0;
+      for (var i = 0; i < seq.length - 1; i++) one += N.edgeBetween(seq[i], seq[i + 1]).ride + CFG.DWELL_AVG;
+      line.cycle = line.isLoop ? one : one * 2 + CFG.TURNAROUND * 2;
+      line.headway = line.isLoop ? line.cycle / Math.max(1, line.trains.length / 2) : line.cycle / Math.max(1, line.trains.length);
+    });
+  };
+
+  N.layoutStation = function (st) {
+    var R0 = CFG.STATION_R, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, i;
+    for (i = 0; i < st.ports.length; i++) {
+      var p = st.ports[i];
+      if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+    }
+    if (!st.ports.length) { minX = maxX = st.x; minY = maxY = st.y; }
+    var g2 = st.geom = { transfer: st.lines.length >= 2, served: st.lines.length > 0 };
+    if (g2.transfer) {
+      var pad = R0 + 1.5;
+      g2.x0 = Math.min(minX, st.x) - pad; g2.x1 = Math.max(maxX, st.x) + pad;
+      g2.y0 = Math.min(minY, st.y) - pad; g2.y1 = Math.max(maxY, st.y) + pad;
+      g2.cx = (g2.x0 + g2.x1) / 2; g2.cy = (g2.y0 + g2.y1) / 2;
+      g2.R = Math.max(g2.x1 - g2.x0, g2.y1 - g2.y0) / 2;
+      g2.glyph = Math.min(6.4, Math.min(g2.x1 - g2.x0, g2.y1 - g2.y0) / 2 - 3.3);
+    } else {
+      g2.x0 = st.x - R0; g2.x1 = st.x + R0; g2.y0 = st.y - R0; g2.y1 = st.y + R0;
+      g2.cx = st.x; g2.cy = st.y; g2.R = R0; g2.glyph = 0;
+    }
+    g2.qx = g2.x1 + 5; g2.qy = g2.y0 + 4;
+    st.cap = 26 + 9 * st.lines.length;
+  };
+
+  /* ---------- trains ---------- */
+
+  N.makeTrain = function (line, s, dir) {
+    return {
+      id: trainSeq++, line: line.id, s: s, v: 0, dir: dir, face: dir,
+      state: 0, at: -1, next: -1, t: 0, phase: 0, dur: 0, door: 0,
+      pax: [], cars: line.cars, occ: new Uint8Array(line.cars * CFG.CAR_CAP),
+      pose: [], p: 0, lead: null, gap: Infinity, x: s, y: s, a: 0, nBoard: 0, nAlight: 0, held: 0
+    };
+  };
+
+  /* Put a train into service. The opening fleet is spread evenly round the running circle;
+     later additions go to the station farthest from every other train, or — when every station
+     is already occupied — into the middle of the widest gap between trains. */
+  N.spawnTrain = function (li) {
+    var line = N.lines[li];
+    if (!line.built || line.trains.length >= CFG.MAX_TRAINS) return null;
+    var n = line.stations.length, m = line.isLoop ? n - 1 : n, L = line.len, span = 2 * L, i, k, t;
+    var stS = line.stS, stSB = line.stSB || line.stS, dir = 1, s = 0;
+
+    if (!line.trains.length) {
+      var total = Math.min(line.wantTrains, CFG.MAX_TRAINS);
+      for (k = 0; k < total; k++) {
+        var p = (k + 0.5) / total * span;
+        dir = p <= L ? 1 : -1;
+        s = dir > 0 ? p : span - p;
+        var arr = dir > 0 ? stS : stSB, best = 0, bd = Infinity;
+        for (i = 0; i < m; i++) { var d0 = Math.abs(arr[i] - s); if (d0 < bd) { bd = d0; best = i; } }
+        if (!line.isLoop) { if (best === 0) dir = -1; else if (best === n - 1) dir = 1; }
+        t = N.makeTrain(line, arr[best], dir);
+        t.next = line.stations[best];
+        line.trains.push(t);
+      }
+      line.lastHeadwayChange = MP.Sim ? MP.Sim.time : 0;
+      N.refreshTiming();
+      return line.trains[line.trains.length - 1];
+    }
+
+    var np = 0, nm = 0;
+    line.trains.forEach(function (q) { if (q.dir > 0) np++; else nm++; });
+    var cands = [];
+    if (line.isLoop) {
+      for (i = 0; i < m; i++) { cands.push({ s: stS[i], dir: 1, i: i }); cands.push({ s: stSB[i], dir: -1, i: i }); }
+    } else {
+      for (i = 0; i < n; i++) cands.push({ s: stS[i], dir: i === 0 ? -1 : 1, i: i });
+    }
+    var pick = null, bestGap = -1;
+    cands.forEach(function (c) {
+      var p = c.dir > 0 ? c.s : span - c.s, minD = Infinity;
+      for (k = 0; k < line.trains.length; k++) {
+        var q = line.trains[k], qp = q.dir > 0 ? q.s : span - q.s, d = Math.abs(qp - p);
+        if (d > L) d = span - d;
+        if (d < minD) minD = d;
+      }
+      /* keep the two directions of a loop balanced */
+      if (line.isLoop && ((c.dir > 0 ? np - nm : nm - np) > 0)) minD *= 0.6;
+      if (minD > bestGap) { bestGap = minD; pick = c; }
+    });
+    if (bestGap < 70) {
+      var ps = line.trains.map(function (q) { return q.dir > 0 ? q.s : span - q.s; }).sort(function (a, b) { return a - b; });
+      var gBest = -1, gAt = 0;
+      for (k = 0; k < ps.length; k++) {
+        var a = ps[k], b = k + 1 < ps.length ? ps[k + 1] : ps[0] + span, gap = b - a;
+        if (gap > gBest) { gBest = gap; gAt = (a + gap / 2) % span; }
+      }
+      dir = gAt <= L ? 1 : -1;
+      s = dir > 0 ? gAt : span - gAt;
+      if (!line.isLoop) { if (s < 30) { s = 30; dir = 1; } else if (s > L - 30) { s = L - 30; dir = -1; } }
+      t = N.makeTrain(line, s, dir);
+    } else {
+      t = N.makeTrain(line, pick.s, pick.dir);
+      t.next = line.stations[pick.i];
+    }
+    line.trains.push(t);
+    line.lastHeadwayChange = MP.Sim ? MP.Sim.time : 0;
+    N.refreshTiming();
+    return t;
+  };
+
+  N.removeTrain = function (li) {
+    var line = N.lines[li];
+    if (!line.built || line.trains.length <= 1) return null;
+    var best = 0;
+    for (var k = 1; k < line.trains.length; k++) {
+      var t = line.trains[k], b = line.trains[best];
+      if (t.pax.length < b.pax.length || (t.pax.length === b.pax.length && t.id > b.id)) best = k;
+    }
+    var rm = line.trains.splice(best, 1)[0];
+    MP.Sim.dropTrain(rm);
+    line.lastHeadwayChange = MP.Sim ? MP.Sim.time : 0;
+    N.refreshTiming();
+    return rm;
+  };
+
+  N.addCar = function (li) {
+    var line = N.lines[li];
+    if (!line.built || line.cars >= CFG.MAX_CARS) return false;
+    line.cars++;
+    line.trains.forEach(function (t) {
+      t.cars = line.cars;
+      var occ = new Uint8Array(line.cars * CFG.CAR_CAP);
+      occ.set(t.occ);
+      t.occ = occ;
+    });
+    N.refreshTiming();
+    return true;
+  };
+
+  N.trainCount = function () { var n = 0; N.lines.forEach(function (l) { n += l.trains.length; }); return n; };
+
+  /* ---------- topology changes ---------- */
+
+  N.snapshot = function () {
+    return N.lines.map(function (l) { return { st: l.stations.slice(), cars: l.cars }; });
+  };
+
+  N.commit = function (li, seq, removed) {
+    N.undo.push(N.snapshot());
+    if (N.undo.length > 50) N.undo.shift();
+    N.lines[li].stations = seq.slice();
+    N.topologyChanged(li, removed);
+  };
+
+  N.undoLast = function () {
+    var snap = N.undo.pop();
+    if (!snap) return false;
+    snap.forEach(function (s, i) { N.lines[i].stations = s.st.slice(); });
+    N.topologyChanged(-1);
+    return true;
+  };
+
+  N.topologyChanged = function (li, removed) {
+    var skip = null;
+    if (removed && removed.length) { skip = {}; removed.forEach(function (q) { skip[G.edgeKey(q[0], q[1])] = 1; }); }
+    var tmp = {};
+    var old = N.lines.map(function (line) {
+      if (!line.route) return [];
+      return line.trains.map(function (t) {
+        var rt0 = (line.isLoop && t.dir < 0) ? line.routeB : line.route;
+        G.at(rt0.pts, rt0.cum, t.s + rt0.base, tmp);
+        return {
+          x: tmp.x, y: tmp.y, state: t.state, atSt: t.state === 1 && t.at >= 0 ? line.stations[t.at] : -1,
+          phase: t.phase, t: t.t, dur: t.dur, dir: t.dir, face: t.face, door: t.door
+        };
+      });
+    });
+    var wasBuilt = N.lines.map(function (l) { return l.built; });
+    N.rebuild(skip);
+    N.lines.forEach(function (line, i) {
+      if (!line.built) {
+        if (line.trains.length) {
+          line.trains.forEach(function (t) { MP.Sim.dropTrain(t); });
+          line.trains = [];
+        }
+        return;
+      }
+      if (!wasBuilt[i]) {
+        line.trains = [];
+        N.spawnTrain(i);
+        return;
+      }
+      var prev = old[i] || [];
+      line.trains.forEach(function (t, k) {
+        var o = prev[k];
+        if (!o) return;
+        var rt = (line.isLoop && o.dir < 0) ? line.routeB : line.route;
+        var pr = G.project(rt.pts, rt.cum, o.x, o.y);
+        var s = pr.s - rt.base;
+        if (line.isLoop) s = ((s % rt.len) + rt.len) % rt.len; else s = MP.clamp(s, 0, rt.len);
+        t.s = s; t.v = 0; t.at = -1; t.state = 0; t.door = 0; t.phase = 0; t.t = 0; t.dur = 0;
+        if (o.atSt >= 0) {
+          var idx = line.stations.indexOf(o.atSt);
+          if (idx >= 0) {
+            t.state = 1; t.at = idx; t.s = rt.stS[idx];
+            t.phase = o.phase; t.t = o.t; t.dur = o.dur; t.dir = o.dir; t.face = o.face; t.door = o.door;
+            t.next = o.atSt;
+            return;
+          }
+        }
+        if (!line.isLoop) {
+          if (s <= 0.5) t.dir = -1; else if (s >= line.len - 0.5) t.dir = 1;
+        }
+        t.face = t.dir;
+      });
+    });
+    N.refreshTiming();
+    MP.Router.compute();
+    var changed = MP.Sim.replan(true);
+    N.version++;
+    MP.emit('topology', { line: li, rerouted: changed });
+  };
+
+  /* ---------- line editing rules (pure functions on station sequences) ---------- */
+
+  var E = N.Edit = {};
+
+  function removePairs(seq, from, to) {
+    var out = [];
+    for (var k = from; k < to; k++) out.push([seq[k], seq[k + 1]]);
+    return out;
+  }
+
+  /* drag the knob at one end of a line onto station "to" */
+  E.fromEnd = function (li, end, to) {
+    var line = N.lines[li], seq = line.stations, n = seq.length;
+    if (n === 0) return null;
+    if (n === 1) return { seq: end === 'head' ? [to, seq[0]] : [seq[0], to], added: [[seq[0], to]], removed: [], kind: 'extend' };
+    if (line.isLoop) return E.loopKnob(li, to);
+    var endSt = end === 'head' ? seq[0] : seq[n - 1];
+    var nb = end === 'head' ? seq[1] : seq[n - 2];
+    if (to === endSt) return null;
+    if (to === nb) {
+      var out = seq.slice();
+      if (end === 'head') out.shift(); else out.pop();
+      return { seq: out, added: [], removed: [[endSt, nb]], kind: 'retract' };
+    }
+    var idx = seq.indexOf(to);
+    if (idx >= 0) {
+      var other = end === 'head' ? seq[n - 1] : seq[0];
+      if (to === other && n >= 3) {
+        var cl = seq.slice();
+        if (end === 'head') cl.push(seq[0]); else cl.unshift(seq[n - 1]);
+        return { seq: cl, added: [[endSt, to]], removed: [], kind: 'loop' };
+      }
+      var tr = end === 'head' ? seq.slice(idx) : seq.slice(0, idx + 1);
+      return { seq: tr, added: [], removed: end === 'head' ? removePairs(seq, 0, idx) : removePairs(seq, idx, n - 1), kind: 'truncate' };
+    }
+    var ex = seq.slice();
+    if (end === 'head') ex.unshift(to); else ex.push(to);
+    return { seq: ex, added: [[endSt, to]], removed: [], kind: 'extend' };
+  };
+
+  /* drag the knob of a loop line */
+  E.loopKnob = function (li, to) {
+    var line = N.lines[li], seq = line.stations, n = seq.length, K = seq[0], J = seq[n - 1];
+    var lolli = n >= 4 && seq[1] === J;           // [K, J, a, b, …, J]
+    if (!lolli) {
+      if (to === J) return null;
+      return { seq: [to].concat(seq), added: [[to, J]], removed: [], kind: 'tail' };
+    }
+    if (to === K) return null;
+    if (seq.indexOf(to) >= 0) return { seq: seq.slice(1), added: [], removed: [[K, J]], kind: 'retract' };
+    return { seq: [K, to].concat(seq.slice(1)), added: [[K, to]], removed: [[K, J]], kind: 'extend' };
+  };
+
+  /* drag from any station onto another station with line li selected */
+  E.fromStation = function (li, from, to) {
+    var line = N.lines[li], seq = line.stations, n = seq.length;
+    if (from === to) return null;
+    if (n < 2) return { seq: [from, to], added: [[from, to]], removed: [], kind: n === 0 ? 'create' : 'extend' };
+    var iFrom = seq.indexOf(from);
+    if (iFrom >= 0) {
+      if (iFrom === 0 || iFrom === n - 1) return E.fromEnd(li, iFrom === 0 || line.isLoop ? 'head' : 'tail', to);
+      if (seq.indexOf(to) >= 0) return null;
+      var out = seq.slice();
+      out.splice(iFrom + 1, 0, to);
+      return { seq: out, added: [[from, to], [to, seq[iFrom + 1]]], removed: [[from, seq[iFrom + 1]]], kind: 'detour' };
+    }
+    var head = seq[0], tail = seq[n - 1];
+    var dHead = MP.Router.costFrom(head, from), dTail = MP.Router.costFrom(tail, from);
+    if (!isFinite(dHead)) dHead = Math.hypot(S[head].x - S[from].x, S[head].y - S[from].y);
+    if (!isFinite(dTail)) dTail = Math.hypot(S[tail].x - S[from].x, S[tail].y - S[from].y);
+    var useTail = dTail < dHead;
+    if (useTail) {
+      if (to === tail) return null;
+      return { seq: seq.concat([from, to]), added: [[tail, from], [from, to]], removed: [], kind: 'extend' };
+    }
+    if (to === head) return null;
+    return { seq: [from, to].concat(seq), added: [[head, from], [from, to]], removed: [], kind: 'extend' };
+  };
+
+  /* drag the middle of segment a–b onto station c */
+  E.insert = function (li, a, b, c) {
+    var line = N.lines[li], seq = line.stations, n = seq.length;
+    if (c === a || c === b || seq.indexOf(c) >= 0) return null;
+    for (var i = 0; i < n - 1; i++) {
+      if ((seq[i] === a && seq[i + 1] === b) || (seq[i] === b && seq[i + 1] === a)) {
+        var out = seq.slice();
+        out.splice(i + 1, 0, c);
+        return { seq: out, added: [[a, c], [c, b]], removed: [[a, b]], kind: 'insert' };
+      }
+    }
+    return null;
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · router — dynamic shortest-path routing with transfers
+   Graph: station nodes + platform nodes (station x line).
+     ride     (s,L) -> (s',L)   travel time + dwell      (both directions; loops keep two tracks)
+     board    s     -> (s,L)    expected wait = headway/2 + crowding penalty
+     alight   (s,L) -> s        0
+   One reverse Dijkstra per destination gives cost-to-go and next hop for every node,
+   so every waiting / riding passenger can re-plan instantly when the network changes. */
+(function (g) {
+  'use strict';
+  var MP = g.MP, CFG = MP.CFG, G = MP.Geom, N = MP.Net;
+  var R = MP.Router = {};
+  var S = null, nS = 0, NL = 0, NN = 0;
+  R.cost = null; R.next = null; R.version = 0; R.sub = null;
+
+  R.waitOf = function (s, l) {
+    var line = N.lines[l];
+    if (!line.built || !line.trains.length) return Infinity;
+    var w = line.headway * 0.5;
+    if (line.load > 0.85) w += (line.load - 0.85) * 12;
+    return w;
+  };
+
+  R.compute = function () {
+    S = N.stations; nS = S.length; NL = N.lines.length; NN = nS + nS * NL;
+    if (!R.cost || R.cost.length !== NN * nS) {
+      R.cost = new Float64Array(NN * nS);
+      R.next = new Int16Array(NN * nS);
+      R._d = new Float64Array(NN);
+      R._n = new Int16Array(NN);
+      R._done = new Uint8Array(NN);
+    }
+    var lines = N.lines, incSt = [], incPlat = [], i, k, l, s, line;
+    for (i = 0; i < nS; i++) incSt.push([]);
+    for (i = 0; i < nS * NL; i++) incPlat.push([]);
+    var slow = MP.Sim && MP.Sim.flags.bridgeUntil > MP.Sim.time;
+    for (l = 0; l < NL; l++) {
+      line = lines[l];
+      if (!line.built || !line.trains.length) continue;
+      var seq = line.stations;
+      for (i = 0; i < seq.length - 1; i++) {
+        var a = seq[i], b = seq[i + 1], e = N.edgeBetween(a, b);
+        var c = (slow && e.crossing ? e.rideSlow : e.ride) + CFG.DWELL_AVG;
+        incPlat[b * NL + l].push(nS + a * NL + l, c);
+        incPlat[a * NL + l].push(nS + b * NL + l, c);
+      }
+    }
+    for (s = 0; s < nS; s++) {
+      var st = S[s];
+      for (k = 0; k < st.lines.length; k++) {
+        l = st.lines[k];
+        if (!lines[l].built || !lines[l].trains.length) continue;
+        incSt[s].push(nS + s * NL + l, 0);
+        if (!st.closed) incPlat[s * NL + l].push(s, R.waitOf(s, l));
+      }
+    }
+    var dist = R._d, nxt = R._n, done = R._done;
+    for (var d = 0; d < nS; d++) {
+      dist.fill(Infinity); nxt.fill(-2); done.fill(0);
+      dist[d] = 0; nxt[d] = -1;
+      for (var it = 0; it < NN; it++) {
+        var u = -1, best = Infinity;
+        for (i = 0; i < NN; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+        if (u < 0) break;
+        done[u] = 1;
+        var list;
+        if (u < nS) {
+          if (S[u].closed && u !== d) continue;      // nobody may get off at a closed station (unless it is the destination)
+          list = incSt[u];
+        } else list = incPlat[u - nS];
+        for (k = 0; k < list.length; k += 2) {
+          var v = list[k], nd = best + list[k + 1];
+          if (nd < dist[v] - 1e-9) { dist[v] = nd; nxt[v] = u; }
+        }
+      }
+      var base = d * NN;
+      for (i = 0; i < NN; i++) { R.cost[base + i] = dist[i]; R.next[base + i] = nxt[i]; }
+    }
+    /* a closed station's passengers are diverted to the nearest open one */
+    if (!R.sub || R.sub.length !== nS) R.sub = new Int16Array(nS);
+    for (s = 0; s < nS; s++) {
+      var best = -1, bd = Infinity;
+      if (S[s].closed) {
+        for (i = 0; i < nS; i++) {
+          if (i === s || S[i].closed || !S[i].lines.length) continue;
+          var dd = Math.hypot(S[i].x - S[s].x, S[i].y - S[s].y);
+          if (dd < bd) { bd = dd; best = i; }
+        }
+      }
+      R.sub[s] = best;
+    }
+    R.version++;
+  };
+
+  /* effective destination: the station itself, or its stand-in while it is closed */
+  R.eff = function (d) {
+    if (!S[d].closed) return d;
+    var s = R.sub ? R.sub[d] : -1;
+    return s >= 0 ? s : d;
+  };
+
+  R.costFrom = function (s, d) { return R.cost[d * NN + s]; };
+
+  /* which line should a passenger at station s take to reach d, and the first stop on it */
+  R.plan = function (s, d) {
+    d = R.eff(d);
+    if (s === d) return null;
+    var n = R.next[d * NN + s];
+    if (n < nS) return null;
+    var l = (n - nS) % NL;
+    var n2 = R.next[d * NN + n];
+    if (n2 < nS) return null;
+    return { line: l, stop: Math.floor((n2 - nS) / NL) };
+  };
+
+  /* a passenger riding line l has just arrived at s: get off here?
+     The shortest path from this platform either starts with a ride edge (stay on board)
+     or with the alight edge (this is the transfer station / the destination). */
+  R.shouldAlight = function (s, l, d) {
+    d = R.eff(d);
+    if (s === d) return true;
+    var nx = R.next[d * NN + nS + s * NL + l];
+    if (nx === s) return true;
+    if (nx < 0) {
+      /* this line can no longer take the passenger anywhere: switch if any other line can */
+      var st = S[s];
+      for (var k = 0; k < st.lines.length; k++) {
+        var l2 = st.lines[k];
+        if (l2 === l) continue;
+        if (R.waitOf(s, l2) < Infinity && R.cost[d * NN + nS + s * NL + l2] < Infinity) return true;
+      }
+    }
+    return false;
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · simulation — clock, tidal demand, passengers, train operation, statistics */
+(function (g) {
+  'use strict';
+  var MP = g.MP, CFG = MP.CFG, G = MP.Geom, N = MP.Net, R = MP.Router, W = MP.World;
+  var Sim = MP.Sim = {};
+  var S = null;
+
+  var WAIT = 0, RIDE = 1, DONE = 2;
+  var RUN = 0, DWELL = 1;
+  Sim.WAIT = WAIT; Sim.RIDE = RIDE; Sim.DONE = DONE; Sim.RUN = RUN; Sim.DWELL = DWELL;
+
+  var DAY = CFG.END_MIN - CFG.START_MIN;
+  Sim.now = 0;                      // monotonic minutes since the simulation started
+  Sim.time = CFG.START_MIN;         // clock of the operating day (06:00 → 24:00)
+  Sim.day = 1; Sim.speed = 1; Sim.paused = false; Sim.silent = false;
+  Sim.pax = []; Sim.paxSeq = 1;
+  Sim.delivered = 0; Sim.deliveredToday = 0;
+  Sim.flags = { surgeUntil: -1, bridgeUntil: -1 };
+  Sim.stats = { spawnMin: 0, waiting: 0, onboard: 0, capacity: 0, load: 0, inNet: 0, waitAvg: 0, onTime: 1, tripAvg: 0, trains: 0, cars: 0 };
+  Sim.series = { demand: [], supply: [], net: [], wait: [], load: [], ontime: [] };
+  Sim.events = [];
+  Sim.slotPitch = 8.2;
+  Sim.lastReroute = { n: 0, at: -999 };
+
+  var waitRing = new Float32Array(240), waitN = 0, waitI = 0;
+  var otRing = new Uint8Array(120), otN = 0, otI = 0, otOk = 0;
+  var tripRing = new Float32Array(200), tripN = 0, tripI = 0;
+  var spawnAcc = 0, minAcc = 0, demandHist = [];
+  var tmp = { x: 0, y: 0, a: 0 };
+
+  function ringSum(ring, n) { var s = 0; for (var i = 0; i < n; i++) s += ring[i]; return s; }
+  function push(arr, v) { arr.push(v); if (arr.length > 60) arr.shift(); }
+
+  Sim.init = function () {
+    S = N.stations;
+    R.compute();
+    /* pre-warm so the first frame already shows a living network */
+    Sim.now = 20; Sim.time = CFG.START_MIN + 20;
+    var h = 1 / 30, n = Math.round(CFG.PREWARM_MIN / h);
+    Sim.silent = true;
+    for (var i = 0; i < n; i++) Sim.step(h);
+    Sim.silent = false;
+    Sim.events.length = 0;
+    Sim.settle();
+    Sim.measure();
+    Sim.log('info', '运营开始 · 早高峰客流正在爬升');
+  };
+
+  /* ---------- demand ---------- */
+
+  Sim.rate = function () {
+    var t = Sim.time;
+    var base = CFG.DEMAND_BASE + CFG.DEMAND_DAY * MP.smoothstep(360, 420, t) * (1 - MP.smoothstep(1320, 1440, t));
+    var am = CFG.DEMAND_AM * Math.exp(-Math.pow((t - 495) / 55, 2));
+    var pm = CFG.DEMAND_PM * Math.exp(-Math.pow((t - 1095) / 65, 2));
+    var lunch = CFG.DEMAND_LUNCH * Math.exp(-Math.pow((t - 740) / 50, 2));
+    var r = base + am + pm + lunch;
+    if (Sim.flags.surgeUntil > Sim.now) r *= CFG.SURGE_FACTOR;
+    return r * W.demandScale;
+  };
+
+  Sim.period = function () {
+    if (Sim.flags.surgeUntil > Sim.now) return 'am';
+    var t = Sim.time;
+    if (t >= 390 && t < 570) return 'am';
+    if (t >= 1020 && t < 1200) return 'pm';
+    if (t >= 1320) return 'night';
+    return 'day';
+  };
+  Sim.periodName = function () {
+    var t = Sim.time;
+    if (Sim.flags.surgeUntil > Sim.now) return '潮汐激增';
+    if (t >= 390 && t < 570) return '早高峰';
+    if (t >= 1020 && t < 1200) return '晚高峰';
+    if (t >= 1320) return '夜间低谷';
+    if (t < 390) return '清晨';
+    return '午间平峰';
+  };
+
+  Sim.spawn = function () {
+    var i, st, total = 0, r;
+    for (i = 0; i < S.length; i++) {
+      st = S[i];
+      st._w = (st.lines.length && !st.closed) ? W.weight[st.type] : 0;
+      total += st._w;
+    }
+    if (total <= 0) return;
+    r = MP.rng() * total;
+    for (i = 0; i < S.length; i++) { r -= S[i]._w; if (r <= 0) { st = S[i]; break; } }
+    if (!st) st = S[S.length - 1];
+    var M = W.od[Sim.period()][st.type];
+    total = 0;
+    for (i = 0; i < S.length; i++) {
+      var d = S[i];
+      if (i === st.id || !d.lines.length) { d._w = 0; continue; }
+      var dist = Math.hypot(d.x - st.x, d.y - st.y);
+      d._w = W.weight[d.type] * (M[d.type] || 1) / (0.45 + dist / 520);
+      total += d._w;
+    }
+    r = MP.rng() * total;
+    var dest = -1;
+    for (i = 0; i < S.length; i++) { r -= S[i]._w; if (r <= 0) { dest = i; break; } }
+    if (dest < 0) return;
+    Sim.addPax(st, dest);
+    Sim.stats.spawnMin++;
+    st.entries++;
+  };
+
+  Sim.addPax = function (st, dest) {
+    var p = {
+      id: Sim.paxSeq++, dest: dest, type: S[dest].typeIdx, origin: st.id, born: Sim.now,
+      state: WAIT, station: st.id, line: -1, stop: -1, since: Sim.now, train: null, seat: -1,
+      x: st.x, y: st.y, alpha: 0, scale: 1, anim: null, transfers: 0, flash: 0, qi: 0
+    };
+    var pl = R.plan(st.id, dest);
+    if (pl) { p.line = pl.line; p.stop = pl.stop; }
+    var a = MP.rng() * MP.TAU;
+    p.anim = { type: 'spawn', t: 0, dur: 0.32, ox: Math.cos(a) * 16, oy: Math.sin(a) * 16 };
+    st.waiting.push(p);
+    Sim.pax.push(p);
+    return p;
+  };
+
+  /* ---------- main step ---------- */
+
+  Sim.advance = function (dt) {
+    var left = dt, h;
+    while (left > 1e-9) { h = Math.min(left, 1 / 30); Sim.step(h); left -= h; }
+  };
+
+  Sim.step = function (h) {
+    var i, st;
+    Sim.now += h;
+    Sim.time = CFG.START_MIN + (Sim.now % DAY);
+    if (Sim.time < CFG.START_MIN + h) {
+      Sim.day++; Sim.deliveredToday = 0;
+      Sim.log('info', '第 ' + Sim.day + ' 运营日开始');
+    }
+    if (Sim.flags.surgeUntil > 0 && Sim.now >= Sim.flags.surgeUntil) {
+      Sim.flags.surgeUntil = -1;
+      Sim.log('info', '潮汐激增结束，客流回落');
+      MP.emit('flags');
+    }
+    if (Sim.flags.bridgeUntil > 0 && Sim.now >= Sim.flags.bridgeUntil) {
+      Sim.flags.bridgeUntil = -1;
+      R.compute(); Sim.replan(false);
+      Sim.log('good', '跨江通道解除限速');
+      MP.emit('flags');
+    }
+    for (i = 0; i < S.length; i++) {
+      st = S[i];
+      if (st.closed && Sim.now >= st.closedUntil) Sim.openStation(st.id);
+    }
+    spawnAcc += Sim.rate() * h;
+    var guard = 0;
+    while (spawnAcc >= 1 && guard++ < 40) { spawnAcc -= 1; Sim.spawn(); }
+    for (i = 0; i < N.lines.length; i++) if (N.lines[i].built) Sim.stepLine(N.lines[i], h);
+    minAcc += h;
+    if (minAcc >= 1) { minAcc -= 1; Sim.tick(); }
+  };
+
+  /* ---------- trains ---------- */
+
+  Sim.aheadIndex = function (line, t) {
+    var stS = (line.isLoop && t.dir < 0) ? line.stSB : line.stS, n = line.stations.length, i;
+    if (line.isLoop) {
+      var m = n - 1;
+      if (t.dir > 0) { for (i = m - 1; i >= 0; i--) if (stS[i] <= t.s + 0.01) return (i + 1) % m; return 0; }
+      for (i = m - 1; i >= 0; i--) if (stS[i] < t.s - 0.01) return i;
+      return m - 1;
+    }
+    if (t.dir > 0) { for (i = 1; i < n; i++) if (stS[i] > t.s + 0.01) return i; return n - 1; }
+    for (i = n - 2; i >= 0; i--) if (stS[i] < t.s - 0.01) return i;
+    return 0;
+  };
+
+  /* platform occupancy: trains on separate tracks (loop directions, through stations of a line)
+     may stand at the same station at once; only the two tracks of a terminal conflict */
+  function occKey(line, idx, dir) {
+    var n = line.stations.length;
+    if (line.isLoop || (idx !== 0 && idx !== n - 1)) return idx + ':' + dir;
+    return '' + idx;
+  }
+
+  Sim.stepLine = function (line, h) {
+    var tr = line.trains, n = tr.length, i, j, t, q, d;
+    if (!n) return;
+    var L = line.len, loop = line.isLoop;
+    var occ = line.occ = {};
+    for (i = 0; i < n; i++) { t = tr[i]; t.lead = null; t.gap = Infinity; if (t.state === DWELL && t.at >= 0) occ[occKey(line, t.at, t.dir)] = t; }
+    for (i = 0; i < n; i++) {
+      t = tr[i];
+      for (j = 0; j < n; j++) {
+        if (i === j) continue;
+        q = tr[j];
+        if (q.dir !== t.dir) continue;
+        if (loop) { d = (q.s - t.s) * t.dir; if (d <= 0) d += L; }
+        else { d = (q.s - t.s) * t.dir; if (d <= 0) continue; }
+        if (d < t.gap) { t.gap = d; t.lead = q; }
+      }
+    }
+    for (i = 0; i < n; i++) Sim.stepTrain(line, tr[i], h);
+  };
+
+  Sim.stepTrain = function (line, t, h) {
+    var seq = line.stations, n = seq.length, loop = line.isLoop, back = loop && t.dir < 0;
+    var stS = back ? line.stSB : line.stS, zones = back ? line.zonesB : line.zones, L = back ? line.routeB.len : line.len;
+    if (t.state === DWELL) {
+      t.t += h;
+      if (t.phase === 0) {
+        t.door = Math.min(1, t.t / (t.dur * 0.6));
+        if (t.t >= t.dur) Sim.beginBoard(line, t);
+      } else if (t.phase === 1) {
+        t.door = 1;
+        if (t.t >= t.dur) { t.phase = 2; t.t = 0; t.dur = CFG.DWELL_CLOSE; }
+      } else {
+        t.door = Math.max(0, 1 - t.t / t.dur);
+        if (t.t >= t.dur && Sim.holdCheck(line, t, h)) { t.state = RUN; t.door = 0; t.at = -1; t.v = 0; }
+      }
+      return;
+    }
+
+    /* running: find the next stop, skipping closed stations */
+    var idx = Sim.aheadIndex(line, t), guard = 0, lim = loop ? n - 1 : n, noStop = false, i;
+    while (S[seq[idx]].closed && guard++ < lim) {
+      noStop = true;
+      if (loop) idx = (idx + t.dir + n - 1) % (n - 1);
+      else { idx += t.dir; if (idx < 0 || idx >= n) { idx -= t.dir; break; } }
+    }
+    var tgt = stS[idx];
+    var d = loop ? ((((tgt - t.s) * t.dir) % L) + L) % L : (tgt - t.s) * t.dir;
+    t.next = seq[idx];
+
+    /* speed limits: restricted river crossings, closed stations, train ahead, occupied stop */
+    var vlim = CFG.VMAX, z, vz, dz;
+    if (Sim.flags.bridgeUntil > Sim.now) {
+      vz = CFG.VMAX * CFG.BRIDGE_FACTOR;
+      for (i = 0; i < zones.length; i++) {
+        z = zones[i];
+        if (t.s >= z.s0 && t.s <= z.s1) vlim = vz;
+        else if (t.s < z.s0) vlim = Math.min(vlim, Math.sqrt(vz * vz + 2 * CFG.DEC * (z.s0 - t.s)));
+      }
+    }
+    for (i = 0; i < n; i++) {
+      if (!S[seq[i]].closed) continue;
+      dz = Math.abs(t.s - stS[i]);
+      if (loop) dz = Math.min(dz, L - dz);
+      if (dz < 44) vlim = Math.min(vlim, CFG.VMAX * 0.5);
+    }
+    if (t.lead) {
+      var gap = t.gap - (t.lead.cars + t.cars) * 0.5 * CFG.CAR_PITCH - 9;
+      if (gap <= 0) vlim = 0; else if (gap < 34) vlim = Math.min(vlim, t.lead.v + gap * 2.4);
+    }
+    var oc = line.occ[occKey(line, idx, t.dir)], stopD = d, blocked = false;
+    if (oc && oc !== t) {
+      var need = (t.cars + oc.cars) * 0.5 * CFG.CAR_PITCH + 6;
+      stopD = d - need;
+      if (d < need) blocked = true;
+    }
+    var v = Math.min(t.v + CFG.ACC * h, vlim, Math.sqrt(2 * CFG.DEC * Math.max(0, stopD)));
+    t.v = v;
+    var move = v * h;
+    if (d - move <= 0.4 && !blocked) {
+      t.s = loop ? tgt % L : tgt;
+      if (!noStop) { t.v = 0; Sim.arrive(line, t, idx); return; }
+      if (!loop && (idx === 0 || idx === n - 1)) { t.dir = -t.dir; t.face = t.dir; }
+      t.v = Math.min(t.v, CFG.VMAX * 0.5);
+      return;
+    }
+    t.s += t.dir * move;
+    if (loop) t.s = ((t.s % L) + L) % L;
+  };
+
+  /* headway control: a train does not leave until the planned headway has (mostly) elapsed since
+     the previous train left the same platform, so trains stay evenly spaced instead of bunching */
+  Sim.holdCheck = function (line, t, h) {
+    var seq = line.stations, idx = t.at, m = line.isLoop ? seq.length - 1 : seq.length;
+    var from = line.isLoop ? (idx - t.dir + m) % m : (t.dir > 0 ? idx - 1 : idx + 1);
+    var key = seq[idx] + '>' + from, last = line.lastDep[key], target = line.headway * CFG.HOLD_FACTOR;
+    if (last !== undefined && last > line.lastHeadwayChange && Sim.now - last < target - 0.02 && t.held < line.headway * CFG.HOLD_MAX) {
+      t.held += h;
+      return false;
+    }
+    line.lastDep[key] = Sim.now;
+    t.held = 0;
+    return true;
+  };
+
+  Sim.arrive = function (line, t, idx) {
+    var seq = line.stations, n = seq.length, sid = seq[idx], st = S[sid];
+    var from = line.isLoop ? (idx - t.dir + n - 1) % (n - 1) : (t.dir > 0 ? idx - 1 : idx + 1);
+    Sim.recordArrival(line, sid + '<' + from);
+    t.state = DWELL; t.at = idx; t.t = 0; t.phase = 0; t.v = 0; t.next = sid;
+    if (!line.isLoop && (idx === 0 || idx === n - 1)) t.face = -t.face;
+    var pax = t.pax, keep = [], nA = 0;
+    for (var i = 0; i < pax.length; i++) {
+      var p = pax[i];
+      if (R.shouldAlight(sid, line.id, p.dest)) {
+        nA++; t.occ[p.seat] = 0; p.seat = -1;
+        if (R.eff(p.dest) === sid) Sim.deliver(p, st); else Sim.transfer(p, st);
+      } else keep.push(p);
+    }
+    t.pax = keep; t.nAlight = nA;
+    t.dur = CFG.DWELL_ALIGHT + CFG.DWELL_PAX * nA;
+  };
+
+  Sim.beginBoard = function (line, t) {
+    var seq = line.stations, n = seq.length, idx = t.at, sid = seq[idx], st = S[sid];
+    if (!line.isLoop && (idx === 0 || idx === n - 1)) t.dir = -t.dir;
+    t.next = seq[Sim.aheadIndex(line, t)];
+    var q = st.waiting, room = t.cars * CFG.CAR_CAP - t.pax.length, nb = 0, denied = 0, i = 0;
+    while (i < q.length) {
+      var p = q[i];
+      if (p.line === line.id && p.stop === t.next) {
+        if (room > 0) { q.splice(i, 1); Sim.board(p, t, nb); room--; nb++; }
+        else { denied++; i++; }
+      } else i++;
+    }
+    if (denied) { st.denied += denied; line.denied += denied; }
+    t.nBoard = nb; t.phase = 1; t.t = 0; t.dur = CFG.DWELL_BOARD + CFG.DWELL_PAX * nb;
+  };
+
+  Sim.board = function (p, t, k) {
+    var seat = 0;
+    while (t.occ[seat]) seat++;
+    t.occ[seat] = 1; p.seat = seat;
+    p.state = RIDE; p.train = t; p.station = -1; p.line = -1; p.stop = -1;
+    p.anim = { type: 'board', t: 0, dur: 0.2 + Math.min(0.3, k * 0.012), x: p.x, y: p.y };
+    t.pax.push(p);
+    waitRing[waitI] = Sim.now - p.since; waitI = (waitI + 1) % waitRing.length; if (waitN < waitRing.length) waitN++;
+  };
+
+  Sim.transfer = function (p, st) {
+    p.state = WAIT; p.train = null; p.station = st.id; p.since = Sim.now; p.transfers++;
+    st.waiting.push(p); st.xfer++;
+    var pl = R.plan(st.id, p.dest);
+    p.line = pl ? pl.line : -1; p.stop = pl ? pl.stop : -1;
+    p.anim = { type: 'alight', t: 0, dur: 0.3, x: p.x, y: p.y };
+  };
+
+  Sim.deliver = function (p, st) {
+    p.state = DONE; p.train = null; p.station = st.id;
+    p.anim = { type: 'exit', t: 0, dur: 0.55, x: p.x, y: p.y, ox: (MP.rng() - 0.5) * 34, oy: (MP.rng() - 0.5) * 30 - 4 };
+    Sim.delivered++; Sim.deliveredToday++;
+    tripRing[tripI] = Sim.now - p.born; tripI = (tripI + 1) % tripRing.length; if (tripN < tripRing.length) tripN++;
+  };
+
+  /* a train leaves service: its riders continue from the nearest station */
+  Sim.dropTrain = function (t, pos) {
+    var x = pos ? pos.x : t.x, y = pos ? pos.y : t.y;
+    var best = -1, bd = Infinity, i;
+    for (i = 0; i < S.length; i++) {
+      var d = Math.hypot(S[i].x - x, S[i].y - y);
+      if (d < bd && S[i].lines.length) { bd = d; best = i; }
+    }
+    if (best < 0) best = 0;
+    var st = S[best];
+    for (var k = 0; k < t.pax.length; k++) {
+      var p = t.pax[k];
+      p.state = WAIT; p.train = null; p.station = st.id; p.since = Sim.now; p.seat = -1;
+      st.waiting.push(p);
+      var pl = R.plan(st.id, p.dest);
+      p.line = pl ? pl.line : -1; p.stop = pl ? pl.stop : -1;
+      p.anim = { type: 'alight', t: 0, dur: 0.45, x: p.x, y: p.y };
+    }
+    t.pax = [];
+  };
+
+  /* longest current wait among all waiting passengers (minutes) */
+  Sim.maxWait = function () {
+    var m = 0;
+    for (var i = 0; i < S.length; i++) {
+      var q = S[i].waiting;
+      for (var k = 0; k < q.length; k++) { var w = Sim.now - q[k].since; if (w > m) m = w; }
+    }
+    return m;
+  };
+
+  Sim.recordArrival = function (line, key) {
+    var last = line.lastArr[key];
+    if (last !== undefined && last > line.lastHeadwayChange) {
+      var gap = Sim.now - last, h = line.headway;
+      var ok = Math.abs(gap - h) <= 0.35 * h;
+      if (otN === otRing.length && otRing[otI]) otOk--;
+      otRing[otI] = ok ? 1 : 0; if (ok) otOk++;
+      otI = (otI + 1) % otRing.length; if (otN < otRing.length) otN++;
+    }
+    line.lastArr[key] = Sim.now;
+  };
+
+  /* ---------- per-frame visuals ---------- */
+
+  Sim.poseTrain = function (t) {
+    var line = N.lines[t.line], route = (line.isLoop && t.dir < 0) ? line.routeB : line.route;
+    if (!route) return;
+    var n = t.cars, pitch = CFG.CAR_PITCH, pose = t.pose;
+    for (var j = 0; j < n; j++) {
+      var s = t.s + ((n - 1) / 2 - j) * pitch * t.face;
+      if (route.loop) s = ((s % route.len) + route.len) % route.len;
+      G.at(route.pts, route.cum, s + route.base, tmp);
+      var o = pose[j] || (pose[j] = { x: 0, y: 0, c: 1, s: 0, a: 0 });
+      o.x = tmp.x; o.y = tmp.y; o.a = tmp.a; o.c = Math.cos(tmp.a); o.s = Math.sin(tmp.a);
+      if (j === ((n - 1) >> 1)) { t.x = tmp.x; t.y = tmp.y; t.a = tmp.a; }
+    }
+    pose.length = n;
+  };
+
+  Sim.pose = function () {
+    for (var i = 0; i < N.lines.length; i++) {
+      var tr = N.lines[i].trains;
+      for (var k = 0; k < tr.length; k++) Sim.poseTrain(tr[k]);
+    }
+  };
+
+  Sim.slotXY = function (st, i, out) {
+    var col = i % CFG.QUEUE_COLS, row = (i / CFG.QUEUE_COLS) | 0, sp = Sim.slotPitch, gm = st.geom;
+    out.x = gm.qx + sp * 0.5 + col * sp;
+    out.y = gm.qy - sp * 0.5 - row * sp;
+    return out;
+  };
+
+  Sim.seatXY = function (p, out) {
+    var t = p.train, o = t.pose[(p.seat / CFG.CAR_CAP) | 0];
+    if (!o) { out.x = t.x; out.y = t.y; return out; }
+    var k = p.seat % CFG.CAR_CAP, lx = -6.25 + (k % 6) * 2.5, ly = k < 6 ? -1.75 : 1.75;
+    out.x = o.x + lx * o.c - ly * o.s;
+    out.y = o.y + lx * o.s + ly * o.c;
+    return out;
+  };
+
+  Sim.animate = function (dt) {
+    var pax = Sim.pax, i, j, p, st, a, u, tx, ty;
+    for (i = 0; i < S.length; i++) {
+      st = S[i];
+      st.ring = MP.damp(st.ring, Math.min(1.6, st.waiting.length / st.cap), 5, dt);
+      if (st.flash > 0) st.flash = Math.max(0, st.flash - dt * 1.2);
+      for (j = 0; j < st.waiting.length; j++) st.waiting[j].qi = j;
+    }
+    for (i = pax.length - 1; i >= 0; i--) {
+      p = pax[i];
+      if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 1.1);
+      if (p.state === WAIT) {
+        st = S[p.station];
+        Sim.slotXY(st, p.qi, tmp); tx = tmp.x; ty = tmp.y;
+        a = p.anim;
+        if (a) {
+          a.t += dt; u = MP.easeOutCubic(a.t / a.dur);
+          if (a.type === 'alight') { p.x = a.x + (tx - a.x) * u; p.y = a.y + (ty - a.y) * u; p.alpha = 1; }
+          else { p.x = tx + a.ox * (1 - u); p.y = ty + a.oy * (1 - u); p.alpha = u; }
+          if (a.t >= a.dur) p.anim = null;
+        } else {
+          p.x = MP.damp(p.x, tx, 12, dt); p.y = MP.damp(p.y, ty, 12, dt);
+          p.alpha = Math.min(1, p.alpha + dt * 4);
+        }
+      } else if (p.state === RIDE) {
+        Sim.seatXY(p, tmp);
+        a = p.anim;
+        if (a) {
+          a.t += dt; u = MP.easeInOut(a.t / a.dur);
+          p.x = a.x + (tmp.x - a.x) * u; p.y = a.y + (tmp.y - a.y) * u;
+          if (a.t >= a.dur) p.anim = null;
+        } else { p.x = tmp.x; p.y = tmp.y; }
+        p.alpha = 1;
+      } else {
+        a = p.anim; a.t += dt; u = a.t / a.dur;
+        if (u >= 1) { pax[i] = pax[pax.length - 1]; pax.pop(); continue; }
+        var e = MP.easeOutCubic(u);
+        p.x = a.x + a.ox * e; p.y = a.y + a.oy * e; p.alpha = 1 - u; p.scale = 1 + u * 0.7;
+      }
+    }
+  };
+
+  /* snap every visual to rest (after pre-warm) */
+  Sim.settle = function () {
+    var pax = Sim.pax, i, j, p, st;
+    for (i = 0; i < S.length; i++) {
+      st = S[i];
+      for (j = 0; j < st.waiting.length; j++) {
+        p = st.waiting[j]; p.qi = j; p.anim = null; p.alpha = 1;
+        Sim.slotXY(st, j, tmp); p.x = tmp.x; p.y = tmp.y;
+      }
+    }
+    for (i = pax.length - 1; i >= 0; i--) {
+      p = pax[i];
+      if (p.state === DONE) { pax[i] = pax[pax.length - 1]; pax.pop(); }
+      else if (p.state === RIDE) { p.anim = null; p.alpha = 1; }
+    }
+    for (i = 0; i < S.length; i++) S[i].ring = Math.min(1.6, S[i].waiting.length / S[i].cap);
+  };
+
+  /* ---------- statistics ---------- */
+
+  Sim.measure = function () {
+    var waiting = 0, onboard = 0, cap = 0, trains = 0, cars = 0, i, k, st, line, t;
+    for (i = 0; i < S.length; i++) { st = S[i]; waiting += st.waiting.length; st.heat = Math.min(1.5, st.waiting.length / st.cap); }
+    for (i = 0; i < N.lines.length; i++) {
+      line = N.lines[i];
+      var load = 0;
+      for (k = 0; k < line.trains.length; k++) {
+        t = line.trains[k];
+        onboard += t.pax.length; cap += t.cars * CFG.CAR_CAP; trains++; cars += t.cars;
+        load += t.pax.length / (t.cars * CFG.CAR_CAP);
+      }
+      line.load = line.trains.length ? load / line.trains.length : 0;
+      line.maxWait = 0; line.maxWaitSt = -1;
+      for (k = 0; k < line.stations.length; k++) {
+        st = S[line.stations[k]];
+        if (st.waiting.length > line.maxWait) { line.maxWait = st.waiting.length; line.maxWaitSt = st.id; }
+      }
+    }
+    var s = Sim.stats;
+    s.waiting = waiting; s.onboard = onboard; s.capacity = cap; s.trains = trains; s.cars = cars;
+    s.inNet = waiting + onboard;
+    s.load = cap ? onboard / cap : 0;
+    s.waitAvg = waitN ? ringSum(waitRing, waitN) / waitN : 0;
+    s.onTime = otN ? otOk / otN : 1;
+    s.tripAvg = tripN ? ringSum(tripRing, tripN) / tripN : 0;
+  };
+
+  /* seat capacity offered per minute (boardings the fleet could serve) */
+  Sim.supply = function () {
+    var total = 0;
+    for (var i = 0; i < N.lines.length; i++) {
+      var line = N.lines[i];
+      if (!line.built || !line.trains.length) continue;
+      total += line.cars * CFG.CAR_CAP * line.trains.length * (line.isLoop ? 1 : 2) / line.cycle;
+    }
+    return total;
+  };
+
+  Sim.tick = function () {
+    Sim.measure();
+    var s = Sim.stats, ser = Sim.series, i;
+    demandHist.push(s.spawnMin); s.spawnMin = 0;
+    if (demandHist.length > 5) demandHist.shift();
+    var d = 0;
+    for (i = 0; i < demandHist.length; i++) d += demandHist[i];
+    d /= demandHist.length;
+    push(ser.demand, d); push(ser.supply, Sim.supply()); push(ser.net, s.inNet);
+    push(ser.wait, s.waitAvg); push(ser.load, s.load * 100); push(ser.ontime, s.onTime * 100);
+    R.compute();
+    Sim.replan(false);
+    for (i = 0; i < S.length; i++) {
+      var st = S[i];
+      st.xferRate = st.xferRate * 0.9 + st.xfer * 0.1;
+      st.xfer = 0;
+      if (st.waiting.length > st.cap) {
+        if (st.overloadSince < 0) st.overloadSince = Sim.now;
+        else if (Sim.now - st.overloadSince >= 12 && Sim.now - st.alertAt > 30) {
+          st.alertAt = Sim.now;
+          Sim.log('bad', st.name + ' 滞留告警 · 候车 ' + st.waiting.length + ' 人超过站台容量');
+        }
+      } else st.overloadSince = -1;
+    }
+  };
+
+  /* re-plan every waiting passenger against the current routing table */
+  Sim.replan = function (announce) {
+    var changed = 0;
+    for (var i = 0; i < S.length; i++) {
+      var st = S[i], q = st.waiting;
+      for (var k = 0; k < q.length; k++) {
+        var p = q[k], pl = R.plan(st.id, p.dest);
+        var nl = pl ? pl.line : -1, ns = pl ? pl.stop : -1;
+        if (nl !== p.line || ns !== p.stop) { p.line = nl; p.stop = ns; p.flash = 1; changed++; }
+      }
+    }
+    if (announce && changed) {
+      Sim.lastReroute = { n: changed, at: Sim.now };
+      Sim.log('info', changed + ' 名候车乘客已重新规划路径');
+    }
+    return changed;
+  };
+
+  Sim.log = function (type, text) {
+    if (Sim.silent) return;
+    Sim.events.unshift({ t: Sim.time, type: type, text: text });
+    if (Sim.events.length > 40) Sim.events.pop();
+    MP.emit('log', Sim.events[0]);
+  };
+
+  /* ---------- drills ---------- */
+
+  Sim.surge = function () {
+    Sim.flags.surgeUntil = Sim.now + CFG.SURGE_MINUTES;
+    Sim.log('warn', '演练：早高峰潮汐激增 ×' + CFG.SURGE_FACTOR + '，持续 ' + CFG.SURGE_MINUTES + ' 分钟');
+    MP.emit('flags');
+  };
+
+  Sim.failHub = function () {
+    var c = [];
+    for (var i = 0; i < S.length; i++) if (!S[i].closed && S[i].lines.length >= 2) c.push(S[i]);
+    if (!c.length) return null;
+    c.sort(function (a, b) { return (b.waiting.length + b.lines.length * 8) - (a.waiting.length + a.lines.length * 8); });
+    var pick = c[Math.floor(MP.rng() * Math.min(3, c.length))];
+    Sim.closeStation(pick.id, CFG.CLOSE_SECONDS, '信号故障');
+    return pick;
+  };
+
+  Sim.limitBridge = function () {
+    Sim.flags.bridgeUntil = Sim.now + CFG.BRIDGE_SECONDS * CFG.SIM_MIN_PER_SEC;
+    R.compute();
+    var n = Sim.replan(false);
+    Sim.log('warn', '演练：跨江通道限速 ' + Math.round(CFG.BRIDGE_FACTOR * 100) + '%，持续 ' + CFG.BRIDGE_SECONDS + ' 秒' + (n ? ' · ' + n + ' 名乘客改道' : ''));
+    MP.emit('flags');
+  };
+
+  Sim.closeStation = function (id, seconds, why) {
+    var st = S[id];
+    if (st.closed) return;
+    st.closed = true; st.closedUntil = Sim.now + seconds * CFG.SIM_MIN_PER_SEC; st.flash = 1;
+    R.compute();
+    var n = Sim.replan(false);
+    Sim.log('bad', st.name + ' ' + (why || '临时封站') + ' ' + seconds + ' 秒' + (n ? ' · ' + n + ' 名乘客改道绕行' : ''));
+    MP.emit('flags');
+  };
+
+  Sim.openStation = function (id) {
+    var st = S[id];
+    if (!st.closed) return;
+    st.closed = false; st.closedUntil = 0;
+    R.compute();
+    var n = Sim.replan(false);
+    Sim.log('good', st.name + ' 恢复运营' + (n ? ' · ' + n + ' 名乘客重新规划路径' : ''));
+    MP.emit('flags');
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · renderer — cached static map layer + live layer (trains, passengers, alerts) */
+(function (g) {
+  'use strict';
+  var MP = g.MP, CFG = MP.CFG, G = MP.Geom, N = MP.Net, Sim = MP.Sim, W = MP.World;
+  var Rd = MP.Render = {};
+  var canvas, ctx, layer, lctx, wrap;
+  var dpr = 1, Wd = 0, Hd = 0;
+  var cam = Rd.cam = { x: 800, y: 510, k: 1, kMin: 0.3, kMax: 6 };
+  var th = MP.theme;
+  var trackPts = [], layoutK = 0, netVersion = -1, fontScale = 13, paper = null;
+  var tmpA = { x: 0, y: 0, a: 0 }, tmpB = { x: 0, y: 0, a: 0 };
+
+  Rd.dirty = true; Rd.heat = false; Rd.selected = -1; Rd.hover = null; Rd.follow = null;
+  Rd.preview = null; Rd.introT = 0; Rd.t = 0; Rd.paxR = CFG.PAX_R; Rd.camTarget = null;
+
+  var DIRS = [
+    { dx: 1, dy: 0, pref: 0 }, { dx: -1, dy: 0, pref: 1.2 },
+    { dx: 0.8, dy: 0.8, pref: 1.6 }, { dx: -0.8, dy: 0.8, pref: 2.0 },
+    { dx: 0.8, dy: -0.8, pref: 2.4 }, { dx: -0.8, dy: -0.8, pref: 2.4 },
+    { dx: 0, dy: 1, pref: 3.2 }, { dx: 0, dy: -1, pref: 3.4 }
+  ];
+
+  Rd.init = function (canvasEl, wrapEl) {
+    canvas = canvasEl; wrap = wrapEl;
+    ctx = canvas.getContext('2d');
+    layer = document.createElement('canvas');
+    lctx = layer.getContext('2d');
+    var pc = document.createElement('canvas');
+    pc.width = pc.height = 180;
+    var p = pc.getContext('2d'), img = p.createImageData(180, 180), d = img.data, rnd = MP.makeRng(7);
+    for (var i = 0; i < d.length; i += 4) {
+      var v = rnd() < 0.5 ? 0 : 255;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = Math.floor(rnd() * 15);
+    }
+    p.putImageData(img, 0, 0);
+    paper = ctx.createPattern(pc, 'repeat');
+    Rd.resize();
+  };
+
+  Rd.resize = function () {
+    var r = wrap.getBoundingClientRect();
+    dpr = Math.min(g.devicePixelRatio || 1, 2);
+    Wd = Math.max(320, Math.round(r.width)); Hd = Math.max(240, Math.round(r.height));
+    canvas.width = layer.width = Math.round(Wd * dpr);
+    canvas.height = layer.height = Math.round(Hd * dpr);
+    canvas.style.width = Wd + 'px'; canvas.style.height = Hd + 'px';
+    Rd.dirty = true;
+  };
+
+  Rd.size = function () { return { w: Wd, h: Hd }; };
+
+  Rd.fit = function (animate) {
+    var b = CFG.WORLD, padT = 60, padB = 72, padX = 24;
+    var k = Math.min((Wd - padX * 2) / (b.x1 - b.x0), (Hd - padT - padB) / (b.y1 - b.y0));
+    var t = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 + (padB - padT) / 2 / k, k: k };
+    cam.kMin = k * 0.7; cam.kMax = Math.max(6, k * 4);
+    if (animate) Rd.camTarget = t;
+    else { cam.x = t.x; cam.y = t.y; cam.k = t.k; Rd.camTarget = null; Rd.dirty = true; }
+  };
+
+  Rd.toScreen = function (x, y, out) {
+    out.x = (x - cam.x) * cam.k + Wd / 2; out.y = (y - cam.y) * cam.k + Hd / 2; return out;
+  };
+  Rd.toWorld = function (sx, sy, out) {
+    out.x = (sx - Wd / 2) / cam.k + cam.x; out.y = (sy - Hd / 2) / cam.k + cam.y; return out;
+  };
+
+  Rd.zoomAt = function (sx, sy, factor) {
+    var k0 = cam.k, k1 = MP.clamp(k0 * factor, cam.kMin, cam.kMax);
+    var wx = (sx - Wd / 2) / k0 + cam.x, wy = (sy - Hd / 2) / k0 + cam.y;
+    cam.k = k1; cam.x = wx - (sx - Wd / 2) / k1; cam.y = wy - (sy - Hd / 2) / k1;
+    Rd.camTarget = null; Rd.follow = null; Rd.dirty = true;
+  };
+
+  Rd.panBy = function (dx, dy) {
+    cam.x -= dx / cam.k; cam.y -= dy / cam.k;
+    Rd.camTarget = null; Rd.dirty = true;
+  };
+
+  Rd.updateCamera = function (dt) {
+    var t = Rd.camTarget, f = Rd.follow;
+    if (f && f.train) {
+      var tr = f.train;
+      cam.x = MP.damp(cam.x, tr.x, 5, dt); cam.y = MP.damp(cam.y, tr.y, 5, dt);
+      if (Rd.camTarget && Rd.camTarget.k) cam.k = MP.damp(cam.k, Rd.camTarget.k, 5, dt);
+      Rd.dirty = true;
+    } else if (t) {
+      cam.x = MP.damp(cam.x, t.x, 9, dt); cam.y = MP.damp(cam.y, t.y, 9, dt); cam.k = MP.damp(cam.k, t.k, 9, dt);
+      if (Math.abs(cam.x - t.x) < 0.3 && Math.abs(cam.y - t.y) < 0.3 && Math.abs(cam.k - t.k) < 0.002) {
+        cam.x = t.x; cam.y = t.y; cam.k = t.k; Rd.camTarget = null;
+      }
+      Rd.dirty = true;
+    }
+  };
+
+  Rd.setTheme = function () { th = MP.theme; Rd.dirty = true; };
+
+  /* ---------- small drawing helpers ---------- */
+
+  function setT(c) {
+    var k = cam.k * dpr;
+    c.setTransform(k, 0, 0, k, dpr * (Wd / 2 - cam.x * cam.k), dpr * (Hd / 2 - cam.y * cam.k));
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
+    c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+    c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
+    c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+  }
+
+  function shapePath(c, type, x, y, r) {
+    var i, a, rr;
+    c.beginPath();
+    if (type === 'res') c.arc(x, y, r, 0, MP.TAU);
+    else if (type === 'cbd') {
+      r *= 1.24;
+      for (i = 0; i < 3; i++) {
+        a = -Math.PI / 2 + i * MP.TAU / 3;
+        if (i) c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r + r * 0.14);
+        else c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r + r * 0.14);
+      }
+      c.closePath();
+    } else if (type === 'tech') {
+      var s = r * 0.9;
+      c.rect(x - s, y - s, s * 2, s * 2);
+    } else if (type === 'air') {
+      r *= 1.24;
+      c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
+    } else {
+      r *= 1.34;
+      for (i = 0; i < 10; i++) {
+        a = -Math.PI / 2 + i * Math.PI / 5; rr = i % 2 ? r * 0.5 : r;
+        if (i) c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr + r * 0.08);
+        else c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr + r * 0.08);
+      }
+      c.closePath();
+    }
+  }
+  Rd.shapePath = shapePath;
+
+  /* knob / badge positions at the ends of a line */
+  function lineEnds(line) {
+    var r = line.route, out = [], p = tmpA, q = tmpB, dx, dy, L;
+    if (line.isLoop) {
+      var seq = line.stations, m = seq.length - 1, cx = 0, cy = 0, i;
+      for (i = 0; i < m; i++) { cx += N.stations[seq[i]].x; cy += N.stations[seq[i]].y; }
+      cx /= m; cy /= m;
+      var J = N.stations[seq[0]];
+      dx = J.x - cx; dy = J.y - cy; L = Math.hypot(dx, dy) || 1;
+      out.push({ end: 'head', x: J.x + dx / L * 31, y: J.y + dy / L * 31, st: J.id });
+      return out;
+    }
+    var back = Math.min(18, r.len * 0.4);
+    G.at(r.pts, r.cum, r.base, p); G.at(r.pts, r.cum, r.base + back, q);
+    dx = p.x - q.x; dy = p.y - q.y; L = Math.hypot(dx, dy) || 1;
+    out.push({ end: 'head', x: p.x + dx / L * 27, y: p.y + dy / L * 27, st: line.stations[0] });
+    G.at(r.pts, r.cum, r.base + r.len, p); G.at(r.pts, r.cum, r.base + r.len - back, q);
+    dx = p.x - q.x; dy = p.y - q.y; L = Math.hypot(dx, dy) || 1;
+    out.push({ end: 'tail', x: p.x + dx / L * 27, y: p.y + dy / L * 27, st: line.stations[line.stations.length - 1] });
+    return out;
+  }
+  Rd.lineEnds = lineEnds;
+
+  /* ---------- label layout ---------- */
+
+  function countIn(pts, x0, y0, x1, y1) {
+    var n = 0;
+    for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) n++; }
+    return n;
+  }
+  function overlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+  function circleRect(cx, cy, r, x, y, w, h) {
+    var qx = MP.clamp(cx, x, x + w), qy = MP.clamp(cy, y, y + h);
+    return Math.hypot(cx - qx, cy - qy) < r;
+  }
+  function rebuildTrack() {
+    trackPts = [];
+    N.lines.forEach(function (line) {
+      if (!line.built) return;
+      [line.route, line.routeB].forEach(function (r) {
+        if (!r) return;
+        trackPts = trackPts.concat(G.resample(G.subPath(r.pts, r.cum, r.base, r.base + r.len), 7));
+      });
+    });
+  }
+  Rd.fontScale = function () { return fontScale; };
+
+  Rd.layoutLabels = function () {
+    layoutK = cam.k;
+    fontScale = MP.clamp(12.5 / Math.pow(cam.k, 0.7), 11.5, 17);
+    var c = ctx, fs = fontScale, fEn = fs * 0.66, S = N.stations, i, j, k;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    var badges = [];
+    N.lines.forEach(function (line) {
+      if (!line.built) return;
+      lineEnds(line).forEach(function (e) { badges.push([e.x - 15, e.y - 10, 30, 20]); });
+    });
+    var order = S.slice().sort(function (a, b) { return (b.lines.length - a.lines.length) || (a.id - b.id); });
+    var placed = [], qw = CFG.QUEUE_COLS * Sim.slotPitch + 6, qh = 5 * Sim.slotPitch + 6, b = CFG.WORLD;
+    for (i = 0; i < order.length; i++) {
+      var st = order[i], gm = st.geom;
+      c.font = '600 ' + fs + 'px ' + MP.FONT_CJK;
+      var w = c.measureText(st.name).width + 3;
+      c.font = '600 ' + fEn + 'px ' + MP.FONT_NUM;
+      var wEn = c.measureText(st.en).width + st.en.length * 0.6 + 3;
+      if (wEn > w) w = wEn;
+      var h = fs * 1.1 + fEn * 1.3;
+      var ex = (gm.x1 - gm.x0) / 2 + 5, ey = (gm.y1 - gm.y0) / 2 + 5, best = null, bestCost = Infinity;
+      for (j = 0; j < DIRS.length; j++) {
+        var d = DIRS[j], ax = gm.cx + d.dx * ex, ay = gm.cy + d.dy * ey, x0, y0, cost = d.pref;
+        if (d.dx > 0.3) x0 = ax; else if (d.dx < -0.3) x0 = ax - w; else x0 = ax - w / 2;
+        if (d.dy > 0.3) y0 = ay; else if (d.dy < -0.3) y0 = ay - h; else y0 = ay - h / 2;
+        cost += countIn(trackPts, x0 - 2, y0 - 2, x0 + w + 2, y0 + h + 2) * 2.4;
+        for (k = 0; k < S.length; k++) {
+          var o = S[k], og = o.geom;
+          if (o !== st && circleRect(o.x, o.y, og.R + 5, x0, y0, w, h)) cost += 70;
+          if (overlap(x0, y0, w, h, og.qx - 2, og.qy - qh, qw, qh)) cost += 45;
+        }
+        for (k = 0; k < placed.length; k++) if (overlap(x0, y0, w, h, placed[k].x, placed[k].y, placed[k].w, placed[k].h)) cost += 90;
+        for (k = 0; k < badges.length; k++) if (overlap(x0, y0, w, h, badges[k][0], badges[k][1], badges[k][2], badges[k][3])) cost += 55;
+        if (W.riverDist(x0 + w / 2, y0 + h / 2) < W.riverWidth / 2 + 6) cost += 9;
+        if (x0 < b.x0 - 24 || x0 + w > b.x1 + 24 || y0 < b.y0 - 14 || y0 + h > b.y1 + 14) cost += 130;
+        if (cost < bestCost) { bestCost = cost; best = { x: x0, y: y0, w: w, h: h }; }
+      }
+      st.label = best;
+      placed.push(best);
+    }
+    c.restore();
+  };
+
+  /* ---------- static layer ---------- */
+
+  function drawGrid(c) {
+    var s = 1.25 / cam.k;
+    c.fillStyle = th.grid;
+    for (var y = 40; y <= 1000; y += 40) for (var x = 40; x <= 1560; x += 40) c.fillRect(x - s / 2, y - s / 2, s, s);
+  }
+
+  function drawZones(c) {
+    var fs = fontScale * 0.86;
+    for (var i = 0; i < W.zones.length; i++) {
+      var z = W.zones[i], col = th.types[MP.TYPES.indexOf(z.type)];
+      c.beginPath(); W.traceZone(c, i);
+      c.globalAlpha = th.zoneFill; c.fillStyle = col; c.fill();
+      c.globalAlpha = th.zoneStroke; c.setLineDash([5, 6]); c.lineWidth = 1.15; c.strokeStyle = col; c.stroke();
+      c.setLineDash([]);
+      c.globalAlpha = 1;
+      if (!z.label) continue;
+      c.font = '600 ' + fs + 'px ' + MP.FONT_CJK;
+      c.textAlign = z.align; c.textBaseline = 'middle';
+      if ('letterSpacing' in c) c.letterSpacing = (fs * 0.16).toFixed(2) + 'px';
+      c.fillStyle = th.zoneLabel;
+      c.fillText(z.name, z.label[0], z.label[1]);
+      var wName = c.measureText(z.name).width;
+      c.font = '600 ' + (fs * 0.8).toFixed(1) + 'px ' + MP.FONT_NUM;
+      if (z.align === 'center') c.fillText(z.en, z.label[0], z.label[1] + fs * 1.25);
+      else c.fillText(z.en, z.label[0] + wName + fs * 0.7, z.label[1] + fs * 0.06);
+      if ('letterSpacing' in c) c.letterSpacing = '0px';
+    }
+  }
+
+  function drawRiver(c) {
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); W.traceRiver(c);
+    c.strokeStyle = th.riverEdge; c.lineWidth = W.riverWidth + 5; c.stroke();
+    c.strokeStyle = th.river; c.lineWidth = W.riverWidth; c.stroke();
+    c.strokeStyle = th.riverLine; c.lineWidth = 1.2;
+    for (var i = 0; i < W.riverFlow.length; i++) {
+      var p = W.riverFlow[i];
+      c.beginPath(); c.moveTo(p[0].x, p[0].y);
+      for (var j = 1; j < p.length; j++) c.lineTo(p[j].x, p[j].y);
+      c.stroke();
+    }
+  }
+
+  function strokePts(c, p) {
+    c.beginPath(); c.moveTo(p[0].x, p[0].y);
+    for (var j = 1; j < p.length; j++) c.lineTo(p[j].x, p[j].y);
+    c.stroke();
+  }
+
+  /* bridges and tunnels where tracks cross the river */
+  function drawStructures(c) {
+    N.lines.forEach(function (line) {
+      if (!line.built) return;
+      [line.route, line.routeB].forEach(function (r) {
+        if (!r) return;
+        r.zones.forEach(function (z) {
+        var sub = G.subPath(r.pts, r.cum, z.s0 + r.base, z.s1 + r.base);
+        if (sub.length < 2) return;
+        var half = CFG.LINE_W / 2, bridge = z.kind === 'bridge';
+        c.lineCap = 'butt'; c.lineJoin = 'round';
+        if (bridge) {
+          c.strokeStyle = th.structureEdge; c.lineWidth = CFG.LINE_W + 13; strokePts(c, sub);
+          c.strokeStyle = th.structure; c.lineWidth = CFG.LINE_W + 10; strokePts(c, sub);
+        }
+        c.strokeStyle = th.structureEdge; c.lineWidth = bridge ? 1.3 : 1.5;
+        if (!bridge) c.setLineDash([5, 4]);
+        strokePts(c, G.offsetSmooth(sub, half + (bridge ? 4.6 : 3.2)));
+        strokePts(c, G.offsetSmooth(sub, -(half + (bridge ? 4.6 : 3.2))));
+        c.setLineDash([]);
+        /* portal bars at both banks */
+        for (var e = 0; e < 2; e++) {
+          G.at(r.pts, r.cum, (e ? z.s1 : z.s0) + r.base, tmpA);
+          var nx = -Math.sin(tmpA.a), ny = Math.cos(tmpA.a), L = half + (bridge ? 7.5 : 5.5);
+          c.lineWidth = bridge ? 2.2 : 1.8;
+          c.beginPath(); c.moveTo(tmpA.x - nx * L, tmpA.y - ny * L); c.lineTo(tmpA.x + nx * L, tmpA.y + ny * L); c.stroke();
+        }
+        });
+      });
+    });
+    c.lineCap = 'round';
+  }
+
+  function drawLines(c) {
+    var sel = Rd.selected, intro = Rd.introT;
+    var order = N.lines.slice().sort(function (a, b) { return (a.id === sel ? 1 : 0) - (b.id === sel ? 1 : 0); });
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (var pass = 0; pass < 5; pass++) {
+      if ((pass === 0 || pass === 1 || pass === 4) && !th.glow) continue;
+      for (var i = 0; i < order.length; i++) {
+        var line = order[i];
+        if (!line.built) continue;
+        var reveal = intro >= 1 ? 1 : MP.easeInOut(MP.clamp((intro - 0.05 * line.id) / 0.62, 0, 1));
+        if (reveal <= 0) continue;
+        var dim = sel >= 0 && line.id !== sel;
+        if (pass === 2 && line.id !== sel) continue;
+        /* a loop line is drawn as two parallel tracks, one per direction */
+        var tracks = line.routeB ? [line.route, line.routeB] : [line.route];
+        for (var ti = 0; ti < tracks.length; ti++) {
+          var r = tracks[ti];
+          c.beginPath(); G.trace(c, r.pts, r.cum, r.base, r.base + r.len * reveal);
+          if (pass === 0) { c.globalAlpha = dim ? 0.04 : 0.10; c.strokeStyle = line.color; c.lineWidth = CFG.LINE_W + 13; }
+          else if (pass === 1) { c.globalAlpha = dim ? 0.09 : 0.2; c.strokeStyle = line.color; c.lineWidth = CFG.LINE_W + 5; }
+          else if (pass === 2) { c.globalAlpha = th.glow ? 0.2 : 0.17; c.strokeStyle = line.color; c.lineWidth = CFG.LINE_W + 13; }
+          else if (pass === 3) { c.globalAlpha = dim ? th.dim : 1; c.strokeStyle = line.color; c.lineWidth = CFG.LINE_W; }
+          else { c.globalAlpha = dim ? 0.08 : 0.34; c.strokeStyle = '#FFFFFF'; c.lineWidth = 1.5; }
+          c.stroke();
+        }
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawStations(c) {
+    var intro = Rd.introT;
+    c.lineJoin = 'round';
+    for (var i = 0; i < N.stations.length; i++) {
+      var st = N.stations[i], gm = st.geom;
+      var pop = intro >= 1 ? 1 : MP.easeOutBack(MP.clamp((intro - 0.2 - i * 0.015) / 0.2, 0, 1));
+      if (pop <= 0) continue;
+      c.save();
+      c.translate(gm.cx, gm.cy); c.scale(pop, pop); c.translate(-gm.cx, -gm.cy);
+      if (gm.transfer) {
+        var w = gm.x1 - gm.x0, h = gm.y1 - gm.y0;
+        roundRect(c, gm.x0, gm.y0, w, h, Math.min(w, h) / 2);
+        c.fillStyle = th.stationFill; c.fill();
+        c.lineWidth = 2.9; c.strokeStyle = th.stationStroke; c.stroke();
+        shapePath(c, st.type, gm.cx, gm.cy, gm.glyph);
+        c.fillStyle = th.types[st.typeIdx]; c.fill();
+      } else {
+        shapePath(c, st.type, st.x, st.y, CFG.STATION_R * (gm.served ? 1 : 0.9));
+        c.fillStyle = gm.served ? th.stationFill : th.bg; c.fill();
+        c.lineWidth = gm.served ? 2.9 : 1.9;
+        c.strokeStyle = gm.served ? th.stationStroke : th.ink3;
+        if (!gm.served) c.setLineDash([3.4, 3.2]);
+        c.stroke(); c.setLineDash([]);
+      }
+      c.restore();
+    }
+  }
+
+  function drawBadges(c) {
+    var a = MP.clamp((Rd.introT - 0.62) / 0.3, 0, 1);
+    if (a <= 0) return;
+    c.globalAlpha = a;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '700 10px ' + MP.FONT_NUM;
+    for (var i = 0; i < N.lines.length; i++) {
+      var line = N.lines[i];
+      if (!line.built || line.id === Rd.selected) continue;
+      var ends = lineEnds(line);
+      for (var k = 0; k < ends.length; k++) {
+        var e = ends[k];
+        roundRect(c, e.x - 13.5, e.y - 8.5, 27, 17, 5.5);
+        c.fillStyle = line.color; c.fill();
+        c.lineWidth = 1.8; c.strokeStyle = th.bg; c.stroke();
+        c.fillStyle = line.textDark ? '#141B26' : '#FFFFFF';
+        c.fillText(line.code, e.x, e.y + 0.6);
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawLabels(c) {
+    var fs = fontScale, fEn = fs * 0.66, a = MP.clamp((Rd.introT - 0.45) / 0.35, 0, 1);
+    if (a <= 0) return;
+    c.globalAlpha = a;
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
+    c.strokeStyle = th.labelHalo; c.lineWidth = 3.4;
+    for (var i = 0; i < N.stations.length; i++) {
+      var st = N.stations[i], lb = st.label;
+      if (!lb) continue;
+      var cx = lb.x + lb.w / 2, y1 = lb.y + fs * 0.93, y2 = lb.y + fs * 1.08 + fEn * 1.02;
+      c.font = '600 ' + fs + 'px ' + MP.FONT_CJK;
+      c.strokeText(st.name, cx, y1);
+      c.fillStyle = st.geom.served ? th.label : th.ink3; c.fillText(st.name, cx, y1);
+      c.font = '600 ' + fEn + 'px ' + MP.FONT_NUM;
+      if ('letterSpacing' in c) c.letterSpacing = '0.6px';
+      c.strokeText(st.en, cx, y2);
+      c.fillStyle = th.labelEn; c.fillText(st.en, cx, y2);
+      if ('letterSpacing' in c) c.letterSpacing = '0px';
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawFinish(c) {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (th.key === 'light') {
+      c.globalAlpha = 0.55; c.fillStyle = paper; c.fillRect(0, 0, layer.width, layer.height); c.globalAlpha = 1;
+    } else {
+      var g2 = c.createRadialGradient(layer.width / 2, layer.height / 2, layer.height * 0.35, layer.width / 2, layer.height / 2, layer.width * 0.75);
+      g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,0.42)');
+      c.fillStyle = g2; c.fillRect(0, 0, layer.width, layer.height);
+    }
+  }
+
+  function drawStatic() {
+    var c = lctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    c.fillStyle = th.bg; c.fillRect(0, 0, layer.width, layer.height);
+    setT(c);
+    drawGrid(c);
+    drawZones(c);
+    drawRiver(c);
+    drawStructures(c);
+    drawLines(c);
+    drawStations(c);
+    drawBadges(c);
+    drawLabels(c);
+    drawFinish(c);
+  }
+
+  /* ---------- live layer ---------- */
+
+  function drawFlow(c) {
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = th.riverFlow; c.lineWidth = 1.7;
+    c.setLineDash([16, 74]);
+    for (var i = 0; i < W.riverFlow.length; i++) {
+      var p = W.riverFlow[i];
+      c.lineDashOffset = -(Rd.t * (10 + i * 5)) + i * 37;
+      c.beginPath(); c.moveTo(p[0].x, p[0].y);
+      for (var j = 1; j < p.length; j++) c.lineTo(p[j].x, p[j].y);
+      c.stroke();
+    }
+    c.setLineDash([]); c.lineDashOffset = 0;
+  }
+
+  function drawHeat(c) {
+    c.save();
+    c.globalCompositeOperation = th.heatMode;
+    for (var i = 0; i < N.stations.length; i++) {
+      var st = N.stations[i], h = st.heat;
+      if (h < 0.03) continue;
+      var r = 54 + 72 * Math.min(1.3, h), a = Math.min(1, 0.22 + h * 0.62);
+      var gr = c.createRadialGradient(st.x, st.y, 4, st.x, st.y, r);
+      if (th.heatMode === 'multiply') {
+        gr.addColorStop(0, 'rgba(255,150,40,' + a.toFixed(3) + ')');
+        gr.addColorStop(0.45, 'rgba(255,205,120,' + (a * 0.6).toFixed(3) + ')');
+        gr.addColorStop(1, 'rgba(255,255,255,0)');
+      } else {
+        gr.addColorStop(0, 'rgba(255,130,40,' + (a * 0.7).toFixed(3) + ')');
+        gr.addColorStop(0.42, 'rgba(255,60,50,' + (a * 0.36).toFixed(3) + ')');
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+      }
+      c.fillStyle = gr; c.beginPath(); c.arc(st.x, st.y, r, 0, MP.TAU); c.fill();
+    }
+    c.restore();
+  }
+
+  function drawAlerts(c) {
+    var i, k, m, st, line, r, s, blink = 0.5 + 0.5 * Math.sin(Rd.t * 9);
+    c.lineCap = 'butt'; c.lineJoin = 'round';
+    for (i = 0; i < N.stations.length; i++) {
+      st = N.stations[i];
+      if (!st.closed) continue;
+      for (k = 0; k < st.lines.length; k++) {
+        line = N.lines[st.lines[k]];
+        var trk = line.routeB ? [line.route, line.routeB] : [line.route];
+        for (var ti = 0; ti < trk.length; ti++) {
+          r = trk[ti];
+          for (m = 0; m < line.stations.length; m++) {
+            if (line.stations[m] !== st.id) continue;
+            s = r.stS[m] + r.base;
+            c.beginPath(); G.trace(c, r.pts, r.cum, Math.max(r.base, s - 60), Math.min(r.base + r.len, s + 60));
+            c.strokeStyle = th.ring; c.globalAlpha = 0.3 + 0.55 * blink; c.lineWidth = CFG.LINE_W + 3.5; c.stroke();
+            c.strokeStyle = '#FFFFFF'; c.globalAlpha = 0.6 * blink; c.lineWidth = 2;
+            c.setLineDash([6, 9]); c.lineDashOffset = -Rd.t * 46; c.stroke();
+            c.setLineDash([]); c.lineDashOffset = 0;
+          }
+        }
+      }
+      c.globalAlpha = 1;
+    }
+    if (Sim.flags.bridgeUntil > Sim.now) {
+      var pulse = 0.5 + 0.5 * Math.sin(Rd.t * 5);
+      for (i = 0; i < N.lines.length; i++) {
+        line = N.lines[i];
+        if (!line.built) continue;
+        var trk2 = line.routeB ? [line.route, line.routeB] : [line.route];
+        for (var ti2 = 0; ti2 < trk2.length; ti2++) {
+          r = trk2[ti2];
+          for (k = 0; k < r.zones.length; k++) {
+            var z = r.zones[k];
+            c.beginPath(); G.trace(c, r.pts, r.cum, z.s0 + r.base, z.s1 + r.base);
+            c.strokeStyle = th.ringWarn; c.globalAlpha = 0.25 + 0.3 * pulse; c.lineWidth = CFG.LINE_W + 16; c.stroke();
+            c.globalAlpha = 1;
+            /* speed-limit roundel, one per track */
+            var mid = G.at(r.pts, r.cum, (z.s0 + z.s1) / 2 + r.base, tmpA);
+            var sgn = (line.routeB && ti2 === 1) ? -1 : 1;
+            var nx = -Math.sin(mid.a) * sgn, ny = Math.cos(mid.a) * sgn;
+            var bx = mid.x + nx * (CFG.LINE_W + 16), by = mid.y + ny * (CFG.LINE_W + 16);
+            c.beginPath(); c.arc(bx, by, 8.5, 0, MP.TAU); c.fillStyle = '#FFFFFF'; c.fill();
+            c.lineWidth = 2.6; c.strokeStyle = th.ring; c.stroke();
+            c.fillStyle = '#141B26'; c.font = '700 7.5px ' + MP.FONT_NUM; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText('35', bx, by + 0.5);
+          }
+        }
+      }
+    }
+    c.globalAlpha = 1; c.lineCap = 'round';
+  }
+
+  function drawRings(c) {
+    var i, st, gm, f, R, frac, over, pulse, col;
+    c.lineCap = 'round';
+    for (i = 0; i < N.stations.length; i++) {
+      st = N.stations[i]; gm = st.geom;
+      R = Math.max(gm.x1 - gm.x0, gm.y1 - gm.y0) / 2 + 6.5;
+      if (st.closed) {
+        c.beginPath(); c.arc(gm.cx, gm.cy, gm.R + 1.5, 0, MP.TAU);
+        c.fillStyle = th.ring; c.fill();
+        c.lineWidth = 2.6; c.strokeStyle = '#FFFFFF'; c.stroke();
+        var q = gm.R * 0.42;
+        c.beginPath(); c.moveTo(gm.cx - q, gm.cy - q); c.lineTo(gm.cx + q, gm.cy + q);
+        c.moveTo(gm.cx + q, gm.cy - q); c.lineTo(gm.cx - q, gm.cy + q); c.stroke();
+        var left = MP.clamp((st.closedUntil - Sim.now) / (CFG.CLOSE_SECONDS * CFG.SIM_MIN_PER_SEC), 0, 1);
+        c.beginPath(); c.arc(gm.cx, gm.cy, R + 3, -Math.PI / 2, -Math.PI / 2 + MP.TAU * left);
+        c.strokeStyle = th.ring; c.lineWidth = 2.6; c.stroke();
+        continue;
+      }
+      f = st.ring;
+      if (f < 0.1 || !gm.served) continue;
+      frac = Math.min(1, f); over = f > 1;
+      col = over ? th.ring : (f > 0.62 ? th.ringWarn : '#D9A400');
+      c.lineWidth = 3;
+      c.strokeStyle = th.ink; c.globalAlpha = 0.08;
+      c.beginPath(); c.arc(gm.cx, gm.cy, R, 0, MP.TAU); c.stroke();
+      c.globalAlpha = 1; c.strokeStyle = col;
+      c.beginPath(); c.arc(gm.cx, gm.cy, R, -Math.PI / 2, -Math.PI / 2 + MP.TAU * frac); c.stroke();
+      if (over) {
+        pulse = (Rd.t * 0.9) % 1;
+        c.globalAlpha = 0.6 * (1 - pulse); c.lineWidth = 2;
+        c.beginPath(); c.arc(gm.cx, gm.cy, R + 3 + pulse * 9, 0, MP.TAU); c.stroke();
+        c.globalAlpha = 1;
+      }
+    }
+  }
+
+  function drawPax(c) {
+    var pax = Sim.pax, r = Rd.paxR, cols = th.types, i, p, types = MP.TYPES;
+    for (i = 0; i < pax.length; i++) {
+      p = pax[i];
+      if (p.state === Sim.RIDE && !p.anim) continue;
+      c.globalAlpha = p.alpha;
+      c.fillStyle = cols[p.type];
+      shapePath(c, types[p.type], p.x, p.y, r * p.scale * (p.anim && p.anim.type === 'board' ? 1 - 0.5 * (p.anim.t / p.anim.dur) : 1));
+      c.fill();
+      if (p.flash > 0) {
+        c.globalAlpha = p.flash * 0.9; c.strokeStyle = cols[p.type]; c.lineWidth = 1.2;
+        c.beginPath(); c.arc(p.x, p.y, r + 2 + (1 - p.flash) * 6, 0, MP.TAU); c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+    c.font = '700 ' + (fontScale * 0.72).toFixed(1) + 'px ' + MP.FONT_NUM;
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    for (i = 0; i < N.stations.length; i++) {
+      var st = N.stations[i], extra = st.waiting.length - CFG.QUEUE_MAX;
+      if (extra <= 0) continue;
+      Sim.slotXY(st, CFG.QUEUE_MAX, tmpA);
+      var tx = tmpA.x + 2, ty = tmpA.y - Sim.slotPitch * 0.9;
+      c.lineWidth = 3; c.strokeStyle = th.labelHalo; c.strokeText('+' + extra, tx, ty);
+      c.fillStyle = th.ring; c.fillText('+' + extra, tx, ty);
+    }
+  }
+
+  function drawCar(c, o, line, t, j, n) {
+    var L = CFG.CAR_LEN, Wc = CFG.CAR_W, h = L / 2, w = Wc / 2, k;
+    c.save();
+    c.translate(o.x, o.y); c.rotate(o.a);
+    if (th.glow) {
+      c.globalAlpha = 0.22; c.fillStyle = line.color;
+      roundRect(c, -h - 2.5, -w - 2.5, L + 5, Wc + 5, 5); c.fill();
+      c.globalAlpha = 1;
+    }
+    roundRect(c, -h, -w, L, Wc, 3.2);
+    c.fillStyle = th.trainFill; c.fill();
+    c.lineWidth = 2.2; c.strokeStyle = line.color; c.stroke();
+    /* cab windows at the outer ends of the train */
+    c.fillStyle = line.color;
+    if (j === 0) c.fillRect(-h + 1.5, -w + 1.7, 2.6, Wc - 3.4);
+    if (j === n - 1) c.fillRect(h - 4.1, -w + 1.7, 2.6, Wc - 3.4);
+    /* doors: light spilling through the open doorways */
+    if (t.door > 0.02) {
+      var dw = 3.2 * t.door;
+      c.fillStyle = th.door;
+      c.fillRect(-4.2 - dw / 2, -w, dw, Wc);
+      c.fillRect(4.2 - dw / 2, -w, dw, Wc);
+    }
+    c.restore();
+  }
+
+  function drawTrains(c) {
+    var cols = th.types, types = MP.TYPES, i, k, j, line, t, pose, n, hov;
+    for (i = 0; i < N.lines.length; i++) {
+      line = N.lines[i];
+      if (!line.built) continue;
+      for (k = 0; k < line.trains.length; k++) {
+        t = line.trains[k]; pose = t.pose; n = t.cars;
+        if (!pose.length) continue;
+        /* coupling bar */
+        c.strokeStyle = line.color; c.lineWidth = 2.4; c.lineCap = 'butt';
+        c.beginPath();
+        c.moveTo(pose[0].x, pose[0].y); c.lineTo(pose[n - 1].x, pose[n - 1].y);
+        c.stroke();
+        for (j = 0; j < n; j++) drawCar(c, pose[j], line, t, j, n);
+        /* riders */
+        for (j = 0; j < t.pax.length; j++) {
+          var p = t.pax[j];
+          if (p.anim) continue;
+          c.fillStyle = cols[p.type];
+          c.beginPath(); c.arc(p.x, p.y, 1.25, 0, MP.TAU); c.fill();
+        }
+        hov = Rd.hover && Rd.hover.type === 'train' && Rd.hover.train === t;
+        if (hov || (Rd.follow && Rd.follow.train === t)) {
+          c.strokeStyle = line.color; c.globalAlpha = hov ? 0.9 : 0.55; c.lineWidth = 1.6;
+          c.setLineDash([4, 4]); c.lineDashOffset = -Rd.t * 14;
+          roundRect(c, pose[0].x - 16, pose[0].y - 16, 32, 32, 16);
+          c.setLineDash([]); c.globalAlpha = 1;
+          for (j = 0; j < n; j++) {
+            c.beginPath(); c.arc(pose[j].x, pose[j].y, 14.5, 0, MP.TAU); c.stroke();
+          }
+          c.setLineDash([]);
+        }
+      }
+    }
+    c.lineCap = 'round';
+  }
+
+  function drawHandles(c) {
+    if (Rd.selected < 0) return;
+    var line = N.lines[Rd.selected];
+    if (!line.built) return;
+    var ends = lineEnds(line), pulse = (Rd.t * 0.7) % 1;
+    for (var i = 0; i < ends.length; i++) {
+      var e = ends[i], hot = Rd.hover && Rd.hover.type === 'knob' && Rd.hover.end === e.end;
+      var r = 9.5 + (hot ? 1.6 : 0);
+      c.beginPath(); c.arc(e.x, e.y, r + 2 + pulse * 9, 0, MP.TAU);
+      c.fillStyle = line.color; c.globalAlpha = 0.22 * (1 - pulse); c.fill(); c.globalAlpha = 1;
+      c.beginPath(); c.arc(e.x, e.y, r, 0, MP.TAU);
+      c.fillStyle = line.color; c.fill();
+      c.lineWidth = 2.4; c.strokeStyle = th.stationFill; c.stroke();
+      c.strokeStyle = line.textDark ? '#141B26' : '#FFFFFF'; c.lineWidth = 2; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(e.x - 4.2, e.y); c.lineTo(e.x + 4.2, e.y);
+      c.moveTo(e.x, e.y - 4.2); c.lineTo(e.x, e.y + 4.2); c.stroke();
+    }
+  }
+
+  /* drag preview: { line, from, to, added: [polyline], removed: [polyline], rubber: [x,y] | null } */
+  function drawPreview(c) {
+    var pv = Rd.preview;
+    if (!pv) return;
+    var line = N.lines[pv.line], i, j, p;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (pv.removed) {
+      c.strokeStyle = th.ring; c.lineWidth = CFG.LINE_W - 1; c.globalAlpha = 0.85;
+      c.setLineDash([7, 7]); c.lineDashOffset = -Rd.t * 30;
+      for (i = 0; i < pv.removed.length; i++) strokePts(c, pv.removed[i]);
+      c.setLineDash([]); c.globalAlpha = 1;
+    }
+    c.strokeStyle = line.color;
+    if (pv.added && pv.added.length) {
+      c.globalAlpha = 0.28; c.lineWidth = CFG.LINE_W + 8;
+      for (i = 0; i < pv.added.length; i++) strokePts(c, pv.added[i]);
+      c.globalAlpha = 1; c.lineWidth = CFG.LINE_W;
+      for (i = 0; i < pv.added.length; i++) strokePts(c, pv.added[i]);
+      c.strokeStyle = '#FFFFFF'; c.globalAlpha = 0.75; c.lineWidth = 1.6;
+      c.setLineDash([5, 7]); c.lineDashOffset = -Rd.t * 34;
+      for (i = 0; i < pv.added.length; i++) strokePts(c, pv.added[i]);
+      c.setLineDash([]); c.globalAlpha = 1;
+    } else if (pv.rubber) {
+      c.globalAlpha = 0.9; c.lineWidth = 4;
+      c.setLineDash([2, 9]); c.lineDashOffset = -Rd.t * 30;
+      c.beginPath(); c.moveTo(pv.rubber[0], pv.rubber[1]); c.lineTo(pv.rubber[2], pv.rubber[3]); c.stroke();
+      if (pv.rubber2) { c.beginPath(); c.moveTo(pv.rubber2[0], pv.rubber2[1]); c.lineTo(pv.rubber2[2], pv.rubber2[3]); c.stroke(); }
+      c.setLineDash([]); c.globalAlpha = 1;
+    }
+    if (pv.to >= 0) {
+      var st = N.stations[pv.to], gm = st.geom, rr = Math.max(gm.R, 15) + 5;
+      c.strokeStyle = line.color; c.lineWidth = 2.4;
+      c.beginPath(); c.arc(gm.cx, gm.cy, rr, 0, MP.TAU); c.stroke();
+      c.globalAlpha = 0.16; c.fillStyle = line.color; c.fill(); c.globalAlpha = 1;
+    }
+    if (pv.from >= 0) {
+      var s0 = N.stations[pv.from];
+      c.strokeStyle = line.color; c.lineWidth = 2; c.globalAlpha = 0.7;
+      c.beginPath(); c.arc(s0.geom.cx, s0.geom.cy, s0.geom.R + 5, 0, MP.TAU); c.stroke();
+      c.globalAlpha = 1;
+    }
+  }
+
+  function drawHover(c) {
+    var h = Rd.hover;
+    if (!h || h.type !== 'station') return;
+    var st = N.stations[h.st], gm = st.geom;
+    c.strokeStyle = th.ink; c.globalAlpha = 0.55; c.lineWidth = 1.6;
+    c.setLineDash([3, 4]); c.lineDashOffset = -Rd.t * 12;
+    c.beginPath(); c.arc(gm.cx, gm.cy, Math.max(gm.R, 12) + 4.5, 0, MP.TAU); c.stroke();
+    c.setLineDash([]); c.globalAlpha = 1;
+  }
+
+  /* ---------- frame ---------- */
+
+  Rd.draw = function (dt) {
+    Rd.t += dt;
+    if (Rd.introT < 1) { Rd.introT = Math.min(1, Rd.introT + dt / 1.8); Rd.dirty = true; }
+    if (N.version !== netVersion) { netVersion = N.version; rebuildTrack(); Rd.layoutLabels(); Rd.dirty = true; }
+    if (Math.abs(cam.k - layoutK) / layoutK > 0.08) Rd.layoutLabels();
+    Rd.paxR = MP.clamp(CFG.PAX_R / Math.pow(cam.k, 0.5), CFG.PAX_R, 4.5);
+    Sim.slotPitch = Rd.paxR * 2.4 + 0.4;
+    if (Rd.dirty) { drawStatic(); Rd.dirty = false; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(layer, 0, 0);
+    setT(ctx);
+    drawFlow(ctx);
+    if (Rd.heat) drawHeat(ctx);
+    drawAlerts(ctx);
+    drawRings(ctx);
+    drawPax(ctx);
+    drawTrains(ctx);
+    drawHandles(ctx);
+    drawPreview(ctx);
+    drawHover(ctx);
+    if (Rd.introT < 1) {
+      var a = 1 - MP.easeInOut(MP.clamp((Rd.introT - 0.66) / 0.3, 0, 1));
+      if (a > 0) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = a; ctx.fillStyle = th.bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+
+  /* ---------- hit testing ---------- */
+
+  /* the stretch of the selected line under a screen point (either track of a loop), or null */
+  Rd.pickSegment = function (sx, sy) {
+    if (Rd.selected < 0) return null;
+    var line = N.lines[Rd.selected];
+    if (!line.built) return null;
+    var w = Rd.toWorld(sx, sy, { x: 0, y: 0 }), tracks = line.routeB ? [line.route, line.routeB] : [line.route];
+    var best = null, bd = 10 / cam.k, i, r, pr, s, seq = line.stations, m = seq.length - 1;
+    for (i = 0; i < tracks.length; i++) {
+      r = tracks[i];
+      pr = G.project(r.pts, r.cum, w.x, w.y);
+      if (pr.d >= bd) continue;
+      s = pr.s - r.base;
+      for (var k = 0; k < m; k++) {
+        if (s >= r.stS[k] - 1 && s <= r.stS[k + 1] + 1) { bd = pr.d; best = { a: seq[k], b: seq[k + 1], line: line.id }; break; }
+      }
+    }
+    return best;
+  };
+
+  Rd.pick = function (sx, sy) {
+    var w = Rd.toWorld(sx, sy, { x: 0, y: 0 }), i, k, d, best, bd, line, r, pr;
+    if (Rd.selected >= 0) {
+      line = N.lines[Rd.selected];
+      if (line.built) {
+        var ends = lineEnds(line);
+        for (i = 0; i < ends.length; i++) {
+          if (Math.hypot(w.x - ends[i].x, w.y - ends[i].y) * cam.k < 17) return { type: 'knob', end: ends[i].end, st: ends[i].st };
+        }
+      }
+    }
+    best = null; bd = Infinity;
+    for (i = 0; i < N.stations.length; i++) {
+      var st = N.stations[i], gm = st.geom;
+      d = Math.hypot(w.x - gm.cx, w.y - gm.cy);
+      if (d < Math.max(gm.R + 3, 13 / cam.k) && d < bd) { bd = d; best = st; }
+    }
+    if (best) return { type: 'station', st: best.id };
+    var bt = null; bd = 13 / cam.k;
+    for (i = 0; i < N.lines.length; i++) {
+      var tr = N.lines[i].trains;
+      for (k = 0; k < tr.length; k++) {
+        for (var j = 0; j < tr[k].pose.length; j++) {
+          d = Math.hypot(w.x - tr[k].pose[j].x, w.y - tr[k].pose[j].y);
+          if (d < bd) { bd = d; bt = tr[k]; }
+        }
+      }
+    }
+    if (bt) return { type: 'train', train: bt };
+    var seg = Rd.pickSegment(sx, sy);
+    if (seg) return { type: 'segment', a: seg.a, b: seg.b, line: seg.line };
+    for (i = 0; i < N.lines.length; i++) {
+      line = N.lines[i];
+      if (!line.built) continue;
+      r = line.route;
+      pr = G.project(r.pts, r.cum, w.x, w.y);
+      if (pr.d < 7 / cam.k) return { type: 'line', line: line.id };
+    }
+    return { type: 'empty' };
+  };
+
+  /* nearest station to a world point within a screen-space radius */
+  Rd.snapStation = function (sx, sy, radiusPx) {
+    var w = Rd.toWorld(sx, sy, { x: 0, y: 0 }), best = -1, bd = radiusPx / cam.k;
+    for (var i = 0; i < N.stations.length; i++) {
+      var gm = N.stations[i].geom, d = Math.hypot(w.x - gm.cx, w.y - gm.cy) - gm.R * 0.6;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  };
+
+  /* geometry of a not-yet-existing segment, exactly as the network will build it */
+  Rd.segmentPts = function (a, b, skip) {
+    var lo = Math.min(a, b), hi = Math.max(a, b), key = lo + '|' + hi;
+    var variant = W.bend[key] || N.autoBend(lo, hi, skip);
+    return G.buildPath(N.stations[lo].x, N.stations[lo].y, N.stations[hi].x, N.stations[hi].y, variant).pts;
+  };
+  Rd.edgePts = function (a, b, skip) {
+    var e = N.edgeBetween(a, b);
+    if (!e) return Rd.segmentPts(a, b, skip);
+    var pts = e.path.pts;
+    return a === e.a ? pts : pts.slice().reverse();
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · dashboard — KPI cards, time-series chart, line load rows, alerts */
+(function (g) {
+  'use strict';
+  var MP = g.MP, CFG = MP.CFG, N = MP.Net, Sim = MP.Sim;
+  var C = MP.Charts = {};
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {}, tA = 0, tB = 0, rows = [];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  C.init = function () {
+    ['vNet', 'sNet', 'vDone', 'sDone', 'vWait', 'sWait', 'vOn', 'vLoad', 'gLoad', 'sLoad', 'gauge', 'ts', 'alerts', 'spNet', 'spWait', 'ringOn'].forEach(function (k) { el[k] = $(k); });
+    buildRows();
+    C.refreshLines();
+    C.refreshAlerts();
+    C.refreshKpi();
+    C.refreshTS();
+    MP.on('log', function () { C.refreshAlerts(); });
+  };
+
+  /* ---------- line rows ---------- */
+
+  function buildRows() {
+    var box = $('lineRows');
+    box.innerHTML = N.lines.map(function (l) {
+      return '<div class="lrow" data-line="' + l.id + '" style="--c:' + l.color + ';--on:' + (l.textDark ? '#141B26' : '#fff') + '">' +
+        '<div class="lrow-top">' +
+          '<button type="button" class="lrow-main" data-act="select"><span class="lchip">' + l.code + '</span><span class="lname">' + l.name + '</span><span class="lstat"></span></button>' +
+          '<span class="lacts"><button type="button" data-act="train" title="增派列车">＋列车</button><button type="button" data-act="car" title="加挂车厢">＋车厢</button><button type="button" data-act="rm" title="减少一列车" aria-label="减少一列车">－</button></span>' +
+        '</div>' +
+        '<div class="lrow-bot"><span class="lbar"><i></i><u></u></span><span class="lpct"></span><span class="lhot"></span><span class="lunbuilt">选中后按住车站拖拽，即可拉出新线</span></div>' +
+      '</div>';
+    }).join('');
+    rows = N.lines.map(function (l) {
+      var r = box.querySelector('[data-line="' + l.id + '"]');
+      return {
+        root: r, stat: r.querySelector('.lstat'), bar: r.querySelector('.lbar i'), pct: r.querySelector('.lpct'), hot: r.querySelector('.lhot'),
+        bTrain: r.querySelector('[data-act="train"]'), bCar: r.querySelector('[data-act="car"]'), bRm: r.querySelector('[data-act="rm"]')
+      };
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var li = +b.closest('.lrow').dataset.line, act = b.dataset.act;
+      if (act === 'select') MP.UI.select(MP.Render.selected === li ? -1 : li);
+      else if (act === 'train') MP.UI.addTrain(li);
+      else if (act === 'car') MP.UI.addCar(li);
+      else if (act === 'rm') MP.UI.removeTrain(li);
+    });
+  }
+
+  C.refreshLines = function () {
+    for (var i = 0; i < N.lines.length; i++) {
+      var l = N.lines[i], r = rows[i];
+      r.root.classList.toggle('unbuilt', !l.built);
+      r.root.classList.toggle('on', MP.Render.selected === i);
+      if (!l.built) { r.stat.textContent = '待修建'; continue; }
+      r.stat.innerHTML = '<b>' + l.trains.length + '</b> 列 · <b>' + l.cars + '</b> 节' + (l.isLoop ? ' · 环' : '');
+      r.bar.style.width = Math.min(100, l.load / 1.2 * 100).toFixed(1) + '%';
+      r.pct.textContent = Math.round(l.load * 100) + '%';
+      var st = l.maxWaitSt >= 0 ? N.stations[l.maxWaitSt] : null;
+      if (st && l.maxWait > 0) {
+        r.hot.textContent = '最拥堵 ' + st.name + ' ' + l.maxWait + ' 人';
+        r.hot.className = 'lhot' + (l.maxWait > st.cap ? ' bad' : l.maxWait > st.cap * 0.62 ? ' warn' : '');
+      } else { r.hot.textContent = '运行畅通'; r.hot.className = 'lhot'; }
+      r.bTrain.disabled = l.trains.length >= CFG.MAX_TRAINS;
+      r.bCar.disabled = l.cars >= CFG.MAX_CARS;
+      r.bRm.disabled = l.trains.length <= 1;
+    }
+  };
+
+  /* ---------- KPI cards ---------- */
+
+  function spark(svg, arr) {
+    var n = arr.length, i, max = -Infinity, min = Infinity;
+    if (n < 2) return;
+    for (i = 0; i < n; i++) { if (arr[i] > max) max = arr[i]; if (arr[i] < min) min = arr[i]; }
+    var span = Math.max(1e-6, max - min), H = 26, pad = 4, pts = [];
+    for (i = 0; i < n; i++) pts.push((i / (n - 1) * 100).toFixed(1) + ',' + (H - pad - (arr[i] - min) / span * (H - pad * 2)).toFixed(1));
+    var d = 'M' + pts.join('L');
+    svg.querySelector('.l').setAttribute('d', d);
+    svg.querySelector('.a').setAttribute('d', d + 'L100,26L0,26Z');
+  }
+
+  C.refreshKpi = function () {
+    var s = Sim.stats;
+    el.vNet.textContent = MP.int(s.inNet);
+    el.sNet.innerHTML = '候车 ' + MP.int(s.waiting) + '<br>乘车 ' + MP.int(s.onboard);
+    el.vDone.textContent = MP.int(Sim.delivered);
+    el.sDone.textContent = '今日 ' + MP.int(Sim.deliveredToday) + ' 人次';
+    el.sDone.title = '平均行程 ' + (s.tripAvg ? MP.fixed(s.tripAvg, 1) + ' 分钟' : '—');
+    el.vWait.textContent = MP.fixed(s.waitAvg, 1);
+    var mw = Sim.maxWait();
+    el.sWait.textContent = '最长候车 ' + (mw > 0 ? MP.fixed(mw, 1) + ' 分' : '—');
+    var on = Math.round(s.onTime * 100);
+    el.vOn.textContent = on;
+    var fg = el.ringOn.querySelector('.fg');
+    fg.style.strokeDashoffset = (87.96 * (1 - s.onTime)).toFixed(2);
+    fg.style.stroke = s.onTime >= 0.9 ? 'var(--good)' : s.onTime >= 0.75 ? 'var(--warn)' : 'var(--bad)';
+    var ld = Math.round(s.load * 100);
+    el.vLoad.textContent = ld + '%';
+    el.gLoad.style.width = Math.min(100, ld) + '%';
+    el.gauge.className = 'gauge' + (s.load > 0.9 ? ' bad' : s.load > 0.7 ? ' warn' : '');
+    el.sLoad.textContent = '在线 ' + s.trains + ' 列 · ' + s.cars + ' 节 · 运力 ' + MP.int(s.capacity) + ' 人';
+    spark(el.spNet, Sim.series.net);
+    spark(el.spWait, Sim.series.wait);
+  };
+
+  /* ---------- time series: demand vs supply ---------- */
+
+  C.refreshTS = function () {
+    var ser = Sim.series, dem = ser.demand, sup = ser.supply, n = dem.length, i, k;
+    var W = 360, H = 172, L = 28, Rr = 30, T = 12, B = 22, pw = W - L - Rr, ph = H - T - B;
+    var max = 30;
+    for (i = 0; i < n; i++) { if (dem[i] > max) max = dem[i]; if (sup[i] > max) max = sup[i]; }
+    max = Math.ceil(max * 1.1 / 10) * 10;
+    var step = pw / 59, base = T + ph;
+    var X = function (ix) { return L + pw - (n - 1 - ix) * step; };
+    var Y = function (v) { return base - v / max * ph; };
+    var f1 = function (v) { return v.toFixed(1); };
+    var out = '<defs><pattern id="gapHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+      '<rect class="gapbg" width="5" height="5"/><rect class="gapln" width="1.6" height="5"/></pattern></defs>';
+    for (k = 0; k <= 3; k++) {
+      var v = max * k / 3, y = Y(v);
+      out += '<line class="grid" x1="' + L + '" x2="' + (L + pw) + '" y1="' + f1(y) + '" y2="' + f1(y) + '"/>';
+      out += '<text x="' + (L - 5) + '" y="' + f1(y + 3) + '" text-anchor="end">' + Math.round(v) + '</text>';
+    }
+    for (i = 0; i < n; i++) {
+      var tm = Math.floor(Sim.time) - (n - 1 - i);
+      if (tm % 15 === 0 && tm >= CFG.START_MIN && tm <= CFG.END_MIN) {
+        out += '<text x="' + f1(X(i)) + '" y="' + (H - 6) + '" text-anchor="middle">' + MP.clock(tm) + '</text>';
+      }
+    }
+    if (n >= 2) {
+      var dD = [], dS = [], gap = '';
+      for (i = 0; i < n; i++) { dD.push(f1(X(i)) + ',' + f1(Y(dem[i]))); dS.push(f1(X(i)) + ',' + f1(Y(sup[i]))); }
+      for (i = 0; i < n - 1; i++) {
+        if (dem[i] > sup[i] && dem[i + 1] > sup[i + 1]) {
+          gap += 'M' + f1(X(i)) + ',' + f1(Y(dem[i])) + 'L' + f1(X(i + 1)) + ',' + f1(Y(dem[i + 1])) +
+            'L' + f1(X(i + 1)) + ',' + f1(Y(sup[i + 1])) + 'L' + f1(X(i)) + ',' + f1(Y(sup[i])) + 'Z';
+        }
+      }
+      var x0 = f1(X(0)), xN = f1(X(n - 1));
+      out += '<path class="sup-a" d="M' + dS.join('L') + 'L' + xN + ',' + base + 'L' + x0 + ',' + base + 'Z"/>';
+      out += '<path class="dem-a" d="M' + dD.join('L') + 'L' + xN + ',' + base + 'L' + x0 + ',' + base + 'Z"/>';
+      if (gap) out += '<path class="gap" d="' + gap + '"/>';
+      out += '<path class="sup-l" d="M' + dS.join('L') + '"/>';
+      out += '<path class="dem-l" d="M' + dD.join('L') + '"/>';
+      var yd = Y(dem[n - 1]), ys = Y(sup[n - 1]);
+      out += '<circle class="dot-sup" cx="' + xN + '" cy="' + f1(ys) + '" r="3"/>';
+      out += '<circle class="dot-dem" cx="' + xN + '" cy="' + f1(yd) + '" r="3"/>';
+      if (Math.abs(yd - ys) < 11) { if (yd <= ys) { yd -= 5.5; ys += 5.5; } else { yd += 5.5; ys -= 5.5; } }
+      out += '<text class="lbl dem" x="' + f1(X(n - 1) + 7) + '" y="' + f1(yd + 3.2) + '">' + Math.round(dem[n - 1]) + '</text>';
+      out += '<text class="lbl sup" x="' + f1(X(n - 1) + 7) + '" y="' + f1(ys + 3.2) + '">' + Math.round(sup[n - 1]) + '</text>';
+    }
+    out += '<line class="axis" x1="' + L + '" x2="' + (L + pw) + '" y1="' + base + '" y2="' + base + '"/>';
+    el.ts.innerHTML = out;
+  };
+
+  /* ---------- alerts ---------- */
+
+  C.refreshAlerts = function () {
+    var ev = Sim.events, n = Math.min(6, ev.length), html = '';
+    for (var i = 0; i < n; i++) {
+      html += '<li class="' + ev[i].type + '"><time>' + MP.clock(ev[i].t) + '</time><i></i><span>' + esc(ev[i].text) + '</span></li>';
+    }
+    el.alerts.innerHTML = html || '<li><time></time><i></i><span>暂无事件</span></li>';
+  };
+
+  C.frame = function (dt) {
+    tA += dt; tB += dt;
+    if (tA >= 0.5) { tA = 0; Sim.measure(); C.refreshKpi(); C.refreshLines(); }
+    if (tB >= 1) { tB = 0; C.refreshTS(); }
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · interaction — direct manipulation on the map, toolbar, popups */
+(function (g) {
+  'use strict';
+  var MP = g.MP, CFG = MP.CFG, N = MP.Net, Sim = MP.Sim, R = MP.Router, Rd = MP.Render;
+  var UI = MP.UI = {};
+  var $ = function (id) { return document.getElementById(id); };
+  var mapEl, canvas, popup, tip, hint, toasts, chips, palette, scaleBar, scaleText;
+  var drag = null, pop = null, autoFit = true, uiT = 0, popT = 0, lastClock = '';
+  var mouse = { x: 0, y: 0, in: false };
+  var pA = { x: 0, y: 0 }, pB = { x: 0, y: 0 };
+
+  function name(i) { return N.stations[i].name; }
+  function typeVar(t) { return 'var(--t-' + t + ')'; }
+  function onColor(l) { return l.textDark ? '#141B26' : '#fff'; }
+
+  var GLYPH = {
+    res: '<circle cx="8" cy="8" r="5.2"/>',
+    cbd: '<path d="M8 2.2 14.2 13.2H1.8Z"/>',
+    tech: '<rect x="2.8" y="2.8" width="10.4" height="10.4"/>',
+    air: '<path d="M8 1.6 14.4 8 8 14.4 1.6 8Z"/>',
+    hub: '<path d="M8 1.4l1.9 4.2 4.5.5-3.4 3 1 4.4L8 11.2l-4 2.3 1-4.4-3.4-3 4.5-.5Z"/>'
+  };
+
+  UI.init = function () {
+    mapEl = $('map'); canvas = $('canvas'); popup = $('popup'); tip = $('tip'); hint = $('hint');
+    toasts = $('toasts'); chips = $('chips'); palette = $('palette'); scaleBar = $('scaleBar'); scaleText = $('scaleText');
+    Rd.init(canvas, mapEl);
+    buildPalette();
+    bind();
+    UI.select(-1);
+    Rd.fit(false);
+    syncSpeed(); syncUndo(); syncChips(); syncClock(); syncScale();
+    MP.on('topology', onTopology);
+    MP.on('flags', function () { syncChips(); if (pop) updatePopup(); });
+    var onResize = function () { Rd.resize(); if (autoFit) Rd.fit(false); };
+    if (g.ResizeObserver) new ResizeObserver(onResize).observe(mapEl);
+    g.addEventListener('resize', onResize);
+  };
+
+  /* ---------- selection, hint, palette ---------- */
+
+  UI.select = function (li) {
+    Rd.selected = li; Rd.dirty = true; Rd.preview = null;
+    setHint(); syncPalette();
+    if (MP.Charts && MP.Charts.refreshLines) MP.Charts.refreshLines();
+  };
+
+  function setHint() {
+    var sel = Rd.selected;
+    if (sel < 0) {
+      hint.className = 'hint';
+      hint.style.removeProperty('--c');
+      hint.innerHTML = '<span class="hint-dot"></span><span><b>浏览模式</b> · 点击车站或列车查看透视 · 点击线路开始调度 · 右键车站模拟故障</span>';
+      return;
+    }
+    var line = N.lines[sel];
+    hint.className = 'hint editing';
+    hint.style.setProperty('--c', line.color);
+    var txt = !line.built
+      ? '<b>' + line.code + ' 待修建</b> · 按住任意车站拖向另一车站，开始拉线'
+      : '<b>' + line.code + ' ' + line.name + '</b> · 拖车站延长 / 改线 · 拖线路中段加挂车站 · 拖末端圆钮撤回';
+    hint.innerHTML = '<span class="hint-dot"></span><span>' + txt + '</span>' +
+      (line.built ? '<span class="hint-acts"><button type="button" data-act="train">＋列车</button><button type="button" data-act="car">＋车厢</button></span>' : '') +
+      '<button type="button" class="hint-done" data-act="done">完成</button>';
+  }
+
+  function buildPalette() {
+    palette.innerHTML = '<span class="pal-label">线路</span>' + N.lines.map(function (l) {
+      return '<button type="button" class="sw" data-line="' + l.id + '" style="--c:' + l.color + ';--on:' + onColor(l) + '"><b>' + l.code + '</b></button>';
+    }).join('');
+    palette.addEventListener('click', function (e) {
+      var b = e.target.closest('.sw');
+      if (!b) return;
+      var li = +b.dataset.line;
+      UI.select(Rd.selected === li ? -1 : li);
+    });
+  }
+
+  function syncPalette() {
+    var bs = palette.querySelectorAll('.sw');
+    for (var i = 0; i < bs.length; i++) {
+      var li = +bs[i].dataset.line, l = N.lines[li];
+      bs[i].classList.toggle('on', li === Rd.selected);
+      bs[i].classList.toggle('unbuilt', !l.built);
+      bs[i].setAttribute('aria-pressed', li === Rd.selected ? 'true' : 'false');
+      bs[i].title = l.code + ' ' + l.name + (l.built ? ' · ' + l.trains.length + ' 列车' : ' · 待修建');
+    }
+  }
+
+  function syncUndo() { $('btnUndo').disabled = !N.undo.length; }
+
+  /* ---------- toolbar ---------- */
+
+  UI.setSpeed = function (v) {
+    if (v === 0) Sim.paused = !Sim.paused;
+    else { Sim.speed = v; Sim.paused = false; }
+    syncSpeed(); lastClock = '';
+  };
+  function syncSpeed() {
+    var btns = $('speedSeg').querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      var v = +btns[i].dataset.speed;
+      btns[i].classList.toggle('on', v === 0 ? Sim.paused : (!Sim.paused && Sim.speed === v));
+    }
+  }
+
+  UI.toggleHeat = function () {
+    Rd.heat = !Rd.heat;
+    $('btnHeat').setAttribute('aria-pressed', Rd.heat ? 'true' : 'false');
+    $('btnHeat2').setAttribute('aria-pressed', Rd.heat ? 'true' : 'false');
+  };
+
+  UI.toggleTheme = function () {
+    var next = MP.theme.key === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    MP.theme = MP.THEMES[next];
+    Rd.setTheme();
+  };
+
+  UI.addTrain = function (li) {
+    var line = N.lines[li];
+    if (!line.built) { toast('请先在地图上拉出 ' + line.code + ' 的线路'); return; }
+    if (!N.spawnTrain(li)) { toast(line.code + ' 已达列车上限 ' + CFG.MAX_TRAINS + ' 列'); return; }
+    toast(line.code + ' 增派列车 · 现共 ' + line.trains.length + ' 列');
+    Sim.log('info', line.code + ' 增派列车，现共 ' + line.trains.length + ' 列');
+    R.compute(); Sim.replan(false);
+  };
+  UI.removeTrain = function (li) {
+    var line = N.lines[li];
+    if (!line.built || line.trains.length <= 1) return;
+    N.removeTrain(li);
+    toast(line.code + ' 减少一列车 · 现共 ' + line.trains.length + ' 列');
+    Sim.log('info', line.code + ' 减少一列车，现共 ' + line.trains.length + ' 列');
+    R.compute(); Sim.replan(false);
+  };
+  UI.addCar = function (li) {
+    var line = N.lines[li];
+    if (!line.built) { toast('请先在地图上拉出 ' + line.code + ' 的线路'); return; }
+    if (!N.addCar(li)) { toast(line.code + ' 已达编组上限 ' + CFG.MAX_CARS + ' 节'); return; }
+    toast(line.code + ' 加挂车厢 · 现为 ' + line.cars + ' 节编组');
+    Sim.log('info', line.code + ' 加挂车厢，现为 ' + line.cars + ' 节编组');
+    R.compute(); Sim.replan(false);
+    if (pop && pop.type === 'train') openTrain(pop.train);
+  };
+
+  UI.undo = function () {
+    if (!N.undo.length) return;
+    N.undoLast();
+    toast('已撤销上一次线路调整');
+  };
+
+  function toast(msg) {
+    var d = document.createElement('div');
+    d.className = 'toast'; d.textContent = msg;
+    toasts.appendChild(d);
+    while (toasts.children.length > 3) toasts.removeChild(toasts.firstChild);
+    setTimeout(function () {
+      d.classList.add('out');
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 320);
+    }, 2600);
+  }
+  UI.toast = toast;
+
+  function syncChips() {
+    var html = '', f = Sim.flags, i, S = N.stations, k = CFG.SIM_MIN_PER_SEC;
+    if (f.surgeUntil > Sim.now) html += '<div class="chip"><i></i>早高峰潮汐激增 ×' + CFG.SURGE_FACTOR + '<em>' + Math.ceil((f.surgeUntil - Sim.now) / k) + ' 分</em></div>';
+    for (i = 0; i < S.length; i++) {
+      if (S[i].closed) html += '<div class="chip"><i></i>' + S[i].name + ' 封站 · 乘客绕行<em>' + Math.ceil((S[i].closedUntil - Sim.now) / k) + ' 秒</em></div>';
+    }
+    if (f.bridgeUntil > Sim.now) html += '<div class="chip warn"><i></i>跨江通道限速 ' + Math.round(CFG.BRIDGE_FACTOR * 100) + '%<em>' + Math.ceil((f.bridgeUntil - Sim.now) / k) + ' 秒</em></div>';
+    if (chips.innerHTML !== html) chips.innerHTML = html;
+  }
+
+  function syncClock() {
+    var t = MP.clock(Sim.time);
+    if (t === lastClock && !Sim.paused) return;
+    lastClock = t;
+    $('clkTime').textContent = t;
+    $('clkDay').textContent = '第 ' + Sim.day + ' 日';
+    var pe = $('clkPeriod'), per = Sim.period();
+    pe.textContent = Sim.paused ? '已暂停' : Sim.periodName();
+    pe.className = 'period' + (Sim.flags.surgeUntil > Sim.now ? ' surge' : (per === 'am' || per === 'pm') ? ' peak' : '');
+    var f = (Sim.time - CFG.START_MIN) / (CFG.END_MIN - CFG.START_MIN) * 100;
+    $('dayFill').style.width = f.toFixed(2) + '%';
+    $('dayHead').style.left = f.toFixed(2) + '%';
+  }
+
+  function syncScale() {
+    var k = Rd.cam.k, opts = [0.25, 0.5, 1, 2, 5], best = opts[0];
+    for (var i = 0; i < opts.length; i++) {
+      var len = opts[i] * 80 * k;
+      if (len > 120) { best = i > 0 ? opts[i - 1] : opts[0]; break; }
+      best = opts[i];
+    }
+    scaleBar.style.width = Math.round(best * 80 * k) + 'px';
+    scaleText.textContent = best + ' km';
+  }
+
+  /* ---------- pointer gestures ---------- */
+
+  function local(e) {
+    var r = canvas.getBoundingClientRect();
+    pA.x = e.clientX - r.left; pA.y = e.clientY - r.top;
+    return pA;
+  }
+
+  function onDown(e) {
+    if (e.button !== 0) return;
+    var p = local(e), hit = Rd.pick(p.x, p.y);
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    /* a stretch of the selected line wins over a train passing over it: dragging inserts a station,
+       a plain click still opens the train */
+    var seg = Rd.pickSegment(p.x, p.y);
+    drag = { id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false, hit: hit, seg: seg, mode: 'idle', build: null, pv: null };
+    if (hit.type === 'knob') { drag.mode = 'knob'; drag.build = { end: hit.end, from: hit.st }; }
+    else if (hit.type === 'station' && Rd.selected >= 0) drag.mode = 'station';
+    else if (seg) drag.mode = 'segment';
+    else drag.mode = 'pan';
+    hideTip();
+    e.preventDefault();
+  }
+
+  function onMove(e) {
+    var p = local(e);
+    mouse.x = p.x; mouse.y = p.y; mouse.in = true;
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.hypot(p.x - drag.sx, p.y - drag.sy) <= 5) return;
+      drag.moved = true;
+      if (drag.mode === 'knob') drag.mode = 'build';
+      else if (drag.mode === 'station') { drag.mode = 'build'; drag.build = { end: null, from: drag.hit.st }; }
+      else if (drag.mode === 'segment') drag.mode = 'insert';
+      else autoFit = false;
+      stopFollow();
+      canvas.style.cursor = 'grabbing';
+    }
+    if (drag.mode === 'pan') Rd.panBy(p.x - drag.lx, p.y - drag.ly);
+    else if (drag.mode === 'build') updateBuild(p.x, p.y);
+    else if (drag.mode === 'insert') updateInsert(p.x, p.y);
+    drag.lx = p.x; drag.ly = p.y;
+  }
+
+  function onUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag;
+    drag = null; Rd.preview = null;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    canvas.style.cursor = '';
+    if (!d.moved) { click(d); return; }
+    if (d.mode === 'build') commitBuild(d);
+    else if (d.mode === 'insert') commitInsert(d);
+  }
+
+  function onCancel() { drag = null; Rd.preview = null; canvas.style.cursor = ''; }
+
+  function skipOf(pr) {
+    var s = null;
+    if (pr.removed && pr.removed.length) { s = {}; pr.removed.forEach(function (q) { s[MP.Geom.edgeKey(q[0], q[1])] = 1; }); }
+    return s;
+  }
+
+  function updateBuild(sx, sy) {
+    var li = Rd.selected, line = N.lines[li], b = drag.build;
+    var to = Rd.snapStation(sx, sy, 30);
+    if (to === b.from) to = -1;
+    var pv = { line: li, from: b.from, to: to, added: [], removed: [], rubber: null, proposal: null };
+    if (to >= 0) {
+      var pr = b.end ? N.Edit.fromEnd(li, b.end, to) : N.Edit.fromStation(li, b.from, to);
+      if (pr) {
+        pv.proposal = pr;
+        var sk = skipOf(pr);
+        pv.added = pr.added.map(function (q) { return Rd.segmentPts(q[0], q[1], sk); });
+        pv.removed = pr.removed.map(function (q) { return Rd.edgePts(q[0], q[1], sk); });
+      } else pv.to = -1;
+    }
+    if (!pv.added.length) {
+      var w = Rd.toWorld(sx, sy, pB), f = N.stations[b.from];
+      pv.rubber = [f.x, f.y, w.x, w.y];
+      if (b.end && line.built && to < 0) {
+        var seq = line.stations, n = seq.length;
+        pv.removed = [Rd.edgePts(b.from, b.end === 'head' ? seq[1] : seq[n - 2])];
+      }
+    }
+    drag.pv = pv; Rd.preview = pv;
+  }
+
+  function updateInsert(sx, sy) {
+    var li = Rd.selected, a = drag.seg.a, b = drag.seg.b;
+    var to = Rd.snapStation(sx, sy, 30);
+    var pv = { line: li, from: -1, to: to, added: [], removed: [], rubber: null, proposal: null };
+    if (to >= 0 && to !== a && to !== b) {
+      var pr = N.Edit.insert(li, a, b, to);
+      if (pr) {
+        pv.proposal = pr;
+        var sk = skipOf(pr);
+        pv.added = pr.added.map(function (q) { return Rd.segmentPts(q[0], q[1], sk); });
+        pv.removed = pr.removed.map(function (q) { return Rd.edgePts(q[0], q[1], sk); });
+      }
+    }
+    if (!pv.added.length) {
+      var w = Rd.toWorld(sx, sy, pB), A = N.stations[a], B = N.stations[b];
+      pv.rubber = [A.x, A.y, w.x, w.y];
+      pv.rubber2 = [w.x, w.y, B.x, B.y];
+      pv.removed = [Rd.edgePts(a, b)];
+      if (to === a || to === b) pv.to = -1;
+    }
+    drag.pv = pv; Rd.preview = pv;
+  }
+
+  function commitBuild(d) {
+    var pv = d.pv, li = Rd.selected, line = N.lines[li], b = d.build;
+    if (!pv || li < 0) return;
+    if (pv.proposal) { applyEdit(li, pv.proposal); return; }
+    if (pv.to >= 0) { toast(name(pv.to) + ' 已在线路上，无法重复连接'); return; }
+    if (b.end && line.built) {
+      var seq = line.stations, n = seq.length;
+      var pr = N.Edit.fromEnd(li, b.end, b.end === 'head' ? seq[1] : seq[n - 2]);
+      if (pr) applyEdit(li, pr);
+    }
+  }
+
+  function commitInsert(d) {
+    if (d.pv && d.pv.proposal && Rd.selected >= 0) applyEdit(Rd.selected, d.pv.proposal);
+  }
+
+  function applyEdit(li, pr) {
+    var line = N.lines[li], msg;
+    N.commit(li, pr.seq, pr.removed);
+    if (pr.kind === 'create') msg = line.code + ' 开工 · ' + name(pr.seq[0]) + ' ⇄ ' + name(pr.seq[1]);
+    else if (pr.kind === 'extend' || pr.kind === 'tail') msg = line.code + ' 延伸 · 新增 ' + pr.added.length + ' 站';
+    else if (pr.kind === 'retract') msg = line.code + ' 撤回 ' + pr.removed.length + ' 站' + (line.built ? '' : ' · 线路停运');
+    else if (pr.kind === 'truncate') msg = line.code + ' 改道 · 裁短 ' + pr.removed.length + ' 站';
+    else if (pr.kind === 'loop') msg = line.code + ' 成环 · 列车改为单向环行';
+    else msg = line.code + ' 加挂途经站 ' + name(pr.added[0][1]);
+    toast(msg);
+    Sim.log('info', msg);
+  }
+
+  function click(d) {
+    var hit = d.hit;
+    if (hit.type === 'station') openStation(hit.st);
+    else if (hit.type === 'train') openTrain(hit.train);
+    else if (hit.type === 'line') UI.select(hit.line);
+    else if (hit.type === 'empty') { closePopup(); if (Rd.selected >= 0) UI.select(-1); }
+  }
+
+  function onContext(e) {
+    e.preventDefault();
+    var p = local(e), hit = Rd.pick(p.x, p.y);
+    if (hit.type !== 'station') return;
+    var st = N.stations[hit.st];
+    if (st.closed) { Sim.openStation(st.id); toast(st.name + ' 恢复运营'); }
+    else { Sim.closeStation(st.id, CFG.CLOSE_SECONDS, '手动封站'); toast(st.name + ' 封站 ' + CFG.CLOSE_SECONDS + ' 秒'); }
+  }
+
+  function onWheel(e) {
+    e.preventDefault();
+    var p = local(e), dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= 400;
+    Rd.zoomAt(p.x, p.y, Math.exp(-dy * 0.0016));
+    autoFit = false;
+  }
+
+  function doHover() {
+    var hit = Rd.pick(mouse.x, mouse.y);
+    Rd.hover = hit;
+    var cur = hit.type === 'knob' ? 'grab' : hit.type === 'station' ? (Rd.selected >= 0 ? 'crosshair' : 'pointer') :
+      hit.type === 'train' ? 'pointer' : hit.type === 'segment' ? 'copy' : hit.type === 'line' ? 'pointer' : 'grab';
+    if (canvas.style.cursor !== cur) canvas.style.cursor = cur;
+    if (hit.type === 'train') {
+      var t = hit.train, line = N.lines[t.line], cap = t.cars * CFG.CAR_CAP;
+      tip.innerHTML = line.code + ' · <b>' + t.pax.length + '/' + cap + '</b> · ' + Math.round(t.pax.length / cap * 100) + '%';
+      tip.hidden = false;
+      var s = Rd.toScreen(t.x, t.y, pB);
+      tip.style.transform = 'translate(' + Math.round(s.x + 16) + 'px,' + Math.round(s.y - 36) + 'px)';
+    } else hideTip();
+  }
+  function hideTip() { if (!tip.hidden) tip.hidden = true; }
+
+  function stopFollow() { Rd.follow = null; }
+  function fitView() { autoFit = true; stopFollow(); Rd.fit(true); }
+
+  /* ---------- popups ---------- */
+
+  function openStation(id) {
+    pop = { type: 'station', id: id };
+    var st = N.stations[id], info = MP.TYPE_INFO[st.type];
+    var linesHtml = st.lines.length
+      ? st.lines.map(function (l) { var ln = N.lines[l]; return '<span class="pchip" style="--c:' + ln.color + ';--on:' + onColor(ln) + '">' + ln.code + '</span>'; }).join('')
+      : '<span class="pchip none">未接入线路</span>';
+    popup.innerHTML =
+      '<div class="pop-head"><span class="pop-glyph"><svg viewBox="0 0 16 16"><g class="s ' + st.type + '">' + GLYPH[st.type] + '</g></svg></span>' +
+      '<div class="pop-title"><strong>' + st.name + '</strong><span>' + info.name + ' · ' + st.en + '</span></div>' +
+      '<button type="button" class="pop-x" data-act="close" aria-label="关闭">×</button></div>' +
+      '<div class="pop-lines">' + linesHtml + '</div>' +
+      '<div class="pop-stats"><div class="pop-stat" id="pWait"><b>0</b><span>滞留候车</span></div><div class="pop-stat"><b id="pXfer">0</b><span>换乘/10分</span></div><div class="pop-stat"><b>' + st.cap + '</b><span>站台容量</span></div></div>' +
+      '<div class="pop-sec"><h4>去向占比 · 按目的地类型</h4><div class="pop-mix"><div class="donut" id="pDonut"></div><div class="mix-list" id="pMix"></div></div></div>' +
+      '<div class="pop-sec"><h4>主要目的地</h4><div class="mix-list" id="pTop"></div></div>' +
+      '<button type="button" class="pop-btn danger" data-act="fail" id="pFail"></button>';
+    popup.hidden = false;
+    updatePopup(); placePopup();
+  }
+
+  function updStation() {
+    var st = N.stations[pop.id], w = st.waiting.length, i, p;
+    var byType = [0, 0, 0, 0, 0], byDest = {};
+    for (i = 0; i < w; i++) { p = st.waiting[i]; byType[p.type]++; byDest[p.dest] = (byDest[p.dest] || 0) + 1; }
+    var pw = $('pWait');
+    pw.firstChild.textContent = w;
+    pw.classList.toggle('bad', w > st.cap);
+    $('pXfer').textContent = Math.round(st.xferRate * 10);
+    var stops = [], acc = 0;
+    for (i = 0; i < 5; i++) {
+      if (!byType[i]) continue;
+      var a0 = acc / w * 360, a1 = (acc + byType[i]) / w * 360;
+      stops.push(typeVar(MP.TYPES[i]) + ' ' + a0.toFixed(1) + 'deg ' + a1.toFixed(1) + 'deg');
+      acc += byType[i];
+    }
+    $('pDonut').style.background = w ? 'conic-gradient(' + stops.join(',') + ')' : '';
+    var mix = '';
+    for (i = 0; i < 5; i++) {
+      if (!byType[i]) continue;
+      mix += '<div class="mix-row"><i style="background:' + typeVar(MP.TYPES[i]) + '"></i><span>' + MP.TYPE_INFO[MP.TYPES[i]].name + '</span><b>' + Math.round(byType[i] / w * 100) + '%</b></div>';
+    }
+    $('pMix').innerHTML = mix || '<div class="pop-empty">站台暂无候车乘客</div>';
+    var top = Object.keys(byDest).map(Number).sort(function (a, b) { return byDest[b] - byDest[a]; }).slice(0, 4);
+    $('pTop').innerHTML = top.length
+      ? top.map(function (d) { return '<div class="mix-row"><i style="background:' + typeVar(N.stations[d].type) + '"></i><span>' + N.stations[d].name + '</span><b>' + byDest[d] + ' 人</b></div>'; }).join('')
+      : '<div class="pop-empty">—</div>';
+    var fb = $('pFail');
+    if (st.closed) { fb.textContent = '立即恢复运营'; fb.classList.remove('danger'); }
+    else { fb.textContent = '模拟信号故障 · 封站 ' + CFG.CLOSE_SECONDS + ' 秒'; fb.classList.add('danger'); }
+    fb.disabled = !st.geom.served;
+  }
+
+  function openTrain(t) {
+    pop = { type: 'train', train: t };
+    var line = N.lines[t.line], cars = '';
+    for (var i = 0; i < t.cars; i++) cars += '<i></i>';
+    popup.innerHTML =
+      '<div class="pop-head"><span class="pchip" style="--c:' + line.color + ';--on:' + onColor(line) + '">' + line.code + '</span>' +
+      '<div class="pop-title"><strong>' + line.name + '</strong><span id="tSub"></span></div>' +
+      '<button type="button" class="pop-x" data-act="close" aria-label="关闭">×</button></div>' +
+      '<div class="pop-stats"><div class="pop-stat" id="tLoadBox"><b id="tLoad">0%</b><span>满载率</span></div><div class="pop-stat"><b id="tPax">0/0</b><span>载客 / 容量</span></div><div class="pop-stat"><b id="tEta">—</b><span>下一站到达</span></div></div>' +
+      '<div class="pop-row"><span>下一站</span><b id="tNext"></b></div>' +
+      '<div class="pop-row"><span>运行状态</span><b id="tState"></b></div>' +
+      '<div class="pop-sec"><h4>各车厢满载</h4><div class="cars" id="tCars" style="--c:' + line.color + '">' + cars + '</div></div>' +
+      '<div class="pop-sec"><h4>乘客去向</h4><div class="stk" id="tStk"></div><div class="mix-list" id="tMix" style="margin-top:7px"></div></div>' +
+      '<div class="pop-actions"><button type="button" class="pop-btn" data-act="follow" id="tFollow">跟踪镜头</button><button type="button" class="pop-btn" data-act="car" id="tCar">加挂车厢</button></div>';
+    popup.hidden = false;
+    updatePopup(); placePopup();
+  }
+
+  function updTrain() {
+    var t = pop.train, line = N.lines[t.line], cap = t.cars * CFG.CAR_CAP, n = t.pax.length, i, p;
+    var load = cap ? n / cap : 0, seq = line.stations, nSt = seq.length;
+    $('tLoad').textContent = Math.round(load * 100) + '%';
+    $('tLoadBox').classList.toggle('bad', load > 0.95);
+    $('tPax').textContent = n + '/' + cap;
+    var dest = line.isLoop ? null : (t.dir > 0 ? seq[nSt - 1] : seq[0]);
+    $('tSub').textContent = t.cars + ' 节编组' + (dest !== null ? ' · 开往 ' + name(dest) : ' · 双向环行');
+    var nextName = '—', eta = '—', state;
+    if (t.state === Sim.DWELL) {
+      state = '停靠 ' + name(seq[t.at]) + (t.phase === 2 ? ' · 关门' : t.phase === 1 ? ' · 上客' : ' · 下客');
+      nextName = name(t.next);
+    } else {
+      var idx = Sim.aheadIndex(line, t), tgt = line.stS[idx];
+      var d = line.isLoop ? (((tgt - t.s) % line.len) + line.len) % line.len : (tgt - t.s) * t.dir;
+      nextName = name(seq[idx]);
+      var sec = d / Math.max(t.v, CFG.VMAX * 0.55) * 60;
+      eta = '约 ' + Math.floor(sec / 60) + ':' + ('0' + Math.floor(sec % 60)).slice(-2);
+      state = t.v < 3 ? '信号等待' : (d < 90 ? '进站减速' : t.v < CFG.VMAX * 0.8 ? '加速出站' : '区间巡航');
+    }
+    $('tNext').textContent = nextName;
+    $('tEta').textContent = eta;
+    $('tState').textContent = state;
+    var box = $('tCars'), kids = box.children, cnt = [], html = '';
+    for (i = 0; i < t.cars; i++) cnt.push(0);
+    for (i = 0; i < n; i++) { p = t.pax[i]; if (p.seat >= 0) cnt[(p.seat / CFG.CAR_CAP) | 0]++; }
+    for (i = 0; i < t.cars; i++) {
+      var f = cnt[i] / CFG.CAR_CAP;
+      html += '<i style="--v:' + Math.round(f * 100) + '%" class="' + (f >= 0.999 ? 'full' : '') + '"></i>';
+    }
+    if (box.dataset.n !== String(t.cars)) { box.innerHTML = html; box.dataset.n = String(t.cars); }
+    else for (i = 0; i < t.cars; i++) { kids[i].style.setProperty('--v', Math.round(cnt[i] / CFG.CAR_CAP * 100) + '%'); kids[i].classList.toggle('full', cnt[i] >= CFG.CAR_CAP); }
+    var byType = [0, 0, 0, 0, 0], stk = '', mix = '';
+    for (i = 0; i < n; i++) byType[t.pax[i].type]++;
+    for (i = 0; i < 5; i++) {
+      if (!byType[i]) continue;
+      stk += '<i style="width:' + (byType[i] / n * 100).toFixed(1) + '%;background:' + typeVar(MP.TYPES[i]) + '"></i>';
+      mix += '<div class="mix-row"><i style="background:' + typeVar(MP.TYPES[i]) + '"></i><span>' + MP.TYPE_INFO[MP.TYPES[i]].name + '</span><b>' + byType[i] + ' 人</b></div>';
+    }
+    $('tStk').innerHTML = stk;
+    $('tMix').innerHTML = mix || '<div class="pop-empty">空载</div>';
+    var fol = Rd.follow && Rd.follow.train === t;
+    $('tFollow').classList.toggle('on', !!fol);
+    $('tFollow').textContent = fol ? '停止跟踪' : '跟踪镜头';
+    $('tCar').disabled = line.cars >= CFG.MAX_CARS;
+  }
+
+  function updatePopup() {
+    if (!pop) return;
+    if (pop.type === 'station') updStation(); else updTrain();
+  }
+
+  function placePopup() {
+    var ax, ay;
+    if (pop.type === 'station') { var gm = N.stations[pop.id].geom; ax = gm.cx; ay = gm.cy; }
+    else { ax = pop.train.x; ay = pop.train.y; }
+    var s = Rd.toScreen(ax, ay, pB), size = Rd.size();
+    var pw = popup.offsetWidth, ph = popup.offsetHeight;
+    var x = s.x + 28, y = s.y - ph * 0.35;
+    if (x + pw > size.w - 12) x = s.x - 28 - pw;
+    x = MP.clamp(x, 12, Math.max(12, size.w - pw - 12));
+    y = MP.clamp(y, 58, Math.max(58, size.h - ph - 72));
+    popup.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  }
+
+  function closePopup() {
+    if (!pop) return;
+    if (pop.type === 'train' && Rd.follow && Rd.follow.train === pop.train) stopFollow();
+    pop = null; popup.hidden = true;
+  }
+  UI.closePopup = closePopup;
+
+  function onTopology() {
+    Rd.dirty = true;
+    setHint(); syncPalette(); syncUndo();
+    if (!pop) return;
+    if (pop.type === 'train') {
+      if (N.lines[pop.train.line].trains.indexOf(pop.train) < 0) { closePopup(); return; }
+      openTrain(pop.train);
+    } else openStation(pop.id);
+  }
+
+  /* ---------- bindings ---------- */
+
+  function bind() {
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onCancel);
+    canvas.addEventListener('pointerleave', function () { mouse.in = false; if (!drag) { Rd.hover = null; hideTip(); } });
+    canvas.addEventListener('contextmenu', onContext);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('dblclick', function (e) {
+      var p = local(e);
+      if (Rd.pick(p.x, p.y).type === 'empty') fitView();
+    });
+
+    $('speedSeg').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (b) UI.setSpeed(+b.dataset.speed);
+    });
+    $('btnHeat').addEventListener('click', UI.toggleHeat);
+    $('btnTheme').addEventListener('click', UI.toggleTheme);
+    $('btnUndo').addEventListener('click', UI.undo);
+    $('btnHelp').addEventListener('click', function () { $('help').hidden = false; });
+    $('helpX').addEventListener('click', function () { $('help').hidden = true; });
+    $('help').addEventListener('click', function (e) { if (e.target === $('help')) $('help').hidden = true; });
+    $('btnSide').addEventListener('click', function () {
+      var open = $('side').classList.toggle('open');
+      $('btnSide').setAttribute('aria-pressed', open ? 'true' : 'false');
+    });
+    $('drills').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var d = b.dataset.drill;
+      if (d === 'surge') { Sim.surge(); toast('早高峰潮汐激增 · 客流 ×' + CFG.SURGE_FACTOR); }
+      else if (d === 'fault') { var st = Sim.failHub(); toast(st ? st.name + ' 信号故障 · 封站 ' + CFG.CLOSE_SECONDS + ' 秒' : '当前没有可封站的换乘枢纽'); }
+      else if (d === 'bridge') { Sim.limitBridge(); toast('跨江通道限速 ' + Math.round(CFG.BRIDGE_FACTOR * 100) + '%'); }
+      else if (d === 'heat') UI.toggleHeat();
+      syncChips();
+    });
+    hint.addEventListener('click', function (e) {
+      var b = e.target.closest('button'), li = Rd.selected;
+      if (!b || li < 0) return;
+      if (b.dataset.act === 'train') UI.addTrain(li);
+      else if (b.dataset.act === 'car') UI.addCar(li);
+      else if (b.dataset.act === 'done') UI.select(-1);
+    });
+    $('zoomIn').addEventListener('click', function () { var s = Rd.size(); autoFit = false; Rd.zoomAt(s.w / 2, s.h / 2, 1.3); });
+    $('zoomOut').addEventListener('click', function () { var s = Rd.size(); autoFit = false; Rd.zoomAt(s.w / 2, s.h / 2, 1 / 1.3); });
+    $('zoomFit').addEventListener('click', fitView);
+
+    popup.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b || !pop) return;
+      var act = b.dataset.act;
+      if (act === 'close') closePopup();
+      else if (act === 'fail' && pop.type === 'station') {
+        var st = N.stations[pop.id];
+        if (st.closed) Sim.openStation(st.id); else Sim.closeStation(st.id, CFG.CLOSE_SECONDS, '手动封站');
+        updatePopup();
+      } else if (act === 'follow' && pop.type === 'train') {
+        if (Rd.follow && Rd.follow.train === pop.train) stopFollow();
+        else { autoFit = false; Rd.follow = { train: pop.train }; Rd.camTarget = { x: pop.train.x, y: pop.train.y, k: Math.max(Rd.cam.k, 1.2) }; }
+        updatePopup();
+      } else if (act === 'car' && pop.type === 'train') UI.addCar(pop.train.line);
+    });
+
+    g.addEventListener('keydown', function (e) {
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      var k = e.key;
+      if (e.code === 'Space') { e.preventDefault(); UI.setSpeed(0); }
+      else if (k === '1') UI.setSpeed(1);
+      else if (k === '2') UI.setSpeed(2);
+      else if (k === '3') UI.setSpeed(4);
+      else if (k === 'h' || k === 'H') UI.toggleHeat();
+      else if (k === 't' || k === 'T') UI.toggleTheme();
+      else if (k === 'f' || k === 'F') fitView();
+      else if (k === '?' || (e.shiftKey && k === '/')) $('help').hidden = !$('help').hidden;
+      else if (k === 'Escape') { $('help').hidden = true; closePopup(); if (drag) onCancel(); if (Rd.selected >= 0) UI.select(-1); }
+      else if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); UI.undo(); }
+    });
+  }
+
+  /* ---------- per frame ---------- */
+
+  UI.frame = function (dt) {
+    uiT += dt; popT += dt;
+    if (mouse.in && !drag) doHover();
+    syncClock();
+    if (uiT >= 0.25) { uiT = 0; syncChips(); syncScale(); }
+    var f = Rd.follow;
+    if (f && f.train && N.lines[f.train.line].trains.indexOf(f.train) < 0) { stopFollow(); if (pop && pop.train === f.train) closePopup(); }
+    if (pop) {
+      placePopup();
+      if (popT >= 0.33) { popT = 0; updatePopup(); }
+    }
+  };
+})(window);
+
+</script>
+<script>
+/* METRO PULSE · bootstrap + main loop */
+(function () {
+  'use strict';
+  var MP = window.MP;
+
+  function fail(err) {
+    if (window.console) console.error(err);
+    var d = document.createElement('div');
+    d.className = 'fatal';
+    d.textContent = '启动失败：' + (err && err.message ? err.message : err);
+    document.body.appendChild(d);
+  }
+
+  function boot() {
+    try {
+      MP.Net.init();
+      MP.Sim.init();
+      MP.Charts.init();
+      MP.UI.init();
+    } catch (err) { fail(err); return; }
+
+    var last = performance.now();
+    function frame(ts) {
+      var dt = Math.min(0.1, Math.max(0, (ts - last) / 1000));
+      last = ts;
+      try {
+        if (!MP.Sim.paused) MP.Sim.advance(dt * MP.Sim.speed * MP.CFG.SIM_MIN_PER_SEC);
+        MP.Sim.pose();
+        MP.Sim.animate(dt);
+        MP.Render.updateCamera(dt);
+        MP.Render.draw(dt);
+        MP.UI.frame(dt);
+        MP.Charts.frame(dt);
+      } catch (err) { fail(err); return; }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+
+</script>
+</body>
+</html>

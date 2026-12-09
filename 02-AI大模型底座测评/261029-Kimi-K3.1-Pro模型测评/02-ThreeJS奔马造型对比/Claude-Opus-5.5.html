@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黄昏奔马</title>
+<style>
+  :root {
+    --ui-bg: rgba(52, 34, 20, 0.42);
+    --ui-fg: #fff6e6;
+    --ui-active: rgba(255, 240, 210, 0.92);
+    --ui-active-fg: #4a2c17;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f3cf8e; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .controls {
+    position: fixed; left: 16px; bottom: 16px;
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px; border-radius: 999px;
+    background: var(--ui-bg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    font: 500 13px/1 system-ui, -apple-system, "PingFang SC", sans-serif;
+    color: var(--ui-fg); user-select: none;
+  }
+  .controls button {
+    border: 0; background: transparent; color: inherit; font: inherit;
+    height: 30px; min-width: 30px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+  }
+  .controls button:hover { background: rgba(255, 255, 255, 0.14); }
+  .controls button.on { background: var(--ui-active); color: var(--ui-active-fg); }
+  .controls .play { width: 30px; padding: 0; display: grid; place-items: center; }
+  .controls .sep { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.25); margin: 0 2px; }
+  .controls .hint { padding: 0 8px 0 4px; opacity: 0.75; font-size: 12px; }
+  @media (max-width: 520px) { .controls .hint { display: none; } }
+</style>
+</head>
+<body>
+<div class="controls" role="toolbar" aria-label="动画控制">
+  <button class="play" id="play" aria-label="暂停" title="暂停（空格）">
+    <svg id="icon" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"></svg>
+  </button>
+  <span class="sep"></span>
+  <button data-speed="0.5">0.5×</button>
+  <button data-speed="1" class="on">1×</button>
+  <button data-speed="1.5">1.5×</button>
+  <span class="hint">空格 暂停 · R 重来</span>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ---------- 基础 ----------
+const G = -2.25;            // 地面（马蹄落点）的世界 y
+const DESIGN_W = 16, DESIGN_H = 9;
+const CYCLE = 1.0;          // 1× 速度下一个步态循环的秒数
+const STRIDE = 4.6;         // 一个循环前进的距离（马的局部单位）
+const HORSE_S = 1.12;       // 马的缩放
+const HORSE_X = 1.0;
+const GROUND_SPEED = STRIDE * HORSE_S / CYCLE; // 世界单位 / 模拟秒
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, 0.1, 200);
+camera.position.z = 100;
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const col = (hex) => new THREE.Color(hex);
+
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 按坐标给几何体上渐变色（stops: [[位置, 颜色], ...]）
+function gradientGeometry(geom, axis, stops) {
+  const pos = geom.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cs = stops.map(([p, c]) => [p, c instanceof THREE.Color ? c : col(c)]);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const v = axis === 'x' ? pos.getX(i) : pos.getY(i);
+    let k = 0;
+    while (k < cs.length - 2 && v > cs[k + 1][0]) k++;
+    const [p0, c0] = cs[k], [p1, c1] = cs[k + 1];
+    const t = clamp((v - p0) / (p1 - p0 || 1), 0, 1);
+    tmp.copy(c0).lerp(c1, t);
+    colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geom;
+}
+
+const matCache = new Map();
+function flatMat(hex, opacity = 1) {
+  const key = hex + '|' + opacity;
+  if (!matCache.has(key)) {
+    matCache.set(key, new THREE.MeshBasicMaterial({
+      color: hex, transparent: opacity < 1, opacity, depthWrite: opacity >= 1,
+    }));
+  }
+  return matCache.get(key);
+}
+const vcMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+function shapeMesh(shape, fill, z = 0, segs = 20) {
+  const geom = new THREE.ShapeGeometry(shape, segs);
+  let mesh;
+  if (typeof fill === 'string') mesh = new THREE.Mesh(geom, flatMat(fill));
+  else { gradientGeometry(geom, fill.axis || 'y', fill.stops); mesh = new THREE.Mesh(geom, vcMat); }
+  mesh.position.z = z;
+  return mesh;
+}
+
+// 两端圆头、沿 +x 渐细的条形
+function taperShape(L, w0, w1) {
+  const h0 = w0 / 2, h1 = Math.max(w1 / 2, 0.004);
+  const s = new THREE.Shape();
+  s.moveTo(0, -h0);
+  s.bezierCurveTo(L * 0.35, -h0, L * 0.65, -h1, L, -h1);
+  s.absarc(L, 0, h1, -Math.PI / 2, Math.PI / 2, false);
+  s.bezierCurveTo(L * 0.65, h1, L * 0.35, h0, 0, h0);
+  s.absarc(0, 0, h0, Math.PI / 2, Math.PI * 1.5, false);
+  return s;
+}
+// 末端尖的叶形
+function leafShape(L, w, curl = 0) {
+  const h = w / 2;
+  const s = new THREE.Shape();
+  s.moveTo(0, -h);
+  s.bezierCurveTo(L * 0.4, -h * 1.05, L * 0.75, -h * 0.5 + curl, L, curl);
+  s.bezierCurveTo(L * 0.7, h * 0.6 + curl, L * 0.35, h * 1.05, 0, h);
+  s.absarc(0, 0, h, Math.PI / 2, Math.PI * 1.5, false);
+  return s;
+}
+
+// ---------- 颜色 ----------
+const PAL = {
+  bodyLight: col('#dd9a44'), body: col('#c27a2e'), bodyDark: col('#8f501d'),
+  mane: '#4a2a17', maneDark: '#35200f', maneLight: '#5e3720',
+  sock: col('#6e3d1b'), sockDark: col('#432612'), hoof: '#2b1b10',
+};
+function bodyColorAt(y, dark = 1) {
+  // y 为马的局部高度：3.05 背部最亮，1.6 腹部最暗
+  const t = clamp((3.05 - y) / 1.45, 0, 1);
+  const c = t < 0.45 ? PAL.bodyLight.clone().lerp(PAL.body, t / 0.45)
+                     : PAL.body.clone().lerp(PAL.bodyDark, (t - 0.45) / 0.55);
+  return c.multiplyScalar(dark);
+}
+const shade = (c, k) => (c instanceof THREE.Color ? c.clone() : col(c)).multiplyScalar(k);
+const hexOf = (c) => '#' + c.getHexString();
+
+// ---------- 背景 ----------
+const view = { w: DESIGN_W, h: DESIGN_H, left: -8, right: 8, bottom: -4.5, top: 4.5 };
+const HORIZON = G + 1.15;
+
+// 天空
+const sky = new THREE.Mesh(new THREE.BufferGeometry(), vcMat);
+sky.position.z = -60;
+scene.add(sky);
+function rebuildSky() {
+  const geom = new THREE.PlaneGeometry(view.w + 2, view.h + 2, 1, 24);
+  geom.translate(0, (view.top + view.bottom) / 2, 0);
+  gradientGeometry(geom, 'y', [
+    [HORIZON - 1, '#f7c27a'],
+    [HORIZON + 0.6, '#f9cf8c'],
+    [HORIZON + 2.6, '#f8dfac'],
+    [HORIZON + 4.6, '#d9e4cf'],
+    [Math.max(view.top, HORIZON + 7.2), '#94c8de'],
+  ]);
+  sky.geometry.dispose();
+  sky.geometry = geom;
+}
+
+// 太阳
+const sun = new THREE.Group();
+[[4.2, 0.04], [3.4, 0.05], [2.7, 0.06], [2.1, 0.08], [1.6, 0.1], [1.25, 0.14]].forEach(([r, o], i) => {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48), flatMat('#fff0c2', o));
+  m.position.z = i * 0.01; sun.add(m);
+});
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 48), flatMat('#fff3cf'));
+sunDisc.position.z = 0.05; sun.add(sunDisc);
+sun.position.set(-4.8, HORIZON + 2.3, -58);
+scene.add(sun);
+
+// 云
+function makeCloud(rng, scale) {
+  const g = new THREE.Group();
+  const top = flatMat('#fff4e2'), under = flatMat('#f6dcc0');
+  const n = 3 + Math.floor(rng() * 2);
+  const w = 2.2 + rng() * 1.2;
+  const base = new THREE.Shape();
+  base.moveTo(-w / 2, 0); base.lineTo(w / 2, 0);
+  base.absarc(w / 2, 0.18, 0.18, -Math.PI / 2, Math.PI / 2, false);
+  base.lineTo(-w / 2, 0.36);
+  base.absarc(-w / 2, 0.18, 0.18, Math.PI / 2, Math.PI * 1.5, false);
+  const bm = new THREE.Mesh(new THREE.ShapeGeometry(base, 12), under); bm.position.z = 0; g.add(bm);
+  for (let i = 0; i < n; i++) {
+    const r = 0.32 + rng() * 0.32;
+    const x = lerp(-w / 2 + 0.3, w / 2 - 0.3, n === 1 ? 0.5 : i / (n - 1)) + (rng() - 0.5) * 0.2;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), top);
+    m.position.set(x, 0.3 + r * 0.55, 0.01); g.add(m);
+  }
+  const hm = new THREE.Mesh(new THREE.ShapeGeometry(base, 12), top);
+  hm.scale.set(0.92, 0.6, 1); hm.position.set(0, 0.16, 0.02); g.add(hm);
+  g.scale.setScalar(scale);
+  return g;
+}
+const clouds = [];
+{
+  const rng = mulberry32(7);
+  const defs = [[-6, 3.3, 0.9], [-0.5, 3.75, 0.7], [4.5, 2.9, 0.8], [9.5, 3.5, 0.6]];
+  for (const [x, y, s] of defs) {
+    const c = makeCloud(rng, s);
+    c.position.set(x, y, -57);
+    c.userData.speed = 0.06 + rng() * 0.05;
+    clouds.push(c); scene.add(c);
+  }
+}
+
+// 循环滚动的背景层
+const layers = [];
+function makeLayer(tileW, factor, z, build) {
+  const tile = new THREE.Group();
+  build(tile, tileW);
+  const holder = new THREE.Group();
+  holder.position.z = z;
+  const copies = [];
+  for (let i = 0; i < 5; i++) {
+    const c = i === 0 ? tile : tile.clone();
+    holder.add(c); copies.push(c);
+  }
+  scene.add(holder);
+  layers.push({ tileW, factor, copies });
+}
+function updateLayers(dist) {
+  for (const L of layers) {
+    const off = -((dist * L.factor) % L.tileW);
+    L.copies.forEach((c, i) => { c.position.x = off + (i - 2) * L.tileW; });
+  }
+}
+// 周期函数生成的山脊/地带轮廓，首尾衔接
+function ridgeShape(tileW, baseY, hFn, bottomY = -60, n = 160) {
+  const s = new THREE.Shape();
+  const x0 = -0.05, x1 = tileW + 0.05;
+  s.moveTo(x0, bottomY);
+  for (let i = 0; i <= n; i++) {
+    const x = lerp(x0, x1, i / n);
+    s.lineTo(x, baseY + hFn(x));
+  }
+  s.lineTo(x1, bottomY);
+  return s;
+}
+const wave = (W, terms) => (x) => terms.reduce((a, [amp, k, ph]) => a + amp * Math.sin(TAU * k * x / W + ph), 0);
+
+// 远山
+makeLayer(32, 0.035, -50, (g, W) => {
+  const f = wave(W, [[0.6, 2, 1.1], [0.28, 5, 2.3], [0.12, 11, 0.4]]);
+  const h = (x) => 2.4 * Math.pow(0.5 + 0.5 * f(x), 1.7);
+  g.add(shapeMesh(ridgeShape(W, HORIZON - 0.2, h, HORIZON - 2), {
+    stops: [[HORIZON - 0.2, '#d2b5a8'], [HORIZON + 1.0, '#bba6b4'], [HORIZON + 2.4, '#a99ab3']],
+  }));
+});
+// 近丘
+makeLayer(28, 0.08, -46, (g, W) => {
+  const f = wave(W, [[0.55, 3, 0.2], [0.3, 7, 1.7], [0.15, 13, 2.9]]);
+  const h = (x) => 1.05 * Math.pow(0.5 + 0.5 * f(x), 1.3);
+  g.add(shapeMesh(ridgeShape(W, HORIZON - 0.15, h, HORIZON - 2), {
+    stops: [[HORIZON - 0.1, '#d6ad6e'], [HORIZON + 1.0, '#c39472']],
+  }));
+});
+// 远处草原 + 金合欢
+function acacia(rng, h, dark) {
+  const g = new THREE.Group();
+  const trunkC = dark ? '#4a3a2b' : '#55432f';
+  const lean = (rng() - 0.5) * 0.25 * h;
+  const tw = 0.05 * h;
+  const fork = 0.5 * h;
+  const t = new THREE.Shape();
+  t.moveTo(-tw, 0);
+  t.bezierCurveTo(-tw * 0.8, fork * 0.5, lean - tw * 0.6, fork * 0.8, lean - tw * 0.5, fork);
+  t.lineTo(lean - 0.42 * h, 0.9 * h);
+  t.lineTo(lean - 0.36 * h, 0.93 * h);
+  t.lineTo(lean, fork + 0.12 * h);
+  t.lineTo(lean + 0.32 * h, 0.94 * h);
+  t.lineTo(lean + 0.38 * h, 0.91 * h);
+  t.lineTo(lean + tw * 0.5, fork);
+  t.bezierCurveTo(lean + tw * 0.6, fork * 0.8, tw * 0.8, fork * 0.5, tw, 0);
+  g.add(shapeMesh(t, trunkC, 0, 8));
+  const cw = (0.62 + rng() * 0.18) * h;
+  const cy = 0.97 * h;
+  const under = new THREE.Shape(); under.absellipse(lean, cy - 0.03 * h, cw, 0.11 * h, 0, TAU);
+  g.add(shapeMesh(under, dark ? '#4f5029' : '#565730', 0.01, 24));
+  const top = new THREE.Shape(); top.absellipse(lean + 0.04 * h, cy + 0.05 * h, cw * 0.92, 0.12 * h, 0, TAU);
+  g.add(shapeMesh(top, dark ? '#646436' : '#6c6b3b', 0.02, 24));
+  const bump = new THREE.Shape(); bump.absellipse(lean - cw * 0.25, cy + 0.13 * h, cw * 0.45, 0.08 * h, 0, TAU);
+  g.add(shapeMesh(bump, dark ? '#6d6c3b' : '#76743f', 0.03, 20));
+  return g;
+}
+makeLayer(26, 0.2, -40, (g, W) => {
+  const f = wave(W, [[0.05, 3, 0.5], [0.03, 8, 2.0]]);
+  g.add(shapeMesh(ridgeShape(W, HORIZON - 0.05, f, G - 3), {
+    stops: [[G, '#c99d4c'], [HORIZON, '#d9b469']],
+  }));
+  const rng = mulberry32(21);
+  const spots = [[2.5, 1.5, 0], [7.8, 1.15, 1], [9.2, 0.8, 1], [16.5, 1.7, 0], [22.0, 1.0, 1]];
+  for (const [x, h, d] of spots) {
+    const tree = acacia(rng, h, d);
+    tree.position.set(x, HORIZON - 0.08 - rng() * 0.08, 0.1 + d * 0.01);
+    g.add(tree);
+  }
+});
+// 中景灌木
+function bush(rng, w) {
+  const g = new THREE.Group();
+  const dark = '#6a6a33', light = '#80803e', hi = '#909048';
+  const n = 3 + Math.floor(rng() * 2);
+  for (let i = 0; i < n; i++) {
+    const r = w * (0.22 + rng() * 0.14);
+    const x = lerp(-w / 2 + r * 0.8, w / 2 - r * 0.8, i / (n - 1));
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), flatMat(i % 2 ? dark : light));
+    m.position.set(x, r * 0.7, 0.001 * i); g.add(m);
+  }
+  const h = new THREE.Mesh(new THREE.CircleGeometry(w * 0.16, 20), flatMat(hi));
+  h.position.set(-w * 0.12, w * 0.38, 0.01); g.add(h);
+  const base = new THREE.Shape();
+  base.moveTo(-w / 2, 0); base.lineTo(w / 2, 0); base.lineTo(w / 2 - 0.05, w * 0.18); base.lineTo(-w / 2 + 0.05, w * 0.18);
+  g.add(shapeMesh(base, dark, -0.001, 4));
+  return g;
+}
+makeLayer(22, 0.45, -30, (g, W) => {
+  const f = wave(W, [[0.06, 2, 1.0], [0.04, 5, 0.3]]);
+  g.add(shapeMesh(ridgeShape(W, G + 0.62, f, G - 3), {
+    stops: [[G, '#bf9343'], [G + 0.62, '#cba24f']],
+  }));
+  const rng = mulberry32(33);
+  const spots = [1.2, 5.6, 6.5, 12.8, 17.9, 19.3];
+  for (const x of spots) {
+    const b = bush(rng, 0.7 + rng() * 0.6);
+    b.position.set(x, G + 0.55 + f(x) - rng() * 0.05, 0.1);
+    g.add(b);
+  }
+});
+// 近景草地（马脚下，与马同速）
+function tuft(rng, h, c) {
+  const s = new THREE.Shape();
+  const n = 3 + Math.floor(rng() * 3);
+  s.moveTo(-0.09, 0);
+  for (let i = 0; i < n; i++) {
+    const bx = lerp(-0.08, 0.08, i / (n - 1));
+    const tip = bx + (rng() - 0.35) * 0.12;
+    const hh = h * (0.6 + rng() * 0.4);
+    s.lineTo(bx - 0.02, 0);
+    s.quadraticCurveTo(bx - 0.01, hh * 0.6, tip, hh);
+    s.quadraticCurveTo(bx + 0.015, hh * 0.5, bx + 0.02, 0);
+  }
+  s.lineTo(0.09, 0);
+  return shapeMesh(s, c, 0, 6);
+}
+makeLayer(20, 1.0, -10, (g, W) => {
+  const f = wave(W, [[0.03, 4, 0.2], [0.02, 9, 1.4]]);
+  g.add(shapeMesh(ridgeShape(W, G + 0.32, f, -60), {
+    stops: [[G - 2.4, '#94722e'], [G - 0.6, '#a9873a'], [G + 0.32, '#bb9744']],
+  }));
+  const rng = mulberry32(55);
+  for (let i = 0; i < 9; i++) {
+    const s = new THREE.Shape();
+    const x = rng() * W, y = G - 0.4 - rng() * 1.4, w = 0.8 + rng() * 1.6;
+    s.absellipse(x, y, w, 0.07 + rng() * 0.05, 0, TAU);
+    g.add(shapeMesh(s, rng() > 0.5 ? '#a27f35' : '#b48f40', 0.01, 20));
+  }
+  for (let i = 0; i < 22; i++) {
+    const t = tuft(rng, 0.14 + rng() * 0.14, rng() > 0.5 ? '#8c7530' : '#9c8436');
+    t.position.set(rng() * W, G + 0.25 - rng() * 1.9, 0.02);
+    g.add(t);
+  }
+});
+// 前景草叶（最快，位于马蹄以下，不遮挡马）
+makeLayer(30, 1.35, 6, (g, W) => {
+  const rng = mulberry32(77);
+  const xs = [3, 11.5, 13.2, 22, 27.5];
+  for (const x of xs) {
+    const clump = new THREE.Group();
+    const n = 4 + Math.floor(rng() * 3);
+    for (let i = 0; i < n; i++) {
+      const h = 0.45 + rng() * 0.45;
+      const s = new THREE.Shape();
+      const lean = (rng() - 0.3) * 0.35;
+      const bx = (i - n / 2) * 0.06;
+      s.moveTo(bx - 0.035, 0);
+      s.quadraticCurveTo(bx + lean * 0.3, h * 0.6, bx + lean, h);
+      s.quadraticCurveTo(bx + lean * 0.35 + 0.02, h * 0.55, bx + 0.035, 0);
+      clump.add(shapeMesh(s, i % 2 ? '#6f5f22' : '#7f6d28', i * 0.001, 8));
+    }
+    clump.position.set(x, G - 1.5 - rng() * 0.5, 0);
+    g.add(clump);
+  }
+});
+
+// ---------- 马 ----------
+const horse = new THREE.Group();
+horse.position.set(HORSE_X, G, 0);
+horse.scale.set(HORSE_S, HORSE_S, 1);
+scene.add(horse);
+
+// 地面影子
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40), flatMat('#6b4a1e', 0.2));
+shadow.position.set(0.1, 0.02, -0.9);
+shadow.scale.set(2.5, 0.16, 1);
+horse.add(shadow);
+
+const BODY_Y = 2.4;
+const bodyPivot = new THREE.Group();
+bodyPivot.position.set(0, BODY_Y, 0);
+horse.add(bodyPivot);
+const body = new THREE.Group();
+body.position.set(0, -BODY_Y, 0);
+bodyPivot.add(body);
+
+const BODY_GRAD = { stops: [[1.6, bodyColorAt(1.6)], [2.4, bodyColorAt(2.4)], [3.05, bodyColorAt(3.05)]] };
+
+// 躯干
+{
+  const s = new THREE.Shape();
+  s.moveTo(1.0, 3.0);
+  s.bezierCurveTo(0.7, 3.0, 0.4, 2.82, 0.1, 2.8);
+  s.bezierCurveTo(-0.3, 2.78, -0.8, 3.03, -1.15, 3.02);
+  s.bezierCurveTo(-1.45, 3.0, -1.7, 2.78, -1.7, 2.48);
+  s.bezierCurveTo(-1.7, 2.15, -1.6, 1.95, -1.45, 1.86);
+  s.bezierCurveTo(-1.3, 1.76, -1.12, 1.88, -0.95, 1.84);
+  s.bezierCurveTo(-0.6, 1.72, -0.2, 1.62, 0.2, 1.66);
+  s.bezierCurveTo(0.5, 1.68, 0.8, 1.6, 1.02, 1.66);
+  s.bezierCurveTo(1.28, 1.72, 1.5, 1.9, 1.56, 2.16);
+  s.bezierCurveTo(1.63, 2.36, 1.6, 2.5, 1.5, 2.62);
+  s.bezierCurveTo(1.3, 2.8, 1.12, 2.95, 1.0, 3.0);
+  body.add(shapeMesh(s, BODY_GRAD, 0, 32));
+  // 腹侧和臀部的柔和明暗
+  const belly = new THREE.Shape();
+  belly.moveTo(-0.9, 1.9);
+  belly.bezierCurveTo(-0.5, 1.8, 0.3, 1.74, 0.95, 1.78);
+  belly.bezierCurveTo(0.6, 1.66, 0.0, 1.64, -0.4, 1.7);
+  belly.bezierCurveTo(-0.7, 1.75, -0.85, 1.82, -0.9, 1.9);
+  body.add(shapeMesh(belly, hexOf(bodyColorAt(1.55)), 0.01, 16));
+  const back = new THREE.Shape();
+  back.moveTo(-1.2, 2.93);
+  back.bezierCurveTo(-0.8, 2.97, -0.3, 2.76, 0.2, 2.75);
+  back.bezierCurveTo(-0.3, 2.82, -0.8, 2.99, -1.2, 2.93);
+  body.add(shapeMesh(back, hexOf(PAL.bodyLight.clone().lerp(col('#f3c57a'), 0.5)), 0.01, 16));
+}
+
+// 颈
+const neckPivot = new THREE.Group(); neckPivot.position.set(1.2, 2.7, 0.05); body.add(neckPivot);
+const neck = new THREE.Group(); neck.position.set(-1.2, -2.7, 0); neckPivot.add(neck);
+const CREST = [
+  new THREE.CubicBezierCurve(new THREE.Vector2(0.7, 2.98), new THREE.Vector2(1.0, 3.3), new THREE.Vector2(1.25, 3.66), new THREE.Vector2(1.62, 3.8)),
+  new THREE.CubicBezierCurve(new THREE.Vector2(1.62, 3.78), new THREE.Vector2(1.8, 3.93), new THREE.Vector2(1.95, 4.03), new THREE.Vector2(2.05, 4.05)),
+];
+const crestAt = (t) => (t < 0.62 ? CREST[0].getPoint(t / 0.62) : CREST[1].getPoint((t - 0.62) / 0.38));
+const crestTan = (t) => (t < 0.62 ? CREST[0].getTangent(t / 0.62) : CREST[1].getTangent((t - 0.62) / 0.38));
+{
+  const s = new THREE.Shape();
+  s.moveTo(0.62, 2.9);
+  s.bezierCurveTo(1.0, 3.3, 1.25, 3.66, 1.62, 3.8);
+  s.bezierCurveTo(1.8, 3.93, 1.95, 4.03, 2.05, 4.05);
+  s.bezierCurveTo(2.2, 3.95, 2.25, 3.72, 2.16, 3.56);
+  s.bezierCurveTo(1.92, 3.3, 1.75, 3.0, 1.66, 2.62);
+  s.bezierCurveTo(1.55, 2.38, 1.42, 2.2, 1.2, 2.2);
+  s.lineTo(0.62, 2.45);
+  neck.add(shapeMesh(s, { stops: [[2.2, bodyColorAt(2.5)], [3.2, bodyColorAt(2.9)], [4.05, bodyColorAt(3.0)]] }, 0, 32));
+  // 颈下侧阴影
+  const sh = new THREE.Shape();
+  sh.moveTo(2.12, 3.52);
+  sh.bezierCurveTo(1.86, 3.25, 1.68, 2.95, 1.62, 2.62);
+  sh.bezierCurveTo(1.72, 2.95, 1.92, 3.25, 2.12, 3.52);
+  sh.bezierCurveTo(1.98, 3.3, 1.82, 3.05, 1.76, 2.75);
+  neck.add(shapeMesh(sh, hexOf(bodyColorAt(1.9)), 0.005, 16));
+}
+// 鬃毛底带
+{
+  const s = new THREE.Shape();
+  const N = 30, top = [], bot = [];
+  for (let i = 0; i <= N; i++) {
+    const t = 0.04 + 0.95 * (i / N);
+    const p = crestAt(t), tg = crestTan(t);
+    const nx = -tg.y, ny = tg.x; // 法线（朝上方）
+    const th = 0.13 * Math.sin(Math.PI * Math.min(1, (i / N) * 1.25 + 0.05)) + 0.02;
+    top.push([p.x + nx * 0.035, p.y + ny * 0.035]);
+    bot.push([p.x - nx * th, p.y - ny * th]);
+  }
+  s.moveTo(...top[0]);
+  top.forEach((p) => s.lineTo(...p));
+  bot.reverse().forEach((p) => s.lineTo(...p));
+  neck.add(shapeMesh(s, PAL.mane, 0.06, 4));
+}
+// 鬃毛束（两节链条，延迟摆动）
+const maneTufts = [];
+{
+  const rng = mulberry32(3);
+  const N = 13;
+  for (let i = 0; i < N; i++) {
+    const t = 0.06 + 0.86 * (i / (N - 1));
+    const p = crestAt(t);
+    const root = new THREE.Group();
+    root.position.set(p.x, p.y - 0.03, 0.07 + i * 0.002);
+    const L1 = 0.2 + 0.1 * Math.sin(Math.PI * t) + rng() * 0.05;
+    const w = 0.16 + 0.06 * Math.sin(Math.PI * t);
+    const c = i % 3 === 0 ? PAL.maneLight : i % 2 ? PAL.mane : PAL.maneDark;
+    root.add(shapeMesh(taperShape(L1, w, w * 0.7), c, 0, 10));
+    const tip = new THREE.Group(); tip.position.set(L1, 0, 0.001); root.add(tip);
+    tip.add(shapeMesh(leafShape(L1 * 1.1, w * 0.7, (rng() - 0.5) * 0.04), c, 0, 10));
+    neck.add(root);
+    const base = Math.PI + 0.28 + t * 0.08 + (rng() - 0.5) * 0.14;
+    maneTufts.push({ root, tip, base, k: i / (N - 1), rnd: rng() });
+  }
+}
+
+// 头
+const headPivot = new THREE.Group(); headPivot.position.set(2.1, 3.85, 0.03); neck.add(headPivot);
+headPivot.scale.set(0.84, 0.84, 1);
+const head = new THREE.Group(); head.position.set(-2.1, -3.85, 0); headPivot.add(head);
+{
+  // 远侧耳
+  const ef = new THREE.Shape();
+  ef.moveTo(1.95, 4.0); ef.quadraticCurveTo(1.9, 4.3, 1.96, 4.42); ef.quadraticCurveTo(2.06, 4.28, 2.08, 4.02);
+  head.add(shapeMesh(ef, hexOf(bodyColorAt(2.6, 0.7)), -0.01, 10));
+  const s = new THREE.Shape();
+  s.moveTo(1.98, 4.08);
+  s.bezierCurveTo(2.15, 4.15, 2.35, 4.1, 2.45, 4.0);
+  s.bezierCurveTo(2.65, 3.8, 2.88, 3.5, 2.98, 3.3);
+  s.bezierCurveTo(3.06, 3.18, 3.02, 3.06, 2.92, 3.04);
+  s.bezierCurveTo(2.85, 3.02, 2.78, 3.06, 2.72, 3.08);
+  s.bezierCurveTo(2.62, 3.12, 2.58, 3.25, 2.5, 3.32);
+  s.bezierCurveTo(2.38, 3.42, 2.2, 3.42, 2.12, 3.55);
+  s.bezierCurveTo(2.0, 3.7, 1.92, 3.95, 1.98, 4.08);
+  head.add(shapeMesh(s, { axis: 'x', stops: [[2.0, bodyColorAt(2.95)], [2.6, bodyColorAt(2.6)], [3.0, col('#8d5626')]] }, 0, 32));
+  // 腮
+  const ch = new THREE.Shape();
+  ch.moveTo(2.14, 3.58); ch.bezierCurveTo(2.22, 3.44, 2.4, 3.42, 2.5, 3.34);
+  ch.bezierCurveTo(2.42, 3.5, 2.3, 3.56, 2.14, 3.58);
+  head.add(shapeMesh(ch, hexOf(bodyColorAt(1.8)), 0.005, 12));
+  // 口鼻暗部
+  const mz = new THREE.Shape();
+  mz.moveTo(2.86, 3.42); mz.bezierCurveTo(2.96, 3.3, 3.06, 3.16, 2.94, 3.05);
+  mz.bezierCurveTo(2.84, 3.02, 2.74, 3.06, 2.7, 3.1); mz.bezierCurveTo(2.76, 3.2, 2.8, 3.32, 2.86, 3.42);
+  head.add(shapeMesh(mz, '#7a4520', 0.006, 12));
+  const nostril = new THREE.Shape(); nostril.absellipse(2.93, 3.22, 0.035, 0.022, 0, TAU, false, -0.8);
+  head.add(shapeMesh(nostril, '#3a2010', 0.01, 12));
+  const mouth = new THREE.Shape();
+  mouth.moveTo(2.76, 3.1); mouth.quadraticCurveTo(2.84, 3.08, 2.9, 3.1); mouth.quadraticCurveTo(2.84, 3.1, 2.76, 3.12);
+  head.add(shapeMesh(mouth, '#4a2812', 0.01, 6));
+  // 眼
+  const eye = new THREE.Shape(); eye.absellipse(2.36, 3.86, 0.05, 0.038, 0, TAU, false, -0.5);
+  head.add(shapeMesh(eye, '#24140a', 0.01, 16));
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(0.012, 8), flatMat('#fff3dc'));
+  glint.position.set(2.375, 3.875, 0.012); head.add(glint);
+  const lid = new THREE.Shape();
+  lid.moveTo(2.29, 3.89); lid.quadraticCurveTo(2.36, 3.95, 2.43, 3.88); lid.quadraticCurveTo(2.36, 3.92, 2.29, 3.89);
+  head.add(shapeMesh(lid, hexOf(bodyColorAt(1.7)), 0.011, 6));
+  // 近侧耳
+  const en = new THREE.Shape();
+  en.moveTo(2.02, 4.02); en.quadraticCurveTo(2.0, 4.32, 2.1, 4.47); en.quadraticCurveTo(2.2, 4.3, 2.18, 4.03);
+  head.add(shapeMesh(en, hexOf(bodyColorAt(2.9)), 0.02, 10));
+  const ei = new THREE.Shape();
+  ei.moveTo(2.07, 4.08); ei.quadraticCurveTo(2.07, 4.3, 2.1, 4.38); ei.quadraticCurveTo(2.14, 4.26, 2.13, 4.08);
+  head.add(shapeMesh(ei, '#6b3c1c', 0.021, 8));
+}
+// 额鬃
+const forelock = new THREE.Group();
+forelock.position.set(2.08, 4.05, 0.03);
+forelock.add(shapeMesh(leafShape(0.3, 0.1, -0.03), PAL.mane, 0, 10));
+head.add(forelock);
+
+// 尾巴（七节链条）
+const tailRoot = new THREE.Group();
+tailRoot.position.set(-1.55, 2.86, -0.1);
+body.add(tailRoot);
+const tailSegs = [];
+{
+  const widths = [0.12, 0.18, 0.23, 0.25, 0.24, 0.2, 0.14, 0.06];
+  const L = 0.28;
+  let parent = tailRoot;
+  for (let i = 0; i < 7; i++) {
+    const g = new THREE.Group();
+    if (i > 0) g.position.set(L, 0, 0.002);
+    g.add(shapeMesh(i < 6 ? taperShape(L, widths[i], widths[i + 1]) : leafShape(L * 1.25, widths[i]), i % 2 ? PAL.mane : PAL.maneDark, 0, 12));
+    if (i >= 2) { // 发丝高光
+      const st = leafShape(L * 1.05, widths[i] * 0.22, 0.01);
+      const m = shapeMesh(st, PAL.maneLight, 0.001, 8);
+      m.position.y = widths[i] * 0.12;
+      g.add(m);
+    }
+    parent.add(g);
+    tailSegs.push(g);
+    parent = g;
+  }
+}
+
+// ---------- 腿 ----------
+function foreUpperShape(a) {
+  const s = new THREE.Shape();
+  s.moveTo(-0.22, 0.05);
+  s.bezierCurveTo(-0.22, 0.38, 0.2, 0.42, 0.26, 0.1);
+  s.bezierCurveTo(0.3, -0.12, 0.21, -0.38, 0.12, -0.58);
+  s.bezierCurveTo(0.078, -0.75, 0.075, -0.95, 0.075, -a + 0.02);
+  s.bezierCurveTo(0.08, -a - 0.09, -0.08, -a - 0.09, -0.075, -a + 0.02);
+  s.bezierCurveTo(-0.07, -0.85, -0.08, -0.62, -0.1, -0.48);
+  s.bezierCurveTo(-0.15, -0.25, -0.24, -0.1, -0.22, 0.05);
+  return s;
+}
+function hindUpperShape(a) {
+  const s = new THREE.Shape();
+  s.moveTo(-0.4, 0.05);
+  s.bezierCurveTo(-0.42, 0.5, 0.3, 0.6, 0.38, 0.12);
+  s.bezierCurveTo(0.42, -0.15, 0.3, -0.42, 0.17, -0.62);
+  s.bezierCurveTo(0.09, -0.8, 0.07, -1.15, 0.07, -a + 0.02);
+  s.bezierCurveTo(0.075, -a - 0.08, -0.1, -a - 0.1, -0.13, -a + 0.02);
+  s.bezierCurveTo(-0.17, -a + 0.12, -0.12, -a + 0.22, -0.13, -a + 0.35);
+  s.bezierCurveTo(-0.15, -0.8, -0.2, -0.6, -0.27, -0.45);
+  s.bezierCurveTo(-0.38, -0.25, -0.4, -0.1, -0.4, 0.05);
+  return s;
+}
+function cannonShape(b, w) {
+  const s = new THREE.Shape();
+  s.moveTo(w, 0.03);
+  s.bezierCurveTo(w * 0.92, -0.2, w * 0.85, -b + 0.2, w, -b + 0.06);
+  s.bezierCurveTo(w * 1.2, -b - 0.04, -0.02, -b - 0.1, -w - 0.02, -b - 0.02);
+  s.bezierCurveTo(-w - 0.05, -b + 0.06, -w, -b + 0.15, -w * 0.9, -b + 0.25);
+  s.bezierCurveTo(-w * 0.85, -0.3, -w, -0.1, -w, 0.03);
+  s.bezierCurveTo(-w, 0.1, w, 0.1, w, 0.03);
+  return s;
+}
+const HOOF_H = 0.14, PASTERN = 0.26;
+function hoofShape() {
+  const s = new THREE.Shape();
+  s.moveTo(-0.062, 0.015);
+  s.lineTo(0.05, 0.015);
+  s.quadraticCurveTo(0.08, -0.06, 0.105, -HOOF_H);
+  s.lineTo(-0.075, -HOOF_H);
+  s.quadraticCurveTo(-0.07, -0.06, -0.062, 0.015);
+  return s;
+}
+
+const LEG_DEFS = {
+  fore: { pivot: [1.22, 2.08], a: 1.12, b: 0.68, bend: 1, duty: 0.3, center: 0.05, lift: 0.85, liftK: 0.7, flex: -1.5, cw: 0.062 },
+  hind: { pivot: [-1.15, 2.2], a: 1.5, b: 0.82, bend: -1, duty: 0.32, center: -0.25, lift: 0.6, liftK: 0.85, flex: -1.0, cw: 0.065 },
+};
+
+function buildLeg(kind, near, offset) {
+  const d = LEG_DEFS[kind];
+  const k = near ? 1 : 0.6;
+  const upper = new THREE.Group();
+  upper.position.set(d.pivot[0], d.pivot[1], near ? 0.3 : -0.3);
+  const topY = d.pivot[1] + 0.45;
+  const upperGrad = {
+    stops: [
+      [-d.a, bodyColorAt(d.pivot[1] - 0.5, k).lerp(shade(PAL.sock, k), 0.35)],
+      [-d.a * 0.45, bodyColorAt(d.pivot[1] - 0.25, k)],
+      [0.45, bodyColorAt(topY, k)],
+    ],
+  };
+  upper.add(shapeMesh(kind === 'fore' ? foreUpperShape(d.a) : hindUpperShape(d.a), upperGrad, 0, 28));
+  if (kind === 'hind' && near) {
+    const hl = new THREE.Shape(); hl.absellipse(-0.04, 0.2, 0.24, 0.16, 0, TAU, false, -0.4);
+    upper.add(shapeMesh(hl, hexOf(bodyColorAt(2.95)), 0.001, 20));
+  }
+  if (kind === 'fore' && near) {
+    const hl = new THREE.Shape();
+    hl.moveTo(-0.05, 0.3); hl.bezierCurveTo(0.12, 0.3, 0.2, 0.0, 0.14, -0.3); hl.bezierCurveTo(0.08, -0.05, 0.02, 0.15, -0.05, 0.3);
+    upper.add(shapeMesh(hl, hexOf(bodyColorAt(2.95)), 0.001, 12));
+  }
+  const lower = new THREE.Group();
+  lower.position.set(0, -d.a, 0.01);
+  lower.add(shapeMesh(cannonShape(d.b, d.cw), { stops: [[-d.b, shade(PAL.sockDark, k)], [0, shade(PAL.sock, k)]] }, 0, 16));
+  upper.add(lower);
+  const pastern = new THREE.Group();
+  pastern.position.set(0, -d.b, 0.01);
+  const pg = new THREE.ShapeGeometry(taperShape(PASTERN, 0.1, 0.085), 10);
+  pg.rotateZ(-Math.PI / 2);
+  pastern.add(new THREE.Mesh(pg, flatMat(hexOf(shade(PAL.sockDark, k)))));
+  lower.add(pastern);
+  const hoof = new THREE.Group();
+  hoof.position.set(0, -PASTERN, 0.01);
+  hoof.add(shapeMesh(hoofShape(), hexOf(shade(col(PAL.hoof), near ? 1 : 0.8)), 0, 6));
+  pastern.add(hoof);
+  body.add(upper);
+  const span = STRIDE * d.duty;
+  return {
+    kind, near, offset, def: d, upper, lower, pastern, hoof,
+    span, xTD: d.center + span / 2, restX: d.pivot[0], prevP: null,
+  };
+}
+// 右领先的四拍跑步：左后 → 右后 → 左前 → 右前 → 腾空
+const legs = [
+  buildLeg('hind', false, 0.12), // 右后（远）
+  buildLeg('fore', false, 0.5),  // 右前（远）
+  buildLeg('hind', true, 0.0),   // 左后（近）
+  buildLeg('fore', true, 0.38),  // 左前（近）
+];
+
+// ---------- 步态 ----------
+const pose = { bob: 0, pitch: 0 };
+function bodyToRoot(x, y) {
+  const dx = x, dy = y - BODY_Y;
+  const c = Math.cos(pose.pitch), s = Math.sin(pose.pitch);
+  return [dx * c - dy * s, BODY_Y + pose.bob + dx * s + dy * c];
+}
+function solveIK(px, py, tx, ty, a, b, bend) {
+  const dx = tx - px, dy = ty - py;
+  const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 0.02, (a + b) * 0.999);
+  const base = Math.atan2(dy, dx);
+  const A = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+  const u = base + bend * A;
+  const kx = px + a * Math.cos(u), ky = py + a * Math.sin(u);
+  const ex = px + d * Math.cos(base), ey = py + d * Math.sin(base);
+  return { u, l: Math.atan2(ey - ky, ex - kx) };
+}
+// 支撑期系部角（与竖直方向的夹角）：落地 → 中段下沉 → 蹬离
+const PHI_TD = 0.45, PHI_LO = 0.15, PHI_MID = 1.0;
+const phiStance = (q) => lerp(PHI_TD, PHI_LO, q) + (PHI_MID - (PHI_TD + PHI_LO) / 2) * Math.sin(Math.PI * q);
+function fetlockFromContact(cx, phi) {
+  return [cx - PASTERN * Math.sin(phi), HOOF_H + PASTERN * Math.cos(phi)];
+}
+const hermite = (p0, p1, m0, m1, s) => {
+  const s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * m0 + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * m1;
+};
+
+function poseLeg(leg, phase) {
+  const d = leg.def;
+  const p = ((phase - leg.offset) % 1 + 1) % 1;
+  const [px, py] = bodyToRoot(d.pivot[0], d.pivot[1]);
+  const contactX = (q) => leg.restX + leg.xTD - leg.span * q;
+  let ik, phiAbs, hoofRel;
+  if (p < d.duty) {
+    const q = p / d.duty;
+    const phi = phiStance(q);
+    const [fx, fy] = fetlockFromContact(contactX(q), phi);
+    ik = solveIK(px, py, fx, fy, d.a, d.b, d.bend);
+    phiAbs = phi; hoofRel = -phi;
+  } else {
+    const s = (p - d.duty) / (1 - d.duty);
+    const [lx, ly] = fetlockFromContact(contactX(1), PHI_LO);
+    const [tx, ty] = fetlockFromContact(contactX(0), PHI_TD);
+    const ikLO = solveIK(px, py, lx, ly, d.a, d.b, d.bend);
+    const ikTD = solveIK(px, py, tx, ty, d.a, d.b, d.bend);
+    const relLO = PHI_LO - (ikLO.l + Math.PI / 2);
+    const relTD = PHI_TD - (ikTD.l + Math.PI / 2);
+    const m = -leg.span * (1 - d.duty) / d.duty * 0.5;
+    const fx = hermite(lx, tx, m, m, s);
+    const bump = Math.sin(Math.PI * Math.pow(s, d.liftK));
+    const fy = lerp(ly, ty, s) + d.lift * bump;
+    ik = solveIK(px, py, fx, fy, d.a, d.b, d.bend);
+    const fb = Math.pow(Math.sin(Math.PI * Math.pow(s, 0.8)), 1.4);
+    const relBase = lerp(relLO, relTD, s);
+    phiAbs = ik.l + Math.PI / 2 + relBase + (d.flex - relBase) * fb;
+    hoofRel = lerp(-PHI_LO, -PHI_TD, s) - 0.35 * fb;
+  }
+  const uAbs = ik.u + Math.PI / 2, lAbs = ik.l + Math.PI / 2;
+  leg.upper.rotation.z = uAbs - pose.pitch;
+  leg.lower.rotation.z = lAbs - uAbs;
+  leg.pastern.rotation.z = phiAbs - lAbs;
+  leg.hoof.rotation.z = hoofRel;
+  return p;
+}
+
+function poseHorse(phase, t) {
+  pose.bob = 0.07 * Math.cos(TAU * (phase - 0.95));
+  pose.pitch = 0.035 * Math.cos(TAU * (phase - 0.85));
+  bodyPivot.position.y = BODY_Y + pose.bob;
+  bodyPivot.rotation.z = pose.pitch;
+  neckPivot.rotation.z = -pose.pitch * 0.6 + 0.045 * Math.sin(TAU * (phase - 0.3));
+  headPivot.rotation.z = -neckPivot.rotation.z * 0.5 + 0.03 * Math.sin(TAU * (phase - 0.45));
+  // 鬃毛：越靠末端越滞后
+  for (const m of maneTufts) {
+    const lag = 0.18 + m.k * 0.12;
+    m.root.rotation.z = m.base + 0.14 * Math.sin(TAU * (phase - lag)) + 0.03 * Math.sin(t * 3.1 + m.rnd * 6);
+    m.tip.rotation.z = -0.08 + 0.22 * Math.sin(TAU * (phase - lag - 0.12)) + 0.05 * Math.sin(t * 4.3 + m.rnd * 9);
+  }
+  forelock.rotation.z = Math.PI * 0.9 + 0.12 * Math.sin(TAU * (phase - 0.35));
+  // 尾巴：从根到梢逐节延迟
+  tailSegs.forEach((g, i) => {
+    const base = i === 0 ? Math.PI - 0.3 : 0.19;
+    const amp = 0.05 + i * 0.018;
+    g.rotation.z = base + amp * Math.sin(TAU * (phase - 0.15 - i * 0.075)) + 0.015 * i * Math.sin(t * 2.3 + i);
+  });
+  shadow.scale.set(2.5 - pose.bob * 2, 0.16 - pose.bob * 0.3, 1);
+  return legs.map((leg) => poseLeg(leg, phase));
+}
+
+// ---------- 尘土和草屑 ----------
+const particles = [];
+const dustGeo = new THREE.CircleGeometry(1, 14);
+const bitGeo = new THREE.PlaneGeometry(1, 1);
+const fx = new THREE.Group(); scene.add(fx);
+for (let i = 0; i < 70; i++) {
+  const isBit = i >= 50;
+  const m = new THREE.Mesh(isBit ? bitGeo : dustGeo, new THREE.MeshBasicMaterial({
+    color: isBit ? '#7d7a33' : '#e3c48f', transparent: true, opacity: 0, depthWrite: false,
+  }));
+  m.visible = false;
+  fx.add(m);
+  particles.push({ m, isBit, life: 0, max: 1, vx: 0, vy: 0, vr: 0, s0: 0, s1: 0, op: 0 });
+}
+function spawn(isBit, x, y, z, opts) {
+  const p = particles.find((q) => q.isBit === isBit && q.life <= 0);
+  if (!p) return;
+  Object.assign(p, opts);
+  p.life = p.max;
+  p.m.position.set(x, y, z);
+  p.m.rotation.z = Math.random() * TAU;
+  p.m.visible = true;
+}
+function hoofWorld(leg) {
+  const v = new THREE.Vector3(0.01, -HOOF_H, 0);
+  leg.hoof.localToWorld(v);
+  return v;
+}
+function onTouchdown(leg) {
+  const w = hoofWorld(leg);
+  const z = leg.near ? 3 : -0.6;
+  const n = 2 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < n; i++) {
+    spawn(false, w.x + (Math.random() - 0.3) * 0.25, G + 0.05 + Math.random() * 0.08, z + i * 0.001, {
+      max: 0.7 + Math.random() * 0.4, vx: -GROUND_SPEED * (0.75 + Math.random() * 0.2), vy: 0.15 + Math.random() * 0.25,
+      s0: 0.06, s1: 0.22 + Math.random() * 0.12, op: 0.28 + Math.random() * 0.12, vr: 0,
+    });
+  }
+}
+function onLiftoff(leg) {
+  const w = hoofWorld(leg);
+  const z = leg.near ? 3 : -0.6;
+  if (Math.random() < 0.7) {
+    spawn(true, w.x, G + 0.06, z, {
+      max: 0.45 + Math.random() * 0.2, vx: -GROUND_SPEED - 0.8 - Math.random() * 0.8, vy: 1.0 + Math.random() * 0.8,
+      s0: 0.07, s1: 0.07, op: 0.8, vr: (Math.random() - 0.5) * 14,
+    });
+  }
+  spawn(false, w.x - 0.1, G + 0.06, z, {
+    max: 0.5, vx: -GROUND_SPEED * 1.05, vy: 0.2, s0: 0.05, s1: 0.16, op: 0.2, vr: 0,
+  });
+}
+function updateParticles(dt) {
+  for (const p of particles) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.m.visible = false; p.m.material.opacity = 0; continue; }
+    const k = 1 - p.life / p.max;
+    if (p.isBit) p.vy -= 6 * dt; else { p.vy *= 1 - 1.5 * dt; p.vx *= 1 - 0.3 * dt; }
+    p.m.position.x += p.vx * dt;
+    p.m.position.y = Math.max(G - 0.05, p.m.position.y + p.vy * dt);
+    p.m.rotation.z += p.vr * dt;
+    const sc = lerp(p.s0, p.s1, Math.sqrt(k));
+    if (p.isBit) p.m.scale.set(sc, sc * 0.22, 1); else p.m.scale.set(sc * 1.4, sc, 1);
+    p.m.material.opacity = p.op * Math.min(1, k * 8) * (1 - k);
+  }
+}
+function clearParticles() {
+  for (const p of particles) { p.life = 0; p.m.visible = false; }
+}
+
+// ---------- 尺寸 ----------
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  if (aspect >= DESIGN_W / DESIGN_H) { view.h = DESIGN_H; view.w = DESIGN_H * aspect; }
+  else { view.w = DESIGN_W; view.h = DESIGN_W / aspect; }
+  view.left = -view.w / 2; view.right = view.w / 2;
+  view.bottom = G - view.h * 0.25; view.top = view.bottom + view.h;
+  Object.assign(camera, { left: view.left, right: view.right, top: view.top, bottom: view.bottom });
+  camera.updateProjectionMatrix();
+  rebuildSky();
+  sun.position.x = Math.max(view.left + 3, -4.8);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- 播放控制 ----------
+const state = { playing: true, speed: 1, simTime: 0 };
+const playBtn = document.getElementById('play');
+const icon = document.getElementById('icon');
+function syncUI() {
+  icon.innerHTML = state.playing
+    ? '<rect x="2.5" y="1.5" width="3" height="11" rx="1"/><rect x="8.5" y="1.5" width="3" height="11" rx="1"/>'
+    : '<path d="M3 1.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L3.9 1.1a.6.6 0 0 0-.9.5z"/>';
+  playBtn.setAttribute('aria-label', state.playing ? '暂停' : '播放');
+  playBtn.title = state.playing ? '暂停（空格）' : '播放（空格）';
+  document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', +b.dataset.speed === state.speed));
+}
+function togglePlay() { state.playing = !state.playing; syncUI(); }
+function restart() {
+  state.simTime = 0; clearParticles();
+  legs.forEach((l) => { l.prevP = null; });
+  state.playing = true; syncUI();
+}
+playBtn.addEventListener('click', (e) => { togglePlay(); e.currentTarget.blur(); });
+document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => {
+  state.speed = +b.dataset.speed; syncUI(); b.blur();
+}));
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) togglePlay(); }
+  else if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) restart();
+});
+window.addEventListener('keyup', (e) => { if (e.code === 'Space') e.preventDefault(); });
+syncUI();
+
+// ---------- 主循环 ----------
+let last = performance.now();
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+function frame(now) {
+  const realDt = Math.min((now - last) / 1000, 1 / 20); // 切回前台或卡顿时不快进
+  last = now;
+  const dt = state.playing ? realDt * state.speed : 0;
+  state.simTime += dt;
+  const t = state.simTime;
+  const phase = (t / CYCLE) % 1;
+
+  updateLayers(t * GROUND_SPEED);
+  for (const c of clouds) {
+    c.position.x -= c.userData.speed * dt;
+    if (c.position.x < view.left - 3) c.position.x = view.right + 3;
+  }
+
+  const ps = poseHorse(phase, t);
+  horse.updateMatrixWorld(true);
+  if (dt > 0) {
+    legs.forEach((leg, i) => {
+      const p = ps[i];
+      if (leg.prevP !== null) {
+        if (p < leg.prevP) onTouchdown(leg);
+        else if (leg.prevP < leg.def.duty && p >= leg.def.duty) onLiftoff(leg);
+      }
+      leg.prevP = p;
+    });
+  }
+  updateParticles(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旷野 · 奔马</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#e6d6a8;color:#514d32;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}main{position:fixed;inset:0;display:grid;place-items:center}canvas{display:block;width:100%;height:100%}.caption{position:absolute;top:6%;left:5%;pointer-events:none}.caption span{font-size:11px;letter-spacing:.3em}.caption h1{font-family:Georgia,"Songti SC",serif;font-weight:400;font-size:clamp(22px,3vw,42px);letter-spacing:.18em;margin:10px 0}.controls{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:7px 9px;border:1px solid #ffffff65;border-radius:40px;background:#fff7ddc9;backdrop-filter:blur(12px);box-shadow:0 4px 25px #5143200a;white-space:nowrap}button{font:inherit;font-size:12px;border:0;background:none;color:inherit;cursor:pointer;min-width:44px;min-height:38px;border-radius:24px;transition:background .2s}button:hover{background:#d8c997}button:focus-visible{outline:2px solid #635830;outline-offset:3px}#play{background:#545c3c;color:#fff8e4;min-width:82px}.speeds{display:flex;gap:2px;border-left:1px solid #c4b68d;padding-left:10px}.speeds button[aria-pressed="true"]{background:#ddd1aa}.hint{position:absolute;bottom:2%;font-size:10px;letter-spacing:.12em;color:#655e42;left:50%;transform:translateX(-50%);white-space:nowrap}#notice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px;padding:18px;background:#fff4d8;border-radius:12px}#notice[hidden]{display:none}@media(max-width:600px){.caption{top:4%}.hint{bottom:2%}.controls{bottom:6%;gap:6px}}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="黄昏草原上的金棕色奔马动画">
+<div class="caption"><span>THE OPEN GRASSLAND</span><h1>风过旷野</h1></div>
+<div class="controls" aria-label="动画控制"><button id="play" aria-label="暂停动画">暂停</button><div class="speeds" aria-label="播放速度"><button data-speed="0.5" aria-pressed="false">0.5×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="1.5" aria-pressed="false">1.5×</button></div><button id="reset" aria-label="重新开始" title="重新开始（R）">重播</button></div>
+<div class="hint">SPACE 暂停 / 继续 · R 重新开始</div><div id="notice" role="status">正在展开草原…</div>
+</main>
+<script type="module">
+// Only Three.js is downloaded. Every silhouette is generated below, with no image assets.
+const notice=document.querySelector('#notice');
+let THREE;
+try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js');}
+catch(error){notice.textContent='Three.js 加载失败，请联网后刷新页面。';throw error;}
+try {
+const W=1600,H=900,GROUND=225,TAU=Math.PI*2,CYCLE=.98,STRIDE=470;
+const scene=new THREE.Scene();
+const camera=new THREE.OrthographicCamera(0,W,H,0,.1,200);camera.position.z=100;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor('#e6d6a8');
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.querySelector('#stage').prepend(renderer.domElement);
+const palette={body:'#c68a45',light:'#daa256',shade:'#ac6b35',far:'#946235',dark:'#513b2c',hair:'#5c3d2a',hoof:'#45392b'};
+const materials=new Map();
+function mat(color){if(!materials.has(color))materials.set(color,new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false}));return materials.get(color);}
+function shape(parent,color,z,commands){const s=new THREE.Shape();for(const c of commands){const [op,...v]=c;s[op](...v);}const mesh=new THREE.Mesh(new THREE.ShapeGeometry(s,24),mat(color));mesh.position.z=z;mesh.renderOrder=z;parent.add(mesh);return mesh;}
+function ellipse(parent,x,y,rx,ry,color,z){const s=new THREE.Shape();s.absellipse(0,0,rx,ry,0,TAU,false,0);const m=new THREE.Mesh(new THREE.ShapeGeometry(s,40),mat(color));m.position.set(x,y,z);m.renderOrder=z;parent.add(m);return m;}
+function group(parent,x=0,y=0){const g=new THREE.Group();g.position.set(x,y,0);parent.add(g);return g;}
+function poly(parent,points,color,z){return shape(parent,color,z,[['moveTo',...points[0]],...points.slice(1).map(p=>['lineTo',...p]),['closePath']]);}
+let seed=3817;function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+// Sky is a shader on a plane; there is no Canvas 2D texture.
+const sky=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vUv;void main(){vec3 low=vec3(.98,.85,.57);vec3 high=vec3(.60,.76,.77);gl_FragColor=vec4(mix(low,high,smoothstep(.30,1.,vUv.y)),1.);}'}));sky.position.set(800,450,-50);sky.renderOrder=-50;scene.add(sky);
+for(let i=6;i>0;i--){const halo=ellipse(scene,1190,673,65+i*13,65+i*13,'#fff1b5',-48);halo.material=mat('#fff1b5').clone();halo.material.transparent=true;halo.material.opacity=.025;}
+ellipse(scene,1190,673,65,65,'#fff0b7',-47);
+const layers=[];
+function layer(speed,span,draw){const g=group(scene),tileSeed=seed;for(let i=0;i<3;i++){seed=tileSeed;const tile=group(g,i*span);draw(tile);}layers.push({g,speed,span});return g;}
+layer(8,2000,g=>{[[180,725,1],[780,790,.7],[1450,735,.8]].forEach(([x,y,s])=>{const c=group(g,x,y);c.scale.setScalar(s);shape(c,'#f2eed4',-45,[['moveTo',-90,0],['bezierCurveTo',-87,17,-59,23,-40,17],['bezierCurveTo',-29,47,18,43,35,20],['bezierCurveTo',65,28,91,13,105,0],['bezierCurveTo',44,-8,-61,-8,-90,0]]);});});
+layer(17,2400,g=>{shape(g,'#b2b69a',-40,[['moveTo',0,335],['lineTo',0,432],['bezierCurveTo',180,452,190,560,370,524],['bezierCurveTo',530,499,580,583,730,541],['bezierCurveTo',900,485,1000,454,1200,468],['bezierCurveTo',1400,482,1520,559,1710,516],['bezierCurveTo',1900,478,2100,474,2400,432],['lineTo',2400,335],['closePath']]);});
+layer(31,2100,g=>{shape(g,'#a7ad80',-36,[['moveTo',0,290],['lineTo',0,390],['bezierCurveTo',400,460,600,364,1000,399],['bezierCurveTo',1400,445,1750,420,2100,390],['lineTo',2100,290],['closePath']]);});
+function tree(g,x,y,s){const t=group(g,x,y);t.scale.setScalar(s);poly(t,[[-8,0],[5,0],[9,95],[54,130],[51,134],[4,111],[-35,151],[-42,150],[-9,105]],'#707650',-32);shape(t,'#7f865b',-31,[['moveTo',-105,142],['bezierCurveTo',-107,162,-80,175,-56,174],['bezierCurveTo',-41,198,7,198,27,181],['bezierCurveTo',60,188,91,171,90,159],['bezierCurveTo',117,154,117,140,98,135],['bezierCurveTo',38,127,-36,124,-105,142]]);shape(t,'#909265',-30,[['moveTo',-102,153],['bezierCurveTo',-84,178,-58,172,-51,180],['bezierCurveTo',-26,196,16,192,29,179],['bezierCurveTo',59,184,85,171,89,162],['bezierCurveTo',14,169,-40,151,-102,153]]);}
+layer(46,2200,g=>{tree(g,180,334,1.05);tree(g,622,346,.48);tree(g,1480,340,.78);tree(g,1960,335,.36);});
+shape(scene,'#b5ad6f',-28,[['moveTo',0,0],['lineTo',W,0],['lineTo',W,335],['bezierCurveTo',1200,351,800,316,0,338],['closePath']]);
+layer(90,1900,g=>{for(const [x,y,s] of [[120,310,1],[450,290,.6],[1100,315,.8],[1640,300,.7]]){const b=group(g,x,y);b.scale.setScalar(s);shape(b,'#97985e',-25,[['moveTo',-60,0],['bezierCurveTo',-65,16,-42,29,-25,20],['bezierCurveTo',-11,44,19,39,28,19],['bezierCurveTo',50,24,69,8,64,0],['closePath']]);}});
+shape(scene,'#bdb076',-20,[['moveTo',0,0],['lineTo',1600,0],['lineTo',1600,249],['bezierCurveTo',1050,267,600,236,0,251],['closePath']]);
+layer(STRIDE/CYCLE,1800,g=>{for(let i=0;i<70;i++){const x=random()*1800,y=45+random()*192,s=3+random()*7;poly(g,[[x-4,y],[x-7,y+s],[x,y+2],[x+5,y+s*.8],[x+3,y]],i%3?'#a89e63':'#cfc08a',-18);}for(let i=0;i<12;i++){const x=random()*1800,y=100+random()*130;ellipse(g,x,y,15+random()*22,1.1,'#ab9e65',-18);}});
+const shadow=ellipse(scene,908,GROUND-2,205,13,'#716b44',-10);shadow.material=shadow.material.clone();shadow.material.transparent=true;shadow.material.opacity=.18;
+const horse=group(scene,915,449);
+// Hair chains overlap at their roots, so their joints stay invisible.
+const tail=group(horse,-141,45),tailMeshes=[];
+const tailOutline=shape(tail,palette.hair,5,[['moveTo',8,9],['bezierCurveTo',-40,28,-70,-1,-109,-13],['bezierCurveTo',-151,-24,-178,-13,-216,-34],['bezierCurveTo',-201,-32,-204,-53,-226,-57],['bezierCurveTo',-189,-67,-166,-42,-139,-46],['bezierCurveTo',-98,-46,-68,-15,-35,-15],['quadraticCurveTo',-7,-12,8,-8],['closePath']]);
+const tailShine=shape(tail,'#735034',5.1,[['moveTo',-5,7],['bezierCurveTo',-64,15,-75,-16,-119,-21],['bezierCurveTo',-159,-30,-171,-20,-198,-34],['bezierCurveTo',-162,-27,-143,-42,-111,-30],['bezierCurveTo',-65,-9,-45,4,-5,7]]);
+for(const mesh of [tailOutline,tailShine])tailMeshes.push({mesh,base:mesh.geometry.attributes.position.array.slice()});
+const legs=[];
+function createLeg(x,y,front,far,offset){const z=far?8:24,color=far?palette.far:palette.body;const hip=group(horse,x,y),knee=group(hip,0,-108),ankle=group(knee,0,-108);const upper=front?108:112,lower=front?110:108;knee.position.y=-upper;ankle.position.y=-lower;
+shape(hip,color,z,[['moveTo',-17,17],['bezierCurveTo',-34,9,-28,-28,-18,-51],['bezierCurveTo',-10,-73,-11,-97,-8,-upper-5],['quadraticCurveTo',0,-upper-13,9,-upper-3],['bezierCurveTo',12,-80,17,-58,22,-34],['bezierCurveTo',36,-6,24,20,-17,17]]);
+shape(knee,far?'#805330':'#b77b3c',z+.1,[['moveTo',-8,6],['quadraticCurveTo',-13,-8,-6,-29],['lineTo',-5,-lower+12],['quadraticCurveTo',-14,-lower-5,0,-lower-8],['quadraticCurveTo',12,-lower-8,8,-lower+9],['lineTo',7,-30],['quadraticCurveTo',16,-3,6,7],['closePath']]);
+shape(knee,far?'#61452e':'#755033',z+.2,[['moveTo',-5,-lower+47],['lineTo',7,-lower+43],['lineTo',8,-lower+9],['quadraticCurveTo',14,-lower-9,0,-lower-8],['quadraticCurveTo',-12,-lower-7,-7,-lower+7],['closePath']]);
+shape(ankle,palette.hoof,z+.3,[['moveTo',-7,0],['lineTo',7,0],['quadraticCurveTo',8,-9,18,-15],['lineTo',17,-22],['quadraticCurveTo',4,-25,-11,-21],['lineTo',-12,-13],['closePath']]);
+legs.push({hip,knee,ankle,upper,lower,front,offset,x,y,stance:false});}
+createLeg(-113,-12,false,true,.0);createLeg(111,-8,true,true,.43);
+// Main body: a single continuous contour, rather than overlapping ellipses.
+shape(horse,palette.body,15,[['moveTo',-160,37],['bezierCurveTo',-166,75,-133,94,-89,87],['bezierCurveTo',-31,73,30,76,86,88],['bezierCurveTo',130,99,153,61,152,23],['bezierCurveTo',150,-18,120,-49,84,-50],['bezierCurveTo',34,-43,-2,-39,-43,-43],['bezierCurveTo',-96,-51,-144,-31,-160,37],['closePath']]);
+shape(horse,palette.light,16,[['moveTo',-144,57],['bezierCurveTo',-121,91,-90,79,-42,74],['bezierCurveTo',5,69,51,79,85,84],['bezierCurveTo',100,75,104,61,102,54],['bezierCurveTo',19,61,-52,45,-98,47],['quadraticCurveTo',-129,44,-144,57]]);
+shape(horse,'#b8793d',17,[['moveTo',-139,14],['bezierCurveTo',-103,-30,-54,-20,-7,-25],['bezierCurveTo',44,-25,98,-33,132,3],['bezierCurveTo',115,-51,96,-52,70,-47],['bezierCurveTo',1,-35,-67,-55,-107,-28],['quadraticCurveTo',-129,-14,-139,14]]);
+// Neck compensates for the body pitch; the head has its own small motion.
+const neck=group(horse,94,42);
+shape(neck,palette.body,18,[['moveTo',-42,-46],['bezierCurveTo',9,-65,51,-19,61,24],['bezierCurveTo',67,58,69,94,101,133],['bezierCurveTo',117,150,108,173,89,179],['bezierCurveTo',51,171,27,142,17,110],['bezierCurveTo',-2,66,-24,40,-42,-46],['closePath']]);
+shape(neck,palette.light,19,[['moveTo',13,18],['bezierCurveTo',47,43,38,99,80,147],['quadraticCurveTo',91,160,103,157],['bezierCurveTo',94,127,71,106,65,70],['bezierCurveTo',59,32,50,-4,13,18]]);
+const mane=[];
+for(let i=0;i<8;i++){const m=group(neck,75-i*8,170-i*16);shape(m,i%2?palette.dark:palette.hair,20,[['moveTo',5,12],['bezierCurveTo',-9,17,-31,2,-36,-20],['quadraticCurveTo',-24,-12,-16,-27],['quadraticCurveTo',-20,-9,4,-5],['closePath']]);mane.push(m);}
+const head=group(neck,89,155);
+shape(head,palette.body,21,[['moveTo',-21,10],['bezierCurveTo',-21,32,2,36,21,23],['bezierCurveTo',35,16,39,-1,58,-10],['bezierCurveTo',71,-14,80,-18,78,-29],['bezierCurveTo',77,-42,64,-45,52,-40],['lineTo',16,-26],['bezierCurveTo',0,-36,-20,-19,-21,10],['closePath']]);
+shape(head,'#e0ac67',22,[['moveTo',5,24],['bezierCurveTo',23,22,32,4,41,-5],['lineTo',62,-19],['lineTo',53,-25],['bezierCurveTo',27,-9,22,11,5,24]]);
+shape(head,'#a77340',22,[['moveTo',56,-12],['bezierCurveTo',84,-15,85,-31,73,-39],['quadraticCurveTo',61,-45,51,-36],['quadraticCurveTo',64,-27,56,-12]]);
+shape(head,palette.body,21,[['moveTo',-13,23],['bezierCurveTo',-28,42,-20,52,-14,49],['quadraticCurveTo',0,38,-2,26],['closePath']]);
+shape(head,'#aa703a',21.1,[['moveTo',5,28],['quadraticCurveTo',1,43,12,46],['quadraticCurveTo',22,37,16,21],['closePath']]);
+shape(head,'#754c32',22,[['moveTo',-13,34],['quadraticCurveTo',-21,43,-16,44],['lineTo',-7,33],['closePath']]);
+shape(head,palette.hair,23,[['moveTo',-17,24],['quadraticCurveTo',0,35,14,27],['quadraticCurveTo',26,19,27,8],['quadraticCurveTo',15,13,7,17],['lineTo',-6,13],['closePath']]);
+ellipse(head,23,4,3.7,4.1,'#3e3026',23);ellipse(head,24,5.5,.95,1.15,'#f4dfab',24);ellipse(head,69,-25,3,2,'#563c29',23);
+shape(head,'#785033',23,[['moveTo',58,-35],['quadraticCurveTo',67,-38,75,-33],['quadraticCurveTo',68,-40,58,-37],['closePath']]);
+createLeg(-105,-12,false,false,.12);createLeg(112,-7,true,false,.56);
+// Shoulder and haunch overlap the upper limb pivot.
+shape(horse,'#cc934c',25,[['moveTo',-128,61],['bezierCurveTo',-91,73,-68,45,-80,15],['bezierCurveTo',-92,-2,-101,-19,-113,-27],['bezierCurveTo',-132,-6,-153,34,-128,61]]);
+shape(horse,'#cf964e',25,[['moveTo',102,56],['bezierCurveTo',137,62,147,30,129,3],['quadraticCurveTo',115,-20,105,-25],['bezierCurveTo',85,-4,82,32,102,56]]);
+// Fixed-size particle pool prevents allocation and GC during the animation.
+const dust=[];for(let i=0;i<30;i++){const m=ellipse(scene,0,0,1,1,'#f3db9b',29);m.material=m.material.clone();m.material.transparent=true;m.visible=false;dust.push({m,life:0,duration:0,x:0,y:0,vx:0,vy:0,size:0});}
+let particleIndex=0;
+function puff(x){for(let i=0;i<3;i++){const p=dust[particleIndex++%dust.length];Object.assign(p,{life:.4+random()*.3,duration:.7,x,y:GROUND+2,vx:-90-random()*65,vy:15+random()*25,size:6+random()*10});}}
+layer(STRIDE/CYCLE*1.45,1800,g=>{for(let i=0;i<24;i++){const x=random()*1800,y=random()*85;poly(g,[[x-11,y],[x-17,y+22],[x-3,y+7],[x+2,y+34],[x+5,y+8],[x+18,y+20],[x+10,y]],i%2?'#929255':'#a09a58',32);}});
+let time=0,playing=true,speed=1,last=null;
+const play=document.querySelector('#play');
+function setPlaying(value){playing=value;play.textContent=value?'暂停':'播放';play.setAttribute('aria-label',value?'暂停动画':'播放动画');}
+function reset(){time=0;last=null;for(const p of dust){p.life=0;p.m.visible=false;}for(const l of legs)l.stance=false;setPlaying(true);pose(0,0);}
+play.addEventListener('click',()=>setPlaying(!playing));document.querySelector('#reset').addEventListener('click',reset);
+document.querySelectorAll('[data-speed]').forEach(b=>b.addEventListener('click',()=>{speed=Number(b.dataset.speed);document.querySelectorAll('[data-speed]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));}));
+window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)setPlaying(!playing);}if(e.code==='KeyR'&&!e.repeat)reset();});
+document.addEventListener('visibilitychange',()=>{last=null;});
+const foot=new THREE.Vector3();
+function pose(t,dt){const cycle=t/CYCLE,phase=cycle%1,a=TAU*phase;
+ horse.position.y=447+9*Math.cos(a-5.5)+3*Math.cos(a*2);horse.rotation.z=.022*Math.sin(a-.8);
+ neck.rotation.z=-horse.rotation.z*.65+.018*Math.sin(a-.6);head.rotation.z=.025*Math.sin(a-1.1);
+ tail.rotation.z=-.1+.07*Math.sin(a-1);for(const {mesh,base} of tailMeshes){const attr=mesh.geometry.attributes.position;for(let i=0;i<attr.count;i++){const u=Math.max(0,-base[i*3]/226);attr.setY(i,base[i*3+1]+u*(14*Math.sin(a-u*3-1)+5*Math.sin(2*a-u*4)));}attr.needsUpdate=true;}
+ mane.forEach((g,i)=>g.rotation.z=.09*Math.sin(a-i*.43-1)+.04*Math.sin(a*2-i*.4));
+ horse.updateMatrixWorld(true);
+ for(const l of legs){const p=((phase-l.offset)%1+1)%1,stance=p<.28;let dx,lift;
+ if(stance){dx=66-STRIDE*p;lift=0;}else{const u=(p-.28)/.72;const ease=u*u*(3-2*u);dx=(66-STRIDE*.28)+(STRIDE*.28)*ease-STRIDE*.72*(2*u*u*u-3*u*u+u);lift=(l.front?112:95)*Math.pow(Math.sin(Math.PI*u),2);}
+ // World-space stance feet travel backwards at exactly the ground speed.
+ foot.set(915+l.x+dx,GROUND+23+lift,0);horse.worldToLocal(foot);
+ const x=foot.x-l.x,y=foot.y-l.y,L1=l.upper,L2=l.lower,d=Math.min(Math.hypot(x,y),L1+L2-.01);
+ const direction=Math.atan2(x,-y),bend=Math.acos(THREE.MathUtils.clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));
+ const upperAngle=direction+(l.front?1:-1)*bend;
+ const kx=Math.sin(upperAngle)*L1,ky=-Math.cos(upperAngle)*L1;
+ const lowerAngle=Math.atan2(x-kx,-(y-ky));
+ l.hip.rotation.z=upperAngle;l.knee.rotation.z=lowerAngle-upperAngle;
+ l.ankle.rotation.z=-lowerAngle-horse.rotation.z+(stance?0:.45*Math.sin(Math.PI*(p-.28)/.72));
+ if(stance&&!l.stance&&dt>0)puff(915+l.x+dx);l.stance=stance;
+ }
+ shadow.scale.x=1-.045*Math.cos(a-5.5);shadow.material.opacity=.17-.025*Math.cos(a-5.5);
+ for(const l of layers)l.g.position.x=-((t*l.speed)%l.span);
+ for(const p of dust){if(p.life<=0){p.m.visible=false;continue;}p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;const age=1-Math.max(0,p.life)/p.duration;p.m.visible=true;p.m.position.set(p.x,p.y,29);p.m.scale.set(p.size*(.6+age),p.size*(.4+age*.5),1);p.m.material.opacity=.23*Math.max(0,p.life)/p.duration;}
+}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);const scale=Math.min(w/W,h/H);renderer.setViewport((w-W*scale)/2,(h-H*scale)/2,W*scale,H*scale);}
+window.addEventListener('resize',resize);resize();pose(0,0);notice.hidden=true;
+function frame(now){requestAnimationFrame(frame);let dt=last===null?0:Math.min((now-last)/1000,.04);last=now;if(document.hidden)dt=0;if(playing){dt*=speed;time+=dt;pose(time,dt);}renderer.render(scene,camera);}
+requestAnimationFrame(frame);
+} catch(error){notice.hidden=false;notice.textContent='无法启动画面，请使用支持 WebGL 的浏览器。';console.error(error);}
+</script>
+</body>
+</html>

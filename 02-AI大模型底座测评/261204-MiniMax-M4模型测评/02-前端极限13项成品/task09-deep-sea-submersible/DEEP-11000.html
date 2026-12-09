@@ -1,0 +1,2923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DEEP 11000 · 万米深海下潜科考舱（单文件版）</title>
+<meta name="description" content="沉浸式滚动叙事：驾驶载人深潜器从海面下潜至 10,984 米挑战者深渊。原生 Canvas + Web Audio 实现。">
+<style>
+:root{
+  --ink:#dceef6; --dim:rgba(220,238,246,.64); --faint:rgba(220,238,246,.36); --line:rgba(190,226,242,.18); --line2:rgba(190,226,242,.34);
+  --cyan:#8fe6ff; --amber:#ffb45a; --red:#ff6b4a; --band:#5fc8f0; --warn:0;
+  --plate:linear-gradient(180deg,rgba(3,11,18,.7),rgba(3,11,18,.4));
+  --num:"Bahnschrift","DIN Alternate","Roboto Condensed","Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --cn:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html{scrollbar-width:none;background:#020a12;-webkit-text-size-adjust:100%}
+html::-webkit-scrollbar{display:none}
+body{margin:0;color:var(--ink);font-family:var(--cn);-webkit-font-smoothing:antialiased;overflow-x:hidden;background:#020a12}
+button{font:inherit;color:inherit}
+#scene{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;z-index:0;cursor:none;will-change:transform}
+#track{height:calc(100vh + 22000px);pointer-events:none}
+
+/* ---------- 舷窗框 ---------- */
+#frame{position:fixed;inset:0;z-index:1;pointer-events:none}
+#frame .corner{position:absolute;width:30px;height:30px;border:0 solid rgba(200,232,246,.42)}
+#frame .corner.tl{left:14px;top:14px;border-left-width:1px;border-top-width:1px}
+#frame .corner.tr{right:14px;top:14px;border-right-width:1px;border-top-width:1px}
+#frame .corner.bl{left:14px;bottom:14px;border-left-width:1px;border-bottom-width:1px}
+#frame .corner.br{right:14px;bottom:14px;border-right-width:1px;border-bottom-width:1px}
+#frame .bolt{position:absolute;width:5px;height:5px;border-radius:50%;border:1px solid rgba(200,232,246,.4)}
+#frame .bolt.tl{left:21px;top:21px}#frame .bolt.tr{right:21px;top:21px}#frame .bolt.bl{left:21px;bottom:21px}#frame .bolt.br{right:21px;bottom:21px}
+#frame .edge{position:absolute;left:60px;right:60px;height:5px;opacity:.5;
+  background:repeating-linear-gradient(90deg,rgba(200,232,246,.5) 0 1px,transparent 1px 16px)}
+#frame .edge.top{top:14px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
+#frame .edge.bottom{bottom:14px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
+#frame::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--warn);
+  box-shadow:inset 0 0 120px rgba(255,140,52,.34),inset 0 0 22px rgba(255,120,40,.3)}
+
+/* ---------- HUD 容器 ---------- */
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none;text-shadow:0 1px 9px rgba(0,14,26,.72)}
+#hud button,#hud .r-body,#card,#drawer{pointer-events:auto}
+
+#title{position:absolute;left:36px;top:32px}
+#title .kicker{font:500 10px/1 var(--num);letter-spacing:.34em;color:var(--dim)}
+#title .name{font:300 30px/1 var(--num);letter-spacing:.3em;margin-top:11px;white-space:nowrap}
+#title .name span{color:var(--cyan)}
+#title .sub{margin-top:13px;display:flex;align-items:center;gap:10px;color:var(--dim);white-space:nowrap}
+#title .band-dot{width:7px;height:7px;border-radius:50%;background:var(--band);box-shadow:0 0 10px var(--band)}
+#band-cn{font-size:14px;color:var(--ink);letter-spacing:.22em}
+#band-en{font:500 10px var(--num);letter-spacing:.26em}
+#band-range{font:500 11px var(--num);letter-spacing:.08em;color:var(--faint)}
+
+/* ---------- 工具按钮 ---------- */
+#tools{position:absolute;right:22px;top:26px;display:flex}
+.tool{position:relative;appearance:none;background:none;border:0;border-left:1px solid var(--line);padding:7px 14px 8px;min-width:86px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;transition:background .25s,color .25s}
+.tool:hover{background:linear-gradient(180deg,rgba(140,220,250,.1),transparent)}
+.tool:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
+.tool .tl{font:500 10px/1 var(--num);letter-spacing:.24em;color:var(--dim)}
+.tool .tv{font:600 13px/1 var(--num);letter-spacing:.08em;color:var(--ink);font-variant-numeric:tabular-nums}
+.tool .tv i{font-style:normal;color:var(--faint)}
+.tool.on .tv{color:var(--cyan)}
+.tool.on::before{content:"";position:absolute;left:-1px;top:0;bottom:0;width:1px;background:var(--cyan)}
+.tool.warn .tv{color:var(--amber)}
+
+/* ---------- 遥测 ---------- */
+#telemetry{position:absolute;left:36px;bottom:32px;width:min(620px,48vw);padding:16px 22px 16px;background:var(--plate);border-top:1px solid var(--line2)}
+#telemetry::before,#telemetry::after{content:"";position:absolute;width:9px;height:9px;border:0 solid var(--line2)}
+#telemetry::before{left:-1px;bottom:-1px;border-left-width:1px;border-bottom-width:1px}
+#telemetry::after{right:-1px;bottom:-1px;border-right-width:1px;border-bottom-width:1px}
+.t-depth{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.t-label{font:500 10px/1.2 var(--num);letter-spacing:.2em;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+.t-big{font:300 70px/0.92 var(--num);letter-spacing:.005em;font-variant-numeric:tabular-nums;margin-top:8px;white-space:nowrap}
+.t-big small{font-size:18px;color:var(--dim);margin-left:10px;letter-spacing:.12em}
+.t-rate{text-align:right;padding-bottom:5px}
+.t-ratev{margin-top:10px;font:500 28px/1 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.t-ratev small{font-size:12px;color:var(--dim);margin-left:6px;letter-spacing:.1em}
+#rate-arrow{display:inline-block;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;margin-right:9px;vertical-align:2px}
+#rate-arrow.down{border-top:9px solid var(--cyan)}
+#rate-arrow.up{border-bottom:9px solid var(--amber)}
+#rate-arrow.idle{width:12px;height:2px;border:0;background:var(--faint);vertical-align:5px}
+.t-grid{display:grid;grid-template-columns:repeat(4,1fr);margin-top:15px;border-top:1px solid var(--line);padding-top:13px}
+.cell{padding:0 14px;border-left:1px solid var(--line);min-width:0}
+.cell:first-child{padding-left:0;border-left:0}
+.cell:last-child{padding-right:0}
+.t-val{margin-top:8px;white-space:nowrap}
+.t-val b{font:500 23px/1 var(--num);font-variant-numeric:tabular-nums}
+.t-val small{font-size:11px;color:var(--dim);margin-left:5px;letter-spacing:.06em}
+.t-sub{font-size:11px;color:var(--dim);margin-top:5px;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:2px;background:rgba(190,226,242,.14);margin-top:9px;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ink);transition:width .25s linear}
+#cell-hull.warn .t-val b,#cell-hull.warn .t-sub{color:var(--amber)}
+#cell-hull.warn .bar i{background:var(--amber)}
+#cell-hull.crit .t-val b,#cell-hull.crit .t-sub{color:var(--red)}
+#cell-hull.crit .bar i{background:var(--red)}
+
+/* ---------- 深度标尺 ---------- */
+#ruler{position:absolute;right:22px;top:92px;bottom:92px;width:214px}
+#ruler::before{content:"";position:absolute;inset:-14px -22px -34px -26px;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(2,10,18,0),rgba(2,10,18,.4) 38%,rgba(2,10,18,.58))}
+#v-light.exp{font-size:19px}
+.r-body{position:absolute;inset:0;cursor:ns-resize;touch-action:none}
+.r-bar{position:absolute;right:0;top:0;bottom:0;width:5px;background:rgba(190,226,242,.1)}
+.r-seg{position:absolute;left:0;right:0;opacity:.8}
+.r-tick{position:absolute;right:5px;width:7px;height:1px;background:var(--faint)}
+.r-tick span{position:absolute;right:12px;top:-6px;font:500 9.5px/12px var(--num);color:var(--faint);letter-spacing:.04em}
+.r-label{position:absolute;left:0;right:13px;display:flex;align-items:center;gap:7px;transform:translateY(-50%);white-space:nowrap;font-size:11px;line-height:1;color:var(--dim);pointer-events:none}
+.r-label b{font:600 11px/1 var(--num);color:var(--ink);letter-spacing:.02em}
+.r-label .ln{flex:1;height:1px;background:var(--line);min-width:8px}
+.r-label.band{font:500 10px/1 var(--num);letter-spacing:.16em;color:var(--band)}
+.r-label.band b{color:var(--band);font-weight:600}
+.r-pointer,.r-hover{position:absolute;left:0;right:-9px;top:0;height:0;will-change:transform;pointer-events:none}
+.r-pointer{z-index:2}.r-hover{z-index:3}
+.r-pointer::after,.r-hover::after{content:"";position:absolute;right:0;top:-1px;height:1px;left:0;background:var(--cyan)}
+.r-pointer::before{content:"";position:absolute;right:1px;top:-5px;border:5px solid transparent;border-right-color:var(--cyan)}
+.r-hover::after{background:var(--faint)}
+.r-hover::before{content:"";position:absolute;right:2px;top:-3px;border:3px solid transparent;border-right-color:var(--dim)}
+.r-pointer .chip,.r-hover .chip{position:absolute;left:0;top:-11px;height:22px;padding:0 9px;font:600 12px/20px var(--num);letter-spacing:.06em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.r-pointer .chip{background:#06141e;border:1px solid var(--cyan);color:#eafaff}
+.r-hover .chip{background:rgba(6,20,30,.9);border:1px solid var(--line2);color:var(--dim);opacity:0;transition:opacity .2s}
+.r-hover.show .chip{opacity:1}
+.r-foot{position:absolute;right:0;bottom:-30px;font-size:10px;color:var(--faint);letter-spacing:.12em;white-space:nowrap}
+
+/* ---------- 地标标注 / 提示 ---------- */
+#callout{position:absolute;left:0;top:0;opacity:0;transition:opacity .45s;pointer-events:none;will-change:transform}
+#callout .co-line{position:absolute;left:0;top:-40px;width:1px;height:40px;background:linear-gradient(180deg,transparent,var(--cyan))}
+#callout .co-box{position:absolute;left:12px;top:-66px;padding:6px 14px 7px 12px;border-left:1px solid var(--cyan);white-space:nowrap;background:linear-gradient(90deg,rgba(2,10,18,.62),rgba(2,10,18,.34))}
+#callout .co-en{font:500 10px/1 var(--num);letter-spacing:.28em;color:var(--cyan)}
+#callout .co-cn{font-size:16px;letter-spacing:.16em;margin-top:7px;text-shadow:0 1px 12px rgba(0,0,0,.8)}
+#callout .co-note{font-size:11px;color:var(--dim);margin-top:5px;text-shadow:0 1px 8px rgba(0,0,0,.9)}
+#callout.left .co-box{left:auto;right:12px;text-align:right;border-left:0;border-right:1px solid var(--cyan);padding:6px 12px 7px 14px;background:linear-gradient(270deg,rgba(2,10,18,.62),rgba(2,10,18,.34))}
+#hint{position:absolute;left:calc(50% + 214px);bottom:112px;transform:translateX(-50%);font-size:11px;letter-spacing:.24em;color:var(--dim);white-space:nowrap;transition:opacity .8s;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+#hint.hide{opacity:0}
+#toast{position:absolute;left:50%;top:31%;transform:translate(-50%,8px);opacity:0;transition:opacity .6s,transform .6s;text-align:center;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.9)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast .ts-k{font:500 10px/1 var(--num);letter-spacing:.4em;color:var(--cyan)}
+#toast .ts-t{font-size:22px;letter-spacing:.3em;margin-top:12px;font-weight:300}
+#toast .ts-s{font-size:12px;color:var(--dim);letter-spacing:.2em;margin-top:10px}
+
+/* ---------- 科学档案卡 ---------- */
+#card{position:absolute;right:252px;top:96px;width:376px;max-height:calc(100vh - 130px);overflow:auto;background:rgba(3,12,20,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--cyan);padding:15px 20px 13px;transform:translateX(36px);opacity:0;pointer-events:none;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .4s}
+#card.open{transform:none;opacity:1;pointer-events:auto}
+.c-head{display:flex;align-items:center;gap:12px}
+.c-id{font:600 10px/1 var(--num);letter-spacing:.26em;color:var(--cyan)}
+.c-tag{font-size:10px;letter-spacing:.2em;color:var(--dim);border:1px solid var(--line2);padding:3px 6px 3px 8px}
+.c-x{margin-left:auto;appearance:none;background:none;border:0;color:var(--dim);font-size:20px;line-height:1;cursor:pointer;padding:2px 4px}
+.c-x:hover{color:var(--ink)}
+#card h2{font-size:23px;font-weight:400;letter-spacing:.2em;margin:13px 0 0}
+.c-latin{font:italic 400 13px/1.3 Georgia,"Times New Roman",serif;color:var(--dim);margin-top:5px;letter-spacing:.03em}
+#c-cv{display:block;width:100%;height:150px;margin-top:12px;border:1px solid var(--line)}
+.c-cap{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:var(--faint);letter-spacing:.14em;margin-top:6px}
+.c-dl{margin:12px 0 0;border-top:1px solid var(--line)}
+.c-dl>div{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.c-dl dt{font:500 10px/1.6 var(--num);letter-spacing:.2em;color:var(--dim)}
+.c-dl dd{margin:0;font-size:12.5px;line-height:1.62;color:var(--ink)}
+.c-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font:500 11px/1 var(--num);letter-spacing:.12em;color:var(--faint)}
+.c-foot button{appearance:none;background:none;border:0;color:var(--dim);cursor:pointer;padding:6px 2px;font-size:12px;letter-spacing:.1em}
+.c-foot button:hover{color:var(--cyan)}
+.c-foot button:disabled{opacity:.3;cursor:default}
+
+/* ---------- 图鉴抽屉 ---------- */
+#drawer{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(1,6,11,.66);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#drawer.open{display:flex}
+.dr-panel{width:min(980px,94vw);max-height:88vh;overflow:auto;background:rgba(3,12,20,.94);border-top:1px solid var(--cyan);padding:20px 26px 16px}
+.dr-head{display:flex;align-items:center;gap:26px}
+.dr-kicker{font:500 10px/1 var(--num);letter-spacing:.34em;color:var(--cyan)}
+.dr-head h2{font-size:22px;font-weight:400;letter-spacing:.3em;margin:9px 0 0}
+.dr-prog{margin-left:auto;width:220px;text-align:right;font:600 13px/1 var(--num);letter-spacing:.1em;color:var(--ink)}
+.dr-prog .bar{margin-top:9px}
+.dr-prog .bar i{background:var(--cyan)}
+.dr-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:18px}
+.slot{appearance:none;background:rgba(120,190,220,.05);border:1px solid var(--line);padding:0 0 8px;cursor:pointer;text-align:left;color:var(--ink);transition:border-color .25s,background .25s}
+.slot:hover{border-color:var(--line2);background:rgba(120,190,220,.1)}
+.slot canvas{display:block;width:100%;height:76px}
+.slot .s-n{font-size:12px;letter-spacing:.12em;margin:7px 9px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .s-l{font:italic 10px/1.3 Georgia,serif;color:var(--faint);margin:3px 9px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.locked{cursor:default;border-style:dashed}
+.slot.locked:hover{border-color:var(--line);background:rgba(120,190,220,.05)}
+.slot.locked .s-n{color:var(--faint)}
+.dr-foot{margin-top:14px;font-size:11px;color:var(--faint);letter-spacing:.1em}
+
+/* ---------- 开场 ---------- */
+#intro{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 50% 46%,rgba(2,10,18,.5),rgba(2,10,18,.82));transition:opacity .9s ease,visibility .9s;cursor:default}
+#intro.hide{opacity:0;visibility:hidden;pointer-events:none}
+.in-box{max-width:860px;padding:0 28px}
+.in-kicker{font:500 10px/1 var(--num);letter-spacing:.42em;color:var(--dim)}
+.in-title{font:200 clamp(54px,9.4vw,132px)/1 var(--num);letter-spacing:.2em;margin:26px 0 0;padding-left:.2em;white-space:nowrap}
+.in-title span{color:var(--cyan)}
+.in-rule{width:120px;height:1px;background:var(--line2);margin:26px auto 22px}
+.in-cn{font-size:clamp(15px,1.5vw,20px);letter-spacing:.62em;padding-left:.62em}
+.in-desc{font-size:13px;line-height:2;color:var(--dim);margin:22px 0 0;letter-spacing:.08em}
+.in-actions{display:flex;gap:14px;justify-content:center;margin-top:30px;flex-wrap:wrap}
+.btn{appearance:none;background:none;border:1px solid var(--line2);color:var(--ink);padding:13px 26px;font-size:13px;letter-spacing:.24em;cursor:pointer;transition:background .25s,border-color .25s,color .25s}
+.btn:hover{border-color:var(--cyan);background:rgba(143,230,255,.08)}
+.btn.primary{border-color:var(--cyan);color:var(--cyan)}
+.btn.primary:hover{background:rgba(143,230,255,.16)}
+.btn:focus-visible{outline:1px solid var(--cyan);outline-offset:3px}
+.in-keys{list-style:none;margin:34px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;font-size:11px;color:var(--dim);letter-spacing:.1em}
+.in-keys kbd{font:600 10px/1 var(--num);letter-spacing:.1em;border:1px solid var(--line2);padding:4px 6px;margin-right:6px;color:var(--ink)}
+.in-keys li kbd+ kbd{margin-left:-2px}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:1180px){
+  #card{right:auto;left:36px;top:126px}
+  .dr-grid{grid-template-columns:repeat(4,1fr)}
+  #ruler{width:186px}
+  .r-label{font-size:10px}
+}
+@media (max-width:900px){
+  #telemetry{width:calc(100vw - 72px);left:22px;bottom:22px}
+  .t-big{font-size:52px}
+  #tools .tool{min-width:0;padding:7px 9px}
+  .tool .tl{letter-spacing:.1em}
+  #ruler{top:108px;bottom:230px;width:150px}
+  .r-label .ln{display:none}
+  .r-label{right:16px}
+  .r-label span.t{display:none}
+  .r-foot{display:none}
+  #title{left:22px;top:22px}
+  #title .name{font-size:22px}
+  #hint{display:none}
+  #ruler::before{inset:-14px -22px -14px -16px}
+  .dr-grid{grid-template-columns:repeat(3,1fr)}
+  #card{left:22px;right:22px;width:auto;top:108px}
+}
+@media (max-width:640px){
+  .t-grid{grid-template-columns:repeat(2,1fr);row-gap:12px}
+  .cell:nth-child(3){padding-left:0;border-left:0}
+  #tools{top:98px;right:22px;left:22px;justify-content:space-between}
+  #tools .tool{padding:7px 6px 8px;min-width:0;flex:1}
+  #title .sub{margin-top:9px}
+  #callout .co-note{display:none}
+  #callout .co-cn{font-size:14px}
+  #card{top:150px;max-height:calc(100vh - 310px)}
+  .in-keys{display:none}
+  #ruler{top:158px;bottom:372px;width:96px}
+  .r-tick span{display:none}
+}
+@media (max-height:640px){
+  #ruler{top:84px;bottom:64px}
+  .t-big{font-size:50px}
+  .t-sub{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #intro,#card,#toast{transition:none}
+}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="深海舷窗视图"></canvas>
+
+<div id="frame" aria-hidden="true">
+  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+  <i class="bolt tl"></i><i class="bolt tr"></i><i class="bolt bl"></i><i class="bolt br"></i>
+  <i class="edge top"></i><i class="edge bottom"></i>
+</div>
+
+<div id="hud">
+  <header id="title">
+    <div class="kicker">MARIANA TRENCH · CHALLENGER DEEP</div>
+    <div class="name">DEEP <span>11000</span></div>
+    <div class="sub"><i class="band-dot" id="band-dot"></i><span id="band-cn">透光带</span><span id="band-en">EPIPELAGIC</span><span id="band-range">0 – 200 m</span></div>
+  </header>
+
+  <nav id="tools" aria-label="潜航控制">
+    <button class="tool" id="btn-codex" title="科考图鉴（C）"><span class="tl">科考图鉴</span><span class="tv"><b id="codex-n">0</b> / <i id="codex-total">23</i></span></button>
+    <button class="tool" id="btn-cruise" title="自动科考巡航（A）"><span class="tl">自动巡航</span><span class="tv" id="cruise-state">OFF</span></button>
+    <button class="tool" id="btn-lamp" title="探照灯（L）"><span class="tl">探照灯</span><span class="tv" id="lamp-state">AUTO</span></button>
+    <button class="tool" id="btn-audio" title="水声环境（M）"><span class="tl">水声</span><span class="tv" id="audio-state">OFF</span></button>
+  </nav>
+
+  <section id="telemetry" aria-label="潜航遥测">
+    <div class="t-depth">
+      <div>
+        <div class="t-label">DEPTH · 当前深度</div>
+        <div class="t-big"><span id="v-depth">0</span><small>m</small></div>
+      </div>
+      <div class="t-rate">
+        <div class="t-label">下潜速率 DESCENT RATE</div>
+        <div class="t-ratev"><i id="rate-arrow" class="idle"></i><b id="v-rate">0.0</b><small>m/s</small></div>
+      </div>
+    </div>
+    <div class="t-grid">
+      <div class="cell">
+        <div class="t-label">水压 PRESSURE</div>
+        <div class="t-val"><b id="v-mpa">0.10</b><small>MPa</small></div>
+        <div class="t-sub" id="v-atm">1 ATM</div>
+        <div class="bar"><i id="bar-p"></i></div>
+      </div>
+      <div class="cell">
+        <div class="t-label">水温 TEMP</div>
+        <div class="t-val"><b id="v-temp">28.6</b><small>℃</small></div>
+        <div class="t-sub" id="v-thermo">表层暖水</div>
+        <div class="bar"><i id="bar-t"></i></div>
+      </div>
+      <div class="cell">
+        <div class="t-label">透光率 LIGHT</div>
+        <div class="t-val"><b id="v-light">100.0</b><small>%</small></div>
+        <div class="t-sub" id="v-light-sub">阳光直射</div>
+        <div class="bar"><i id="bar-l"></i></div>
+      </div>
+      <div class="cell" id="cell-hull">
+        <div class="t-label">舱体应力 HULL</div>
+        <div class="t-val"><b id="v-hull">0</b><small>%</small></div>
+        <div class="t-sub" id="v-hull-sub">正常</div>
+        <div class="bar"><i id="bar-h"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <aside id="ruler" aria-label="深度标尺">
+    <div class="r-body" id="ruler-body">
+      <div class="r-pointer" id="ruler-pointer"><span class="chip" id="ruler-ptr-val">0 m</span></div>
+      <div class="r-hover" id="ruler-hover"><span class="chip" id="ruler-hover-val"></span></div>
+    </div>
+    <div class="r-foot">点击任意深度 · 平滑下潜 / 上浮</div>
+  </aside>
+
+  <div id="callout" aria-live="polite"><i class="co-line"></i><div class="co-box"><div class="co-en" id="co-en"></div><div class="co-cn" id="co-cn"></div><div class="co-note" id="co-note"></div></div></div>
+  <div id="hint" class="hide">滚轮下潜 · 鼠标操纵探照灯 · 单击 / 空格发射声呐</div>
+  <div id="toast" role="status"></div>
+
+  <article id="card" aria-label="科学档案">
+    <header class="c-head"><span class="c-id" id="c-id"></span><span class="c-tag">已采样</span><button class="c-x" id="c-close" aria-label="关闭档案">×</button></header>
+    <h2 id="c-name"></h2>
+    <div class="c-latin" id="c-latin"></div>
+    <canvas id="c-cv"></canvas>
+    <div class="c-cap"><span>真实尺度对比</span><span id="c-size"></span></div>
+    <dl class="c-dl">
+      <div><dt>栖息深度</dt><dd id="c-depth"></dd></div>
+      <div><dt>发光机制</dt><dd id="c-light"></dd></div>
+      <div><dt>科考笔记</dt><dd id="c-note"></dd></div>
+    </dl>
+    <footer class="c-foot"><button id="c-prev">‹ 上一条</button><span id="c-idx"></span><button id="c-next">下一条 ›</button></footer>
+  </article>
+
+  <div id="drawer" role="dialog" aria-label="科考图鉴">
+    <div class="dr-panel">
+      <header class="dr-head">
+        <div><div class="dr-kicker">DEEP-SEA CODEX</div><h2>科考图鉴</h2></div>
+        <div class="dr-prog"><span id="dr-count">0 / 23</span><div class="bar"><i id="dr-bar"></i></div></div>
+        <button class="c-x" id="dr-close" aria-label="关闭图鉴">×</button>
+      </header>
+      <div class="dr-grid" id="dr-grid"></div>
+      <footer class="dr-foot">用探照灯照亮生物后点击即可采样；未采样条目仅显示栖息深度线索。</footer>
+    </div>
+  </div>
+</div>
+
+<div id="intro">
+  <div class="in-box">
+    <div class="in-kicker">MARIANA TRENCH · CHALLENGER DEEP · 11°22′N 142°35′E</div>
+    <h1 class="in-title">DEEP <span>11000</span></h1>
+    <div class="in-rule"></div>
+    <div class="in-cn">万米深海下潜科考舱</div>
+    <p class="in-desc">驾驶载人深潜器，从阳光海面一路下潜至 10,984 米挑战者深渊。<br>滚动滚轮控制深度，移动鼠标操纵探照灯，单击或按空格发射声呐。</p>
+    <div class="in-actions">
+      <button id="in-start" class="btn primary">开启水声 · 开始下潜</button>
+      <button id="in-mute" class="btn">静音进入</button>
+    </div>
+    <ul class="in-keys">
+      <li><kbd>滚轮</kbd>下潜 / 上浮</li>
+      <li><kbd>鼠标</kbd>探照灯</li>
+      <li><kbd>单击</kbd><kbd>空格</kbd>声呐脉冲</li>
+      <li><kbd>点击生物</kbd>采样</li>
+      <li><kbd>L</kbd>灯光<kbd>A</kbd>巡航<kbd>M</kbd>水声<kbd>C</kbd>图鉴</li>
+    </ul>
+  </div>
+</div>
+
+<div id="track" aria-hidden="true"></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#dceef6;background:#020a12">本体验需要启用 JavaScript。</p></noscript>
+
+<script>
+/* ---- js/util.js ---- */
+(function () {
+  'use strict';
+  const TAU = Math.PI * 2, PI = Math.PI;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const sat = (v) => clamp(v, 0, 1);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const easeOutQuint = (t) => 1 - Math.pow(1 - t, 5);
+  const easeInOutSine = (t) => -(Math.cos(PI * t) - 1) / 2;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+  function noise1(x, seed) {
+    return Math.sin(x + seed) * 0.5 + Math.sin(x * 2.3 + seed * 1.7) * 0.3 + Math.sin(x * 4.1 + seed * 2.9) * 0.2;
+  }
+
+  function hexToRgb(h) {
+    h = h.replace('#', '');
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    const n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const toLin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const toSrgb = (c) => { c = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; return Math.round(clamp(c, 0, 1) * 255); };
+  function mixRgb(a, b, t) {
+    return [toSrgb(lerp(toLin(a[0]), toLin(b[0]), t)), toSrgb(lerp(toLin(a[1]), toLin(b[1]), t)), toSrgb(lerp(toLin(a[2]), toLin(b[2]), t))];
+  }
+  function rgba(c, a) { return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a == null ? 1 : a) + ')'; }
+
+  function _seg(stops, x) {
+    const n = stops.length;
+    if (x <= stops[0][0]) return [stops[0], stops[0], 0];
+    if (x >= stops[n - 1][0]) return [stops[n - 1], stops[n - 1], 0];
+    for (let i = 1; i < n; i++) {
+      if (x <= stops[i][0]) { const a = stops[i - 1], b = stops[i]; return [a, b, (x - a[0]) / (b[0] - a[0])]; }
+    }
+    return [stops[n - 1], stops[n - 1], 0];
+  }
+  function sampleNum(stops, x) { const [a, b, t] = _seg(stops, x); return lerp(a[1], b[1], t); }
+  function sampleColor(stops, x) {
+    const [a, b, t] = _seg(stops, x);
+    return mixRgb(a[1], b[1], t);
+  }
+  const colorStops = (arr) => arr.map((s) => [s[0], hexToRgb(s[1])]);
+  function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
+
+  window.U = {
+    TAU, PI, clamp, sat, lerp, smoothstep, easeInOutCubic, easeOutCubic, easeOutQuint, easeInOutSine,
+    mulberry32, hash, noise1, hexToRgb, mixRgb, rgba, sampleNum, sampleColor, colorStops, fmtInt,
+  };
+})();
+</script>
+<script>
+/* ---- js/model.js ---- */
+(function () {
+  'use strict';
+  const U = window.U;
+  const MAX_DEPTH = 10984;          // 挑战者深渊（任务书口径）
+  const K_PX = 3;                   // 900px 视口下主图层 1 m = 3 px
+  const SCROLL_LEN = 22000;         // 虚拟滚动总长（px）
+
+  const BANDS = [
+    { id: 'sun', name: '透光带', en: 'EPIPELAGIC', from: 0, to: 200, color: '#5fc8f0' },
+    { id: 'twilight', name: '暮光带', en: 'MESOPELAGIC', from: 200, to: 1000, color: '#3f7fd0' },
+    { id: 'midnight', name: '午夜带', en: 'BATHYPELAGIC', from: 1000, to: 4000, color: '#2a4f9c' },
+    { id: 'abyss', name: '深渊带', en: 'ABYSSOPELAGIC', from: 4000, to: 6000, color: '#27356f' },
+    { id: 'hadal', name: '超深渊带', en: 'HADALPELAGIC', from: 6000, to: 10984, color: '#8a4a3a' },
+  ];
+  function bandAt(d) {
+    for (let i = BANDS.length - 1; i >= 0; i--) if (d >= BANDS[i].from) return i;
+    return 0;
+  }
+
+  // 海水温度剖面（西太平洋热带海域示意）：温跃层 → 深层 1.5℃ → 超深渊绝热升温
+  const TEMP_STOPS = [[0, 28.6], [50, 27.4], [100, 24.2], [200, 17.6], [300, 13.4], [500, 8.8], [750, 6.1], [1000, 4.4],
+    [1500, 3.2], [2000, 2.5], [3000, 1.9], [4000, 1.62], [5000, 1.5], [6000, 1.48], [7000, 1.53], [8000, 1.64],
+    [9000, 1.82], [10000, 2.08], [10984, 2.4]];
+  function temperatureC(d) { return U.sampleNum(TEMP_STOPS, d); }
+
+  // 静水压强：P = P0 + ρgh（ρ 随深度略增，取等效系数 0.0099 MPa/m → 10,984 m ≈ 108.8 MPa）
+  function pressureMPa(d) { return 0.101325 + 0.0099 * d; }
+  function pressureAtm(d) { return pressureMPa(d) / 0.101325; }
+
+  // 透光率：海面 100%，按 e 指数衰减（200 m ≈ 1%）
+  function lightPct(d) { return d <= 0 ? 100 : 100 * Math.exp(-d / 42.5); }
+
+  // 环境暗度（遮罩不透明度）
+  const DARK_STOPS = [[0, 0], [100, 0], [200, 0.1], [400, 0.46], [700, 0.76], [1000, 0.9], [1500, 0.95], [2500, 0.975],
+    [4000, 0.985], [6000, 0.99], [10984, 0.993]];
+  function darkness(d) { return U.sampleNum(DARK_STOPS, d); }
+
+  // 探照灯自动点亮曲线
+  const LAMP_STOPS = [[0, 0], [480, 0], [700, 0.5], [1000, 1], [10984, 1]];
+  function lampAuto(d) { return U.sampleNum(LAMP_STOPS, d); }
+
+  function hullPct(d) { return pressureMPa(d) / pressureMPa(MAX_DEPTH) * 100; }
+
+  const LANDMARKS = [
+    { id: 'ship', d: 0, name: '科考母船', en: 'R/V SUPPORT', note: '海面 · 0 m' },
+    { id: 'freedive', d: 214, name: '自由潜水极限', en: 'NO-LIMITS FREEDIVE', note: '无限制自由潜水纪录 214 m（2007）' },
+    { id: 'sub', d: 400, name: '核潜艇潜深', en: 'NUCLEAR SUBMARINE', note: '典型下潜深度约 400 m' },
+    { id: 'sperm', d: 2250, name: '抹香鲸最深下潜', en: 'SPERM WHALE', note: '记录约 2,250 m' },
+    { id: 'titanic', d: 3800, name: '泰坦尼克号残骸', en: 'RMS TITANIC', note: '1912 年沉没 · 船首残骸' },
+    { id: 'vent', d: 4600, name: '黑烟囱热液喷口', en: 'BLACK SMOKER', note: '喷口流体可达 350 ℃' },
+    { id: 'everest', d: 8848, name: '珠穆朗玛峰倒置', en: 'MT. EVEREST INVERTED', note: '海面下 8,848 m' },
+    { id: 'fendouzhe', d: 10909, name: '奋斗者号', en: 'FENDOUZHE · 2020', note: '2020 年坐底 10,909 m' },
+    { id: 'challenger', d: 10984, name: '挑战者深渊', en: 'CHALLENGER DEEP', note: '海沟底部 · 10,984 m' },
+  ];
+
+  window.M = { MAX_DEPTH, K_PX, SCROLL_LEN, BANDS, bandAt, temperatureC, pressureMPa, pressureAtm, lightPct, darkness, lampAuto, hullPct, LANDMARKS };
+})();
+</script>
+<script>
+/* ---- js/audio.js ---- */
+(function () {
+  'use strict';
+  const U = window.U, { clamp, lerp, smoothstep } = U;
+  let ac = null, master, dry, wet, on = false;
+  let flowG, flowF, droneG, rumbleG, thrG, hullG, hullF;
+  let bubbleT = 0.6;
+
+  function noiseBuf(sec, brown) {
+    const n = (ac.sampleRate * sec) | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w; }
+    return b;
+  }
+  function impulse(sec, decay) {
+    const n = (ac.sampleRate * sec) | 0, b = ac.createBuffer(2, n, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n, w = (Math.random() * 2 - 1) * Math.pow(1 - t, decay); lp += (w - lp) * 0.16; d[i] = lp; } }
+    return b;
+  }
+  function loop(buf) { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; }
+
+  function init() {
+    if (ac) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try { ac = new AC(); } catch (e) { ac = null; return false; }
+    master = ac.createGain(); master.gain.value = 0;
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3.5; comp.attack.value = 0.01; comp.release.value = 0.4;
+    master.connect(comp); comp.connect(ac.destination);
+    dry = ac.createGain(); dry.gain.value = 1; dry.connect(master);
+    const conv = ac.createConvolver(); conv.buffer = impulse(3.4, 2.4);
+    wet = ac.createGain(); wet.gain.value = 0.85; wet.connect(conv); conv.connect(master);
+    const white = noiseBuf(3, false), brown = noiseBuf(5, true);
+
+    // 浅海水流
+    flowF = ac.createBiquadFilter(); flowF.type = 'bandpass'; flowF.frequency.value = 620; flowF.Q.value = 0.6;
+    flowG = ac.createGain(); flowG.gain.value = 0;
+    loop(white).connect(flowF); flowF.connect(flowG); flowG.connect(dry); flowG.connect(wet);
+    const lfo = ac.createOscillator(); lfo.frequency.value = 0.13; const lg = ac.createGain(); lg.gain.value = 240; lfo.connect(lg); lg.connect(flowF.frequency); lfo.start();
+
+    // 深海水压低鸣
+    droneG = ac.createGain(); droneG.gain.value = 0;
+    const dlp = ac.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 170;
+    [[46, 'sine', 1], [46.7, 'sine', 0.9], [92.6, 'triangle', 0.22], [69.3, 'sine', 0.35]].forEach((q) => { const o = ac.createOscillator(); o.type = q[1]; o.frequency.value = q[0]; const g = ac.createGain(); g.gain.value = q[2]; o.connect(g); g.connect(dlp); o.start(); });
+    dlp.connect(droneG); droneG.connect(dry);
+    const breathe = ac.createOscillator(); breathe.frequency.value = 0.09; const bg = ac.createGain(); bg.gain.value = 0.05; breathe.connect(bg); bg.connect(droneG.gain); breathe.start();
+
+    // 高压低频轰鸣
+    const rlp = ac.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 115;
+    rumbleG = ac.createGain(); rumbleG.gain.value = 0; loop(brown).connect(rlp); rlp.connect(rumbleG); rumbleG.connect(dry);
+
+    // 推进器
+    const tf = ac.createBiquadFilter(); tf.type = 'bandpass'; tf.frequency.value = 190; tf.Q.value = 1.1;
+    thrG = ac.createGain(); thrG.gain.value = 0; loop(white).connect(tf); tf.connect(thrG); thrG.connect(dry);
+
+    // 耐压壳体共振
+    hullF = ac.createBiquadFilter(); hullF.type = 'bandpass'; hullF.frequency.value = 236; hullF.Q.value = 14;
+    hullG = ac.createGain(); hullG.gain.value = 0; loop(white).connect(hullF); hullF.connect(hullG); hullG.connect(dry); hullG.connect(wet);
+    return true;
+  }
+
+  function setOn(v) {
+    if (v && !init()) return false;
+    on = v;
+    if (ac && v && ac.state === 'suspended') ac.resume();
+    if (ac) master.gain.setTargetAtTime(v ? 0.9 : 0, ac.currentTime, 0.35);
+    return on;
+  }
+  function toggle() { return setOn(!on); }
+
+  function update(depth, rate, dt) {
+    if (!ac || !on) return;
+    const t = ac.currentTime, tc = 0.5;
+    flowG.gain.setTargetAtTime(0.085 * (1 - smoothstep(180, 900, depth)), t, tc);
+    droneG.gain.setTargetAtTime(0.2 * smoothstep(150, 2600, depth), t, tc);
+    rumbleG.gain.setTargetAtTime(0.36 * smoothstep(600, 6500, depth), t, tc);
+    thrG.gain.setTargetAtTime(Math.min(0.06, Math.abs(rate) / 900), t, 0.25);
+    hullG.gain.setTargetAtTime(0.05 * smoothstep(7800, 10600, depth), t, tc);
+    if (depth < 420) {
+      bubbleT -= dt;
+      if (bubbleT <= 0) { bubble(0.035 * (1 - depth / 520)); bubbleT = 0.12 + Math.random() * (0.5 + depth / 200); }
+    }
+  }
+
+  function bubble(g) {
+    const t = ac.currentTime, o = ac.createOscillator(), v = ac.createGain(), f0 = 380 + Math.random() * 900, d = 0.05 + Math.random() * 0.06;
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 1.9, t + d);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + 0.006); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(v); v.connect(dry); o.start(t); o.stop(t + d + 0.02);
+  }
+
+  function ping(pan) {
+    if (!ac || !on) return;
+    const t = ac.currentTime;
+    const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    if (p) { p.pan.value = clamp(pan || 0, -1, 1); p.connect(dry); p.connect(wet); }
+    const out = p || dry;
+    [[1480, 0.2, 1.15, 0], [2220, 0.05, 0.5, 0], [740, 0.05, 0.9, 0], [1480, 0.075, 0.9, 0.44], [1480, 0.036, 0.8, 0.98], [1466, 0.02, 0.7, 1.62]].forEach((q) => {
+      const o = ac.createOscillator(), v = ac.createGain(), t0 = t + q[3];
+      o.type = 'sine'; o.frequency.setValueAtTime(q[0] * 1.012, t0); o.frequency.exponentialRampToValueAtTime(q[0] * 0.985, t0 + q[2]);
+      v.gain.setValueAtTime(0.0001, t0); v.gain.linearRampToValueAtTime(q[1], t0 + 0.006); v.gain.exponentialRampToValueAtTime(0.0001, t0 + q[2]);
+      o.connect(v); v.connect(out); o.start(t0); o.stop(t0 + q[2] + 0.05);
+    });
+    const n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain();
+    n.buffer = noiseBuf(0.05, false); nf.type = 'highpass'; nf.frequency.value = 2400;
+    ng.gain.setValueAtTime(0.05, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    n.connect(nf); nf.connect(ng); ng.connect(out); n.start(t);
+  }
+
+  function sample() {
+    if (!ac || !on) return;
+    const t = ac.currentTime;
+    [[1318.5, 0, 0.11], [1975.5, 0.075, 0.085], [2637, 0.15, 0.04]].forEach((q) => {
+      const o = ac.createOscillator(), v = ac.createGain(), t0 = t + q[1];
+      o.type = 'sine'; o.frequency.value = q[0];
+      v.gain.setValueAtTime(0.0001, t0); v.gain.linearRampToValueAtTime(q[2], t0 + 0.004); v.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+      o.connect(v); v.connect(dry); v.connect(wet); o.start(t0); o.stop(t0 + 0.6);
+    });
+  }
+
+  function creak() {
+    if (!ac || !on) return;
+    const t = ac.currentTime, dur = 1.5 + Math.random() * 1.1, f = 150 + Math.random() * 120;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 9;
+    bp.frequency.setValueAtTime(f * 3.2, t); bp.frequency.exponentialRampToValueAtTime(f * 1.4, t + dur);
+    const v = ac.createGain();
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.05 + Math.random() * 0.03, t + 0.22); v.gain.setValueAtTime(0.045, t + dur * 0.55); v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    [1, 1.51, 2.37, 3.12].forEach((m, i) => { const o = ac.createOscillator(); o.type = i ? 'sine' : 'sawtooth'; o.frequency.setValueAtTime(f * m, t); o.frequency.linearRampToValueAtTime(f * m * (0.9 + Math.random() * 0.06), t + dur); const g = ac.createGain(); g.gain.value = [0.5, 0.3, 0.2, 0.1][i]; o.connect(g); g.connect(bp); o.start(t); o.stop(t + dur + 0.05); });
+    bp.connect(v); v.connect(wet); v.connect(dry);
+    const n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain();
+    n.buffer = noiseBuf(0.06, false); nf.type = 'bandpass'; nf.frequency.value = 1800; nf.Q.value = 3;
+    ng.gain.setValueAtTime(0.05, t + 0.02); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    n.connect(nf); nf.connect(ng); ng.connect(wet); n.start(t + 0.02);
+  }
+
+  function band() {
+    if (!ac || !on) return;
+    const t = ac.currentTime, o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(52, t + 1.5);
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.075, t + 0.3); v.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+    o.connect(v); v.connect(dry); v.connect(wet); o.start(t); o.stop(t + 1.8);
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = noiseBuf(1.6, false); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(520, t); f.frequency.exponentialRampToValueAtTime(110, t + 1.5);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.045, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    n.connect(f); f.connect(g); g.connect(dry); g.connect(wet); n.start(t);
+  }
+
+  function thud() {
+    if (!ac || !on) return;
+    const t = ac.currentTime, o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.6);
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.22, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    o.connect(v); v.connect(dry); v.connect(wet); o.start(t); o.stop(t + 1);
+  }
+
+  window.Audio2 = { init, toggle, setOn, update, ping, sample, creak, band, thud, get on() { return on; }, get ready() { return !!ac; } };
+})();
+</script>
+<script>
+/* ---- js/fauna.js ---- */
+(function () {
+  'use strict';
+  const U = window.U, { TAU, PI, clamp, sat, lerp, smoothstep, hash, rgba } = U;
+  const sin = Math.sin, cos = Math.cos, abs = Math.abs;
+  const KIND = (window.KIND = window.KIND || {});
+
+  /* ------------------------------------------------------------------ *
+   *  Pen：统一「全彩 / 声呐轮廓」两种绘制模式
+   * ------------------------------------------------------------------ */
+  class Pen {
+    constructor(ctx, mode, tint, alpha) {
+      this.c = ctx; this.mode = mode || 'full'; this.tint = tint || [132, 232, 255];
+      this.a = alpha == null ? 1 : alpha; this.out = this.mode === 'outline';
+    }
+    fill(style) {
+      const c = this.c;
+      if (this.out) {
+        c.fillStyle = rgba(this.tint, 0.09 * this.a); c.fill();
+        c.strokeStyle = rgba(this.tint, 0.92 * this.a); c.lineWidth = 1.1; c.stroke();
+      } else { c.fillStyle = style; c.fill(); }
+    }
+    stroke(style, w) { if (this.out) return; const c = this.c; c.strokeStyle = style; c.lineWidth = w; c.stroke(); }
+    both(style, w) {
+      const c = this.c;
+      if (this.out) { c.fillStyle = rgba(this.tint, 0.09 * this.a); c.fill(); c.strokeStyle = rgba(this.tint, 0.92 * this.a); c.lineWidth = 1.1; c.stroke(); }
+      else { c.fillStyle = style; c.fill(); if (w) { c.strokeStyle = style; c.lineWidth = w; c.stroke(); } }
+    }
+    grad(x0, y0, x1, y1, stops) {
+      if (this.out) return null;
+      const g = this.c.createLinearGradient(x0, y0, x1, y1);
+      for (const s of stops) g.addColorStop(s[0], s[1]);
+      return g;
+    }
+    rgrad(x, y, r0, r1, stops) {
+      if (this.out) return null;
+      const g = this.c.createRadialGradient(x, y, r0, x, y, r1);
+      for (const s of stops) g.addColorStop(s[0], s[1]);
+      return g;
+    }
+    detail(fn) { if (!this.out) fn(this.c); }
+    dot(x, y, r, color) { if (this.out) return; const c = this.c; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = color; c.fill(); }
+    line(x0, y0, x1, y1, color, w) {
+      const c = this.c; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1);
+      if (this.out) { c.strokeStyle = rgba(this.tint, 0.5 * this.a); c.lineWidth = 0.8; } else { c.strokeStyle = color; c.lineWidth = w; }
+      c.stroke();
+    }
+  }
+  window.Pen = Pen;
+
+  /* 锥形带状体（触手 / 腕足 / 鳍条） */
+  function ribbon(c, pts, w0, w1) {
+    const n = pts.length, L = [], R = [];
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      let dx = b[0] - a[0], dy = b[1] - a[1]; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      const w = lerp(w0, w1, i / (n - 1)) * 0.5;
+      L.push([p[0] - dy * w, p[1] + dx * w]); R.push([p[0] + dy * w, p[1] - dx * w]);
+    }
+    c.beginPath(); c.moveTo(L[0][0], L[0][1]);
+    for (let i = 1; i < n; i++) c.lineTo(L[i][0], L[i][1]);
+    for (let i = n - 1; i >= 0; i--) c.lineTo(R[i][0], R[i][1]);
+    c.closePath();
+  }
+  /* 波动线（触手） */
+  function strand(c, x0, y0, len, ang, amp, t, ph, n, k) {
+    k = k || 5; c.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const s = i / n, w = sin(s * k + t * 2 + ph) * amp * s;
+      const x = x0 + cos(ang) * len * s - sin(ang) * w, y = y0 + sin(ang) * len * s + cos(ang) * w;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+  }
+  function glowDot(c, x, y, r, col, a) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rgba(col, a)); g.addColorStop(0.32, rgba(col, a * 0.42)); g.addColorStop(1, rgba(col, 0));
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  }
+  function eye(p, x, y, r, o) {
+    o = o || {};
+    p.detail(() => {
+      const c = p.c;
+      if (o.ring) { c.beginPath(); c.arc(x, y, r * 1.25, 0, TAU); c.fillStyle = o.ring; c.fill(); }
+      c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = o.iris || '#0a0c10'; c.fill();
+      c.beginPath(); c.arc(x - r * 0.28, y - r * 0.34, r * 0.3, 0, TAU); c.fillStyle = o.hl || 'rgba(255,255,255,.78)'; c.fill();
+    });
+  }
+  function blotches(p, seed, n, x0, x1, y0, y1, r0, r1, color) {
+    p.detail(() => {
+      const c = p.c; c.fillStyle = color;
+      for (let i = 0; i < n; i++) {
+        const x = lerp(x0, x1, hash(seed + i * 3.3)), y = lerp(y0, y1, hash(seed + i * 7.1 + 2)), r = lerp(r0, r1, hash(seed + i * 11.7 + 5));
+        c.beginPath(); c.ellipse(x, y, r * 1.5, r, hash(seed + i) * PI, 0, TAU); c.fill();
+      }
+    });
+  }
+  window.Fauna = { ribbon, strand, glowDot, eye, blotches };
+
+  /* ================================================================== *
+   * 1. 蓝鲸 Balaenoptera musculus
+   * ================================================================== */
+  function drawBlueWhale(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, sp = 1.05 + a * 1.3;
+    const ty = sin(t * sp + ph) * 3.0, tm = sin(t * sp + ph - 0.8) * 1.4;
+    c.save(); c.translate(-44, ty); c.rotate(sin(t * sp + ph - 1.5) * 0.26);
+    c.beginPath(); c.moveTo(3, 0); c.bezierCurveTo(-1, -2, -7, -6, -15, -9.5); c.bezierCurveTo(-13, -5.5, -10.5, -2.5, -9, 0);
+    c.bezierCurveTo(-10.5, 2.5, -13, 5.5, -15, 9.5); c.bezierCurveTo(-7, 6, -1, 2, 3, 0); c.closePath();
+    p.fill(p.grad(0, 0, -15, 0, [[0, '#2a577d'], [1, '#1c3f60']])); c.restore();
+    c.beginPath(); c.moveTo(50, 1.5); c.bezierCurveTo(47, -6.5, 33, -12, 12, -12.5 + tm * 0.2);
+    c.bezierCurveTo(-10, -13, -30, -9 + tm, -43, -3.2 + ty); c.lineTo(-45, 1.2 + ty);
+    c.bezierCurveTo(-30, 5.5 + tm, -10, 10.5, 12, 11.5); c.bezierCurveTo(30, 12, 45, 8.5, 50, 1.5); c.closePath();
+    p.fill(p.grad(0, -13, 0, 12, [[0, '#1d4468'], [0.5, '#356a94'], [1, '#8cb9d2']]));
+    blotches(p, 11, 22, -36, 40, -9, 8, 1.2, 3.2, 'rgba(170,208,232,.10)');
+    p.detail(() => {
+      c.strokeStyle = 'rgba(18,44,70,.5)'; c.lineWidth = 0.45;
+      for (let i = 0; i < 7; i++) { c.beginPath(); c.moveTo(47, 3.5 + i * 0.7); c.bezierCurveTo(34, 6 + i * 0.8, 18, 8.6 + i * 0.45, 2 - i * 1.5, 10.2 + i * 0.12); c.stroke(); }
+      c.strokeStyle = 'rgba(14,36,58,.75)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(49.6, 2.6); c.quadraticCurveTo(40, 4.6, 31, 3.2); c.stroke();
+    });
+    c.save(); c.translate(24, 7); c.rotate(0.22 + sin(t * 0.9 + ph) * 0.2);
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-2, 6, -10, 14, -21, 17); c.bezierCurveTo(-14, 10, -8, 3, -5, -1); c.closePath();
+    p.fill(p.grad(0, 0, -20, 16, [[0, '#2f6189'], [1, '#6d9dbb']])); c.restore();
+    c.beginPath(); c.moveTo(-26, -8.4 + tm * 0.8); c.quadraticCurveTo(-30, -12.2 + tm, -33.5, -7.6 + tm * 0.8); c.closePath(); p.fill('#1d4468');
+    eye(p, 37.5, -1.2, 0.95, { ring: 'rgba(20,44,66,.6)' });
+  }
+  KIND.bluewhale = {
+    id: 'bluewhale', name: '蓝鲸', latin: 'Balaenoptera musculus', en: 'Blue whale', band: 0,
+    depthText: '0 – 200 m · 透光带', realM: 25, sizeText: '体长 25 m（最大纪录约 30 m）',
+    light: '无发光能力。体表灰蓝色斑驳来自硅藻附着与皮肤色素。',
+    note: '地球上已知体型最大的动物。喉腹褶可扩张，一次吞入约 90 吨海水与磷虾；发出的 10–40 Hz 低频鸣声可在深海声道中传播上千公里。',
+    size: 430, hit: [50, 17], draw: drawBlueWhale,
+  };
+
+  /* ================================================================== *
+   * 2. 抹香鲸 Physeter macrocephalus
+   * ================================================================== */
+  function drawSpermWhale(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, sp = 0.9 + a * 1.2;
+    const ty = sin(t * sp + ph) * 2.6, tm = sin(t * sp + ph - 0.8) * 1.2;
+    c.save(); c.translate(-44, ty); c.rotate(sin(t * sp + ph - 1.4) * 0.24);
+    c.beginPath(); c.moveTo(3, 0); c.bezierCurveTo(-1, -2.5, -7, -7, -15, -10); c.bezierCurveTo(-13, -6, -10.5, -2.5, -9, 0);
+    c.bezierCurveTo(-10.5, 2.5, -13, 6, -15, 10); c.bezierCurveTo(-7, 7, -1, 2.5, 3, 0); c.closePath(); p.fill('#37434f'); c.restore();
+    c.beginPath(); c.moveTo(47, -13); c.bezierCurveTo(51, -13, 52, -7, 52, -1); c.bezierCurveTo(52, 3, 50, 5, 46, 5);
+    c.bezierCurveTo(30, 9, 10, 12.5, -12, 10 + tm); c.bezierCurveTo(-26, 8 + tm, -36, 5 + ty, -44, 2 + ty);
+    c.lineTo(-45, -1.5 + ty); c.bezierCurveTo(-32, -5 + tm, -14, -10, 10, -12.5); c.bezierCurveTo(26, -14, 42, -14.5, 47, -13); c.closePath();
+    p.fill(p.grad(0, -14, 0, 13, [[0, '#313d49'], [0.6, '#45566a'], [1, '#60758a']]));
+    blotches(p, 23, 16, -30, 44, -10, 8, 1.4, 3.6, 'rgba(190,205,220,.07)');
+    p.detail(() => {
+      c.strokeStyle = 'rgba(20,26,34,.34)'; c.lineWidth = 0.45;
+      for (let i = 0; i < 9; i++) { const x = 40 - i * 7.5; c.beginPath(); c.moveTo(x, -11 + i * 0.55); c.quadraticCurveTo(x - 2.4, -3, x - 0.6, 6.5 - i * 0.4); c.stroke(); }
+      c.strokeStyle = 'rgba(235,240,245,.75)'; c.lineWidth = 0.42; c.fillStyle = 'rgba(240,244,246,.8)';
+      for (let i = 0; i < 9; i++) { const x = 47 - i * 2.2; c.beginPath(); c.moveTo(x, 5.9); c.lineTo(x - 0.5, 4.1); c.lineTo(x - 1, 6.1); c.fill(); }
+      c.strokeStyle = 'rgba(230,238,244,.16)'; c.lineWidth = 0.5;
+      c.beginPath(); c.moveTo(30, -9); c.lineTo(18, -3); c.moveTo(20, -10); c.lineTo(10, -5); c.moveTo(6, -6); c.lineTo(-4, -2); c.stroke();
+    });
+    c.beginPath(); c.moveTo(49, 3.6); c.lineTo(27, 5.6); c.bezierCurveTo(26, 7, 27, 8.6, 29, 8.9); c.bezierCurveTo(36, 9.6, 45, 8, 49, 5.6); c.closePath();
+    p.fill('#6c7d8e');
+    c.beginPath(); c.moveTo(-17, -10.4 + tm * 0.4); c.quadraticCurveTo(-22, -14.8 + tm * 0.6, -27, -9.4 + tm * 0.6); c.closePath(); p.fill('#313d49');
+    p.detail(() => { c.fillStyle = '#313d49'; for (let i = 0; i < 5; i++) { const x = -29 - i * 2.6; c.beginPath(); c.ellipse(x, -8.6 + tm * 0.7 + i * 0.55, 1.1, 0.6, 0.2, 0, TAU); c.fill(); } });
+    c.save(); c.translate(17, 8.4); c.rotate(0.5 + sin(t * 0.8 + ph) * 0.12);
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-2, 5, -7, 9, -12, 9); c.bezierCurveTo(-10, 5, -6, 1, -3, -1); c.closePath(); p.fill('#3d4b59'); c.restore();
+    eye(p, 29.5, 2.6, 0.8, { ring: 'rgba(18,24,30,.7)' });
+  }
+  KIND.spermwhale = {
+    id: 'spermwhale', name: '抹香鲸', latin: 'Physeter macrocephalus', en: 'Sperm whale', band: 1,
+    depthText: '200 – 1,000 m · 暮光带（最深约 2,250 m）', realM: 16, sizeText: '雄性体长约 16 m',
+    light: '无发光能力。利用额隆产生的回声定位「声呐」在黑暗中锁定猎物。',
+    note: '现存最大的齿鲸，头部占体长三分之一，内含鲸脑油器官。屏息可潜水 90 分钟以上，是少数能潜入千米以下捕食大王乌贼的哺乳动物。',
+    size: 370, hit: [50, 17], draw: drawSpermWhale,
+  };
+
+  /* ================================================================== *
+   * 3. 大王乌贼 Architeuthis dux
+   * ================================================================== */
+  function drawGiantSquid(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, pulse = 1 + sin(t * 1.6 + ph) * 0.05, amp = 1 - a * 0.55;
+    for (let k = 0; k < 2; k++) {
+      const oy = k ? 2.2 : -2.2, pts = [];
+      for (let i = 0; i <= 26; i++) {
+        const u = i / 26, x = 6 + u * 44, y = oy * 1.2 + u * oy * 1.7 + sin(u * 7 - t * 2.2 + ph + k * 1.7) * 3.4 * u * amp + sin(u * 13 - t * 3.1 + k) * 1.2 * u;
+        pts.push([x, y]);
+      }
+      ribbon(c, pts, 1.5, 1.1); p.fill('#c5584a');
+      const e = pts[26], e2 = pts[23];
+      c.beginPath(); c.ellipse(e[0] - 1.5, e[1], 3.8, 1.6, Math.atan2(e[1] - e2[1], e[0] - e2[0]), 0, TAU); p.fill('#f0bfae');
+    }
+    for (let k = 0; k < 8; k++) {
+      const oy = -3.6 + k * 1.03, len = 24 + hash(k + 3) * 6, pts = [];
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14, x = 5 + u * len, y = oy + u * oy * 0.9 + sin(u * 5.5 - t * 2.6 + ph + k * 0.8) * 2.6 * u * amp;
+        pts.push([x, y]);
+      }
+      ribbon(c, pts, 2.0, 0.4); p.fill(k % 2 ? '#d0604f' : '#bd4a3d');
+    }
+    c.beginPath(); c.moveTo(-9, -6); c.bezierCurveTo(-3, -7.5, 4, -6, 7, -2.5); c.lineTo(7, 2.5); c.bezierCurveTo(4, 6, -3, 7.5, -9, 6); c.closePath();
+    p.fill(p.grad(0, -7, 0, 7, [[0, '#a53a31'], [1, '#dc7e6e']]));
+    c.beginPath(); c.moveTo(-50, 0); c.bezierCurveTo(-46, -9, -39, -13.5, -32, -11); c.bezierCurveTo(-30, -8, -29, -5, -28, -3.5);
+    c.lineTo(-28, 3.5); c.bezierCurveTo(-29, 5, -30, 8, -32, 11); c.bezierCurveTo(-39, 13.5, -46, 9, -50, 0); c.closePath(); p.fill('#a0382f');
+    c.beginPath(); c.moveTo(-51, 0); c.bezierCurveTo(-42, -6.5 * pulse, -22, -9 * pulse, -9, -6); c.lineTo(-9, 6); c.bezierCurveTo(-22, 9 * pulse, -42, 6.5 * pulse, -51, 0); c.closePath();
+    p.fill(p.grad(0, -9, 0, 9, [[0, '#b3443a'], [0.5, '#cf5a48'], [1, '#eaa48f']]));
+    blotches(p, 31, 26, -46, -12, -6, 6, 0.4, 1.1, 'rgba(120,30,26,.35)');
+    p.detail(() => { c.strokeStyle = 'rgba(255,214,196,.28)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(-48, 0); c.lineTo(-10, 0); c.stroke(); });
+    eye(p, 0.5, -0.6, 3.3, { ring: 'rgba(250,232,214,.9)', iris: '#0b0d12' });
+  }
+  KIND.giantsquid = {
+    id: 'giantsquid', name: '大王乌贼', latin: 'Architeuthis dux', en: 'Giant squid', band: 1,
+    depthText: '300 – 1,000 m · 暮光带', realM: 12, sizeText: '胴长约 2 m，含触腕总长可达 12 m',
+    light: '无发光能力。体表色素细胞可瞬间改变体色，喷墨逃生。',
+    note: '拥有动物界最大的眼睛（直径约 27 cm），用于在微弱光线下察觉抹香鲸游动激起的生物荧光。2004 年才首次被人类在自然栖息地拍到活体。',
+    size: 400, hit: [50, 13], draw: drawGiantSquid,
+  };
+
+  /* ================================================================== *
+   * 4. 绿海龟 Chelonia mydas
+   * ================================================================== */
+  function drawTurtle(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, sp = 1.5 + a * 2.2, k = sin(t * sp + ph);
+    c.save(); c.translate(-31, 3); c.rotate(-0.2 + k * 0.08);
+    c.beginPath(); c.moveTo(1, 0); c.bezierCurveTo(-5, 5, -11, 9, -15, 7); c.bezierCurveTo(-13, 3, -7, 0, -1, -1); c.closePath(); p.fill('#66743f'); c.restore();
+    c.beginPath(); c.moveTo(-34, 2); c.bezierCurveTo(-10, 6.5, 18, 6.5, 37, 1); c.bezierCurveTo(30, 8, 10, 11, -10, 9.5); c.bezierCurveTo(-22, 8.5, -30, 6, -34, 2); c.closePath();
+    p.fill(p.grad(0, 0, 0, 11, [[0, '#b9b077'], [1, '#e2d9a6']]));
+    c.beginPath(); c.moveTo(34, -4); c.bezierCurveTo(41, -9, 50, -8, 53, -2.5); c.bezierCurveTo(54, 2, 49, 5.5, 43, 4.5); c.bezierCurveTo(39, 3.5, 36, 1, 34, -4); c.closePath();
+    p.fill(p.grad(34, -8, 54, 5, [[0, '#7d8a52'], [1, '#a3ad6f']]));
+    c.beginPath(); c.moveTo(-37, 2); c.bezierCurveTo(-35, -17, -11, -25, 13, -21); c.bezierCurveTo(28, -18, 37, -9, 39, 0); c.bezierCurveTo(20, 4.5, -10, 5.5, -37, 2); c.closePath();
+    p.fill(p.grad(0, -24, 0, 5, [[0, '#3f4d2a'], [0.6, '#5b6b38'], [1, '#77834a']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(30,38,18,.55)'; c.lineWidth = 0.6;
+      const sc = [[-26, 1, -23, -14], [-12, 3, -10, -20], [3, 4, 5, -21.5], [18, 3.5, 20, -18.5], [30, 2, 31, -11]];
+      for (const q of sc) { c.beginPath(); c.moveTo(q[0], q[1]); c.quadraticCurveTo((q[0] + q[2]) / 2 + 1, (q[1] + q[3]) / 2, q[2], q[3]); c.stroke(); }
+      c.beginPath(); c.moveTo(-33, -4); c.bezierCurveTo(-14, -9, 12, -9, 36, -4); c.stroke();
+      c.strokeStyle = 'rgba(214,220,160,.28)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(-30, -11); c.bezierCurveTo(-12, -19, 12, -19, 30, -11); c.stroke();
+      c.fillStyle = 'rgba(52,62,30,.5)';
+      for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(39 + i * 2, -3.4 + (i % 2) * 3.2 + (i > 3 ? -1 : 0), 0.8, 0, TAU); c.fill(); }
+    });
+    c.save(); c.translate(27, 3); c.rotate(-0.35 + k * 0.55);
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(4, 8, -2, 22, -15, 30); c.bezierCurveTo(-17, 25, -12, 13, -5, 2); c.closePath();
+    p.fill(p.grad(0, 0, -14, 28, [[0, '#6f7d47'], [1, '#4c5a2e']]));
+    p.detail(() => { c.fillStyle = 'rgba(40,50,22,.5)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(-3 - i * 1.8, 6 + i * 3.6, 1.1, 0, TAU); c.fill(); } });
+    c.restore();
+    eye(p, 48, -3, 1.25, { ring: 'rgba(40,48,24,.7)' });
+  }
+  KIND.turtle = {
+    id: 'turtle', name: '绿海龟', latin: 'Chelonia mydas', en: 'Green sea turtle', band: 0,
+    depthText: '0 – 120 m · 透光带', realM: 1.2, sizeText: '背甲长约 1.2 m',
+    light: '无发光能力。背甲盾片呈橄榄绿褐色，可吸收蓝光波段。',
+    note: '以海草与藻类为食的植食性海龟，能潜入 100 m 以下。雌龟会跨越上千公里洄游，精准返回出生沙滩产卵。',
+    size: 170, hit: [50, 24], draw: drawTurtle,
+  };
+
+  /* ================================================================== *
+   * 5. 翻车鱼 Mola mola
+   * ================================================================== */
+  function drawMola(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, sp = 1.7 + a * 2.4, k = sin(t * sp + ph);
+    c.save(); c.translate(-16, -30); c.rotate(k * 0.2);
+    c.beginPath(); c.moveTo(11, -2); c.bezierCurveTo(6, -18, -3, -32, -13, -39); c.bezierCurveTo(-11, -24, -9, -12, -11, 0); c.closePath();
+    p.fill(p.grad(0, 0, -12, -38, [[0, '#7c8a94'], [1, '#56636e']])); c.restore();
+    c.save(); c.translate(-16, 30); c.rotate(-k * 0.2);
+    c.beginPath(); c.moveTo(11, 2); c.bezierCurveTo(6, 18, -3, 32, -13, 39); c.bezierCurveTo(-11, 24, -9, 12, -11, 0); c.closePath();
+    p.fill(p.grad(0, 0, -12, 38, [[0, '#8b98a1'], [1, '#5d6a75']])); c.restore();
+    c.beginPath(); c.moveTo(-30, -14); c.bezierCurveTo(-37, -17, -41, -11, -38.5, -5); c.bezierCurveTo(-42, -1, -42, 3, -38.5, 6);
+    c.bezierCurveTo(-41, 12, -37, 17, -30, 14); c.closePath(); p.fill(p.grad(-30, 0, -42, 0, [[0, '#75838d'], [1, '#4d5a65']]));
+    c.beginPath(); c.moveTo(49, 0); c.bezierCurveTo(47, -18, 31, -35, 6, -37); c.bezierCurveTo(-14, -37, -29, -25, -31, -13);
+    c.lineTo(-31, 13); c.bezierCurveTo(-29, 25, -14, 37, 6, 37); c.bezierCurveTo(31, 35, 47, 18, 49, 0); c.closePath();
+    p.fill(p.grad(-30, -36, 20, 37, [[0, '#5f6d78'], [0.45, '#98a5ad'], [1, '#d5dde0']]));
+    blotches(p, 41, 30, -26, 42, -30, 32, 1.2, 3.4, 'rgba(236,242,244,.16)');
+    blotches(p, 47, 14, -24, 40, -28, 28, 0.8, 2.2, 'rgba(60,72,82,.22)');
+    p.detail(() => {
+      c.strokeStyle = 'rgba(40,52,62,.5)'; c.lineWidth = 0.5;
+      c.beginPath(); c.moveTo(46, -6); c.quadraticCurveTo(40, -2, 44, 6); c.stroke();
+      c.beginPath(); c.ellipse(47.5, 2.5, 1.6, 1.1, 0, 0, TAU); c.fillStyle = '#3a444c'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(40, -18); c.bezierCurveTo(28, -30, 10, -33, -6, -32); c.stroke();
+    });
+    c.save(); c.translate(16, -3); c.rotate(-0.2 + sin(t * sp * 1.3 + 1) * 0.5);
+    c.beginPath(); c.ellipse(-5, 0, 6.5, 3.4, 0.25, 0, TAU); p.fill('rgba(126,140,150,.92)'); c.restore();
+    eye(p, 35, -7, 2.7, { ring: 'rgba(232,238,240,.85)' });
+  }
+  KIND.mola = {
+    id: 'mola', name: '翻车鱼', latin: 'Mola mola', en: 'Ocean sunfish', band: 0,
+    depthText: '50 – 400 m · 透光带至暮光带', realM: 2.5, sizeText: '体长约 2.5 m，体重可达 2 吨',
+    light: '无发光能力。常侧躺于海面晒太阳，行为或与提高体温、清除寄生虫有关。',
+    note: '现存最重的硬骨鱼。尾鳍退化，取而代之的是「舵鳍」；背鳍与臀鳍左右摆动推进，游泳速度缓慢。',
+    size: 190, hit: [44, 54], draw: drawMola,
+  };
+
+  /* ================================================================== *
+   * 6. 沙丁鱼群 Sardinops sagax
+   * ================================================================== */
+  function drawSardines(p, t, s) {
+    const c = p.c, a = s.alarm || 0, seed = s.seed || 1, n = 34, spread = 1 + a * 1.25, tt = t * (1 + a * 1.1);
+    for (let i = 0; i < n; i++) {
+      const r1 = hash(seed + i * 3.1), r2 = hash(seed + i * 7.7), r3 = hash(seed + i * 13.3), dir = i % 2 ? 1 : -1;
+      const w = (0.22 + r2 * 0.2) * 0.35 * dir, ang = r1 * TAU + tt * w;
+      const rx = (20 + r2 * 27) * spread, ry = (7 + r3 * 11) * spread;
+      const x = cos(ang) * rx + sin(tt * 0.6 + r1 * 9) * 3, y = sin(ang) * ry + sin(tt * 0.9 + r2 * 9) * 2 + (r3 - 0.5) * 8;
+      const vx = -sin(ang) * rx * w + cos(tt * 0.6 + r1 * 9) * 1.8, vy = cos(ang) * ry * w + cos(tt * 0.9 + r2 * 9) * 1.8;
+      const head = Math.atan2(vy, abs(vx) + 7) * 0.7;
+      const L = 9 + r1 * 3.5, wag = sin(tt * 9 + r2 * 20) * 0.3;
+      c.save(); c.translate(x, y); c.rotate(head);
+      c.beginPath(); c.moveTo(L * 0.5, 0); c.quadraticCurveTo(L * 0.15, -L * 0.21, -L * 0.3, -L * 0.05);
+      c.lineTo(-L * 0.5, -L * 0.2 + wag * L * 0.22); c.lineTo(-L * 0.41, wag * L * 0.1); c.lineTo(-L * 0.5, L * 0.2 + wag * L * 0.22);
+      c.lineTo(-L * 0.3, L * 0.05); c.quadraticCurveTo(L * 0.15, L * 0.21, L * 0.5, 0); c.closePath();
+      p.fill(p.grad(0, -L * 0.2, 0, L * 0.2, [[0, '#245873'], [0.45, '#9cc3d3'], [1, '#eef6f8']]));
+      p.detail(() => { c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(L * 0.33, -L * 0.03, 0.42, 0, TAU); c.fill(); });
+      c.restore();
+    }
+  }
+  KIND.sardine = {
+    id: 'sardine', name: '沙丁鱼群', latin: 'Sardinops sagax', en: 'Pacific sardine school', band: 0,
+    depthText: '0 – 120 m · 透光带', realM: 0.22, sizeText: '单尾体长约 22 cm',
+    light: '无发光能力。银白色体侧鳞片含鸟嘌呤晶体，可反射微弱光线形成「鱼群闪光」。',
+    note: '典型的「鱼群」行为：个体间距保持稳定、整体同步转向，形成流动的银色云团，可迷惑捕食者并降低个体被吞食的概率。',
+    size: 300, hit: [52, 24], draw: drawSardines,
+  };
+
+  /* ================================================================== *
+   * 7. 鹦鹉螺 Nautilus pompilius
+   * ================================================================== */
+  function drawNautilus(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0;
+    for (let k = 0; k < 10; k++) {
+      const oy = -2 + k * 1.3; strand(c, 33, oy + 2, 13 + hash(k + 1) * 5, oy * 0.045, 1.3, t * 1.8 + a * 3, ph + k, 8);
+      p.stroke(k % 2 ? '#dcb892' : '#c79a72', 1.0);
+    }
+    c.beginPath(); c.moveTo(19, 2); c.bezierCurveTo(28, 3, 35, 7, 37, 12); c.bezierCurveTo(30, 16, 20, 14, 13, 8); c.closePath(); p.fill('#ead7c0');
+    const shell = () => { c.beginPath(); c.moveTo(27, -24); c.bezierCurveTo(11, -41, -22, -41, -38, -23); c.bezierCurveTo(-49, -10, -49, 10, -38, 23); c.bezierCurveTo(-24, 37, 0, 35, 14, 22); c.bezierCurveTo(18, 12, 23, -8, 27, -24); c.closePath(); };
+    shell(); p.fill(p.grad(-42, -38, 20, 32, [[0, '#f6efdc'], [1, '#d8c7a4']]));
+    p.detail(() => {
+      c.save(); shell(); c.clip();
+      const cx = -8, cy = 5;
+      for (let i = 0; i < 15; i++) {
+        const ang = -3.45 + i * 0.3, h = 0.075 + 0.03 * sin(i * 1.7);
+        c.beginPath(); c.moveTo(cx + cos(ang - h) * 9, cy + sin(ang - h) * 9); c.lineTo(cx + cos(ang - h * 1.6) * 70, cy + sin(ang - h * 1.6) * 70);
+        c.lineTo(cx + cos(ang + h * 1.6) * 70, cy + sin(ang + h * 1.6) * 70); c.lineTo(cx + cos(ang + h) * 9, cy + sin(ang + h) * 9); c.closePath();
+        c.fillStyle = 'rgba(166,84,44,.86)'; c.fill();
+      }
+      const g = c.createRadialGradient(cx, cy, 4, cx, cy, 46); g.addColorStop(0, 'rgba(246,239,220,.95)'); g.addColorStop(0.4, 'rgba(246,239,220,0)');
+      c.fillStyle = g; c.fillRect(-52, -44, 82, 82);
+      c.strokeStyle = 'rgba(120,88,58,.45)'; c.lineWidth = 0.7; c.beginPath();
+      for (let i = 0; i <= 60; i++) { const th = i / 60 * 3.3 * PI, r = 1.6 * Math.exp(0.3 * th); const x = cx + cos(th + 0.6) * r, y = cy + sin(th + 0.6) * r; if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); }
+      c.stroke(); c.restore();
+      c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(18, -27); c.bezierCurveTo(4, -37, -20, -37, -34, -22); c.stroke();
+    });
+    c.beginPath(); c.moveTo(28, -23); c.bezierCurveTo(37, -19, 43, -9, 41, -1); c.bezierCurveTo(33, 2.5, 24, -3, 19, -12); c.bezierCurveTo(18, -18, 22, -22, 28, -23); c.closePath();
+    p.fill(p.grad(19, -22, 41, 0, [[0, '#c9772f'], [1, '#8f4a1c']]));
+    blotches(p, 53, 12, 22, 38, -18, -3, 0.5, 1.2, 'rgba(240,206,160,.35)');
+    eye(p, 31, 6, 2.1, { ring: 'rgba(240,226,204,.9)' });
+  }
+  KIND.nautilus = {
+    id: 'nautilus', name: '鹦鹉螺', latin: 'Nautilus pompilius', en: 'Chambered nautilus', band: 1,
+    depthText: '150 – 700 m · 暮光带', realM: 0.2, sizeText: '壳径约 20 cm',
+    light: '无发光能力。依靠喷水推进，并借壳内气室调节浮力。',
+    note: '被称为「活化石」，已在地球上延续约 5 亿年。壳内分隔成 30 余个气室，排出液体即可上浮；外壳耐压极限约 800 m。',
+    size: 135, hit: [42, 36], draw: drawNautilus,
+  };
+
+  /* ================================================================== *
+   * 8. 桶眼鱼 Macropinna microstoma
+   * ================================================================== */
+  function drawBarreleye(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, k = sin(t * (2 + a * 2) + ph);
+    c.beginPath(); c.moveTo(-44, 0); c.lineTo(-59, -13); c.bezierCurveTo(-55, -4, -55, 4, -59, 13); c.closePath();
+    p.fill(p.grad(-44, 0, -59, 0, [[0, '#5a463c'], [1, '#8a7262']]));
+    p.detail(() => { c.strokeStyle = 'rgba(30,22,18,.5)'; c.lineWidth = 0.4; for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(-45, 0); c.lineTo(-58, i * 5); c.stroke(); } });
+    c.beginPath(); c.moveTo(9, -14.5); c.bezierCurveTo(4, -22, -3, -26, -8, -25); c.bezierCurveTo(-9, -20, -10, -15, -13, -11); c.closePath(); p.fill('rgba(96,78,66,.9)');
+    c.beginPath(); c.moveTo(5, 13); c.bezierCurveTo(0, 19, -6, 23, -11, 22); c.bezierCurveTo(-11, 17, -12, 13, -15, 9); c.closePath(); p.fill('rgba(96,78,66,.9)');
+    c.beginPath(); c.moveTo(50, 2); c.bezierCurveTo(47, -7, 37, -15, 22, -16); c.bezierCurveTo(4, -17, -20, -10, -38, -3); c.lineTo(-46, -1); c.lineTo(-46, 2); c.lineTo(-38, 3);
+    c.bezierCurveTo(-20, 10, 4, 15, 22, 14); c.bezierCurveTo(37, 13, 47, 8, 50, 2); c.closePath();
+    p.fill(p.grad(0, -16, 0, 14, [[0, '#3d2f2a'], [0.55, '#5f4b40'], [1, '#8a7462']]));
+    blotches(p, 61, 22, -36, 40, -11, 10, 0.5, 1.3, 'rgba(26,18,16,.3)');
+    c.save(); c.translate(20, 5); c.rotate(0.3 + k * 0.36);
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-2, 10, -9, 20, -20, 23); c.bezierCurveTo(-21, 14, -13, 5, -4, -2); c.closePath();
+    p.fill(p.grad(0, 0, -20, 22, [[0, '#7a6556'], [1, '#b39c88']]));
+    p.detail(() => { c.strokeStyle = 'rgba(40,28,22,.4)'; c.lineWidth = 0.4; for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(-2, 1); c.lineTo(-19 + i * 1.5, 6 + i * 4); c.stroke(); } });
+    c.restore();
+    c.beginPath(); c.moveTo(50, 2); c.bezierCurveTo(48, -10, 40, -19, 28, -18); c.bezierCurveTo(23, -11, 25, -2, 33, 2.5); c.bezierCurveTo(40, 4.5, 46, 4.5, 50, 2); c.closePath();
+    p.both(p.grad(26, -18, 46, 4, [[0, 'rgba(170,225,255,.30)'], [1, 'rgba(120,190,235,.12)']]), 0.6);
+    p.detail(() => {
+      c.strokeStyle = 'rgba(210,240,255,.6)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(47.5, -2); c.bezierCurveTo(45, -11, 38, -16.5, 30, -16.5); c.stroke();
+      c.fillStyle = '#1c2a22'; c.fillRect(33.4, -15, 3.4, 7); c.fillRect(38.2, -13.4, 3.4, 6.2);
+      c.fillStyle = 'rgba(190,235,255,.5)'; c.beginPath(); c.arc(35, -5.5, 0.5, 0, TAU); c.arc(41, -4.6, 0.5, 0, TAU); c.fill();
+    });
+    p.detail(() => {
+      const g = c.createRadialGradient(35.1, -9.4, 0.2, 35.1, -9.4, 3.2); g.addColorStop(0, '#e9ffb0'); g.addColorStop(0.5, '#7dea5a'); g.addColorStop(1, '#1f6b2a');
+      c.fillStyle = g; c.beginPath(); c.arc(35.1, -9.4, 3.1, 0, TAU); c.fill();
+      const g2 = c.createRadialGradient(39.9, -7.8, 0.2, 39.9, -7.8, 3); g2.addColorStop(0, '#e9ffb0'); g2.addColorStop(0.5, '#7dea5a'); g2.addColorStop(1, '#1f6b2a');
+      c.fillStyle = g2; c.beginPath(); c.arc(39.9, -7.8, 2.9, 0, TAU); c.fill();
+    });
+    p.detail(() => { c.strokeStyle = 'rgba(20,14,12,.7)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(49.5, 3); c.quadraticCurveTo(43, 6, 37, 5); c.stroke(); });
+  }
+  function glowBarreleye(p, t, s) {
+    const c = p.c, k = 0.55 + 0.25 * sin(t * 1.7 + (s.ph || 0));
+    glowDot(c, 35.1, -9.4, 7, [120, 255, 120], k * 0.5); glowDot(c, 39.9, -7.8, 6.5, [120, 255, 120], k * 0.45);
+  }
+  KIND.barreleye = {
+    id: 'barreleye', name: '桶眼鱼', latin: 'Macropinna microstoma', en: 'Barreleye fish', band: 1,
+    depthText: '600 – 800 m · 暮光带', realM: 0.15, sizeText: '体长约 15 cm',
+    light: '无发光能力。头部透明穹顶内的管状眼可向上旋转，收集上方微弱的残余日光。',
+    note: '1939 年被发现，直到 2004 年才由蒙特雷湾研究所拍到活体。管状眼平时朝上搜索管水母的剪影，捕食时可转向前方。',
+    size: 135, hit: [52, 19], draw: drawBarreleye, glow: glowBarreleye,
+  };
+
+  /* ================================================================== *
+   * 9. 冠水母 Atolla wyvillei
+   * ================================================================== */
+  function drawAtolla(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, sp = 2 + a * 3, k = sin(t * sp + ph);
+    const sx = 1 + 0.11 * k, sy = 1 - 0.1 * k;
+    for (let i = 0; i < 18; i++) {
+      const x = -37 + i * 4.35, len = 30 + hash(i + 9) * 14;
+      strand(c, x * sx, 2, len, PI / 2 + (x / 40) * 0.25, 3, t * 1.6, ph + i * 0.9, 9, 6);
+      p.stroke('rgba(214,70,74,.62)', 0.75);
+    }
+    strand(c, 13 * sx, 2, 104, PI / 2 + 0.05, 7, t * 1.1, ph + 2, 22, 9);
+    p.stroke('rgba(226,84,78,.8)', 1.25);
+    c.save(); c.scale(sx, sy);
+    c.beginPath(); c.moveTo(-41, 1); c.bezierCurveTo(-41, -26, -21, -37, 0, -37); c.bezierCurveTo(21, -37, 41, -26, 41, 1); c.bezierCurveTo(30, 5.5, -30, 5.5, -41, 1); c.closePath();
+    p.fill(p.rgrad(0, -14, 2, 44, [[0, 'rgba(255,120,96,.92)'], [0.5, 'rgba(196,40,56,.86)'], [1, 'rgba(120,18,40,.8)']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(255,190,170,.5)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-38, -12); c.bezierCurveTo(-22, -17, 22, -17, 38, -12); c.stroke();
+      c.strokeStyle = 'rgba(90,10,26,.6)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-39, -10.5); c.bezierCurveTo(-22, -15.5, 22, -15.5, 39, -10.5); c.stroke();
+      c.strokeStyle = 'rgba(255,170,140,.55)'; c.lineWidth = 1.1;
+      for (let i = 0; i < 6; i++) { const ang = -PI / 2 + (i - 2.5) * 0.42; c.beginPath(); c.moveTo(cos(ang) * 5, -17 + sin(ang) * 5); c.lineTo(cos(ang) * 14, -17 + sin(ang) * 12); c.stroke(); }
+      c.fillStyle = 'rgba(255,210,190,.5)'; c.beginPath(); c.ellipse(0, -29, 15, 2.6, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,236,220,.85)'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(-36 + i * 9, -9.5 - sin(i * 0.4) * 1.4, 0.7, 0, TAU); c.fill(); }
+    });
+    c.restore();
+    p.detail(() => { c.fillStyle = 'rgba(255,150,130,.22)'; c.beginPath(); c.ellipse(0, 3, 34 * sx, 5, 0, 0, TAU); c.fill(); });
+  }
+  function glowAtolla(p, t, s) {
+    const c = p.c, a = s.alarm || 0, base = 0.2 + 0.1 * sin(t * 1.3 + (s.ph || 0));
+    for (let i = 0; i < 20; i++) {
+      const ang = i / 20 * TAU, w = Math.pow(Math.max(0, sin(ang * 3 - t * (2 + a * 9))), 3);
+      const x = cos(ang) * 37, y = -6 + sin(ang) * 5, I = base * 0.5 + a * (0.25 + w * 1.1);
+      glowDot(c, x, y, 5 + w * 7 * a, [96, 200, 255], Math.min(1, I) * 0.8);
+    }
+    if (a > 0.05) { c.strokeStyle = rgba([110, 210, 255], 0.35 * a); c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, -6, 39, 6.5, 0, 0, TAU); c.stroke(); }
+  }
+  KIND.atolla = {
+    id: 'atolla', name: '冠水母', latin: 'Atolla wyvillei', en: 'Atolla jellyfish', band: 1,
+    depthText: '400 – 1,200 m · 暮光带至午夜带', realM: 0.2, sizeText: '伞径约 20 cm',
+    light: '「警报发光」：受袭时沿伞缘旋转闪烁蓝白色光轮，吸引更大型捕食者前来攻击袭击者。',
+    note: '深海最常见的钵水母之一。伞顶有冠状沟与一条特别长的拖曳触手，用于捕捉桡足类与小型鱼虾。',
+    size: 150, hit: [44, 50], draw: drawAtolla, glow: glowAtolla,
+  };
+
+  /* ================================================================== *
+   * 10. 吸血鬼乌贼 Vampyroteuthis infernalis
+   * ================================================================== */
+  function drawVampire(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, k = sin(t * 2 + ph), curl = a * 0.75;
+    const wy = 1 - curl * 0.45, wx = 1 + curl * 0.25;
+    for (let sd = -1; sd <= 1; sd += 2) {
+      c.save(); c.translate(sd * 21, -25); c.rotate(sd * (0.5 + k * 0.35));
+      c.beginPath(); c.moveTo(0, 3); c.bezierCurveTo(sd * 6, 6, sd * 20, 4, sd * 22, -3); c.bezierCurveTo(sd * 16, -8, sd * 6, -6, 0, -3); c.closePath();
+      p.fill(p.grad(0, 0, sd * 22, 0, [[0, '#7c1f2c'], [1, '#b24448']])); c.restore();
+    }
+    c.save(); c.scale(wx, wy);
+    c.beginPath(); c.moveTo(-30, 2); c.bezierCurveTo(-40, 20, -33, 40, -21, 49); c.bezierCurveTo(-14, 41, -8, 44, -4, 50);
+    c.bezierCurveTo(0, 44, 4, 44, 8, 50); c.bezierCurveTo(12, 44, 18, 41, 23, 49); c.bezierCurveTo(34, 40, 40, 20, 30, 2); c.closePath();
+    p.fill(p.grad(0, 0, 0, 50, [[0, '#5a1420'], [1, '#932a34']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(214,96,96,.5)'; c.lineWidth = 0.7;
+      for (let i = 0; i < 8; i++) { const x0 = -24 + i * 6.9, x1 = -21 + i * 6.3; c.beginPath(); c.moveTo(x0, 4); c.quadraticCurveTo((x0 + x1) / 2 + 1, 26, x1, 46 - abs(i - 3.5) * 1.2); c.stroke(); }
+      c.strokeStyle = 'rgba(240,150,140,.45)'; c.lineWidth = 0.5;
+      for (let i = 0; i < 8; i++) for (let j = 1; j < 6; j++) { const x = -24 + i * 6.9 + j * 0.3, y = 6 + j * 6.4; c.beginPath(); c.moveTo(x - 1.3, y); c.lineTo(x + 1.3, y); c.stroke(); }
+    });
+    c.restore();
+    c.beginPath(); c.moveTo(-30, 5); c.bezierCurveTo(-35, -18, -19, -37, 0, -37); c.bezierCurveTo(19, -37, 35, -18, 30, 5); c.bezierCurveTo(16, 9, -16, 9, -30, 5); c.closePath();
+    p.fill(p.rgrad(0, -18, 2, 40, [[0, '#a83a40'], [0.6, '#6e1a26'], [1, '#3e0c16']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(255,170,160,.25)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-22, -22); c.bezierCurveTo(-14, -32, 0, -35, 12, -31); c.stroke();
+      c.fillStyle = 'rgba(20,4,8,.4)'; for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(-22 + hash(i + 71) * 44, -28 + hash(i + 77) * 30, 0.7, 0, TAU); c.fill(); }
+    });
+    for (let sd = -1; sd <= 1; sd += 2) eye(p, sd * 14, -9, 5.2, { ring: 'rgba(60,120,220,.55)', iris: '#2a7fe0', hl: 'rgba(255,255,255,.85)' });
+    p.detail(() => { for (let sd = -1; sd <= 1; sd += 2) { c.fillStyle = '#05070c'; c.beginPath(); c.arc(sd * 14, -9, 2.6, 0, TAU); c.fill(); } });
+  }
+  function glowVampire(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0;
+    for (let sd = -1; sd <= 1; sd += 2) glowDot(c, sd * 14, -9, 8, [70, 150, 255], 0.16 + a * 0.2);
+    for (let i = 0; i < 8; i++) {
+      const side = i < 4 ? -1 : 1, j = i % 4, x0 = side * (21 + j * 4), y0 = 44 - j * 2;
+      glowDot(c, x0, y0, 3.6, [120, 220, 255], 0.3 + a * 0.5);
+      if (a > 0.1) for (let m = 0; m < 3; m++) {
+        const age = (t * 0.35 + m / 3 + j * 0.21 + i * 0.13) % 1;
+        glowDot(c, x0 + side * age * (16 + m * 12) + sin(age * 9 + i) * 3, y0 + age * (22 + m * 14) - age * age * 10, 2.5 + age * 4, [110, 215, 255], (1 - age) * a * 0.85);
+      }
+    }
+  }
+  KIND.vampire = {
+    id: 'vampire', name: '吸血鬼乌贼', latin: 'Vampyroteuthis infernalis', en: 'Vampire squid', band: 2,
+    depthText: '800 – 1,500 m · 午夜带（最低含氧带）', realM: 0.3, sizeText: '体长约 30 cm',
+    light: '腕足末端发光器可闪光；受惊时喷出发光黏液云团，迷惑捕食者。',
+    note: '并非乌贼也非章鱼，而是八腕目中最古老的孑遗物种。以「海洋雪」为食，是已知唯一不捕食大型猎物的头足类。',
+    size: 150, hit: [42, 52], draw: drawVampire, glow: glowVampire,
+  };
+
+  /* ================================================================== *
+   * 11. 深海鮟鱇 Melanocetus johnsonii
+   * ================================================================== */
+  function drawAngler(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, k = sin(t * (1.6 + a * 2) + ph);
+    c.beginPath(); c.moveTo(-42, 0); c.lineTo(-58, -15); c.bezierCurveTo(-54, -5, -54, 5, -58, 15); c.closePath();
+    p.fill(p.grad(-42, 0, -58, 0, [[0, '#2a1f22'], [1, '#4b3a3c']]));
+    p.detail(() => { c.strokeStyle = 'rgba(10,6,8,.6)'; c.lineWidth = 0.45; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(-43, 0); c.lineTo(-57, i * 4.2); c.stroke(); } });
+    c.beginPath(); c.moveTo(-10, -30); c.bezierCurveTo(-16, -36, -24, -37, -29, -34); c.bezierCurveTo(-27, -28, -26, -22, -28, -18); c.closePath(); p.fill('rgba(44,32,34,.95)');
+    c.beginPath(); c.moveTo(49, -2); c.bezierCurveTo(48, -16, 38, -29, 20, -31); c.bezierCurveTo(-4, -35, -27, -23, -37, -6); c.lineTo(-44, -2); c.lineTo(-44, 4); c.lineTo(-37, 6);
+    c.bezierCurveTo(-27, 23, -4, 33, 18, 31); c.bezierCurveTo(34, 30, 44, 24, 47, 15); c.bezierCurveTo(36, 15, 26, 12, 20, 8); c.bezierCurveTo(30, 5, 41, 2, 49, -2); c.closePath();
+    p.fill(p.grad(-30, -32, 30, 32, [[0, '#1d1518'], [0.6, '#3a2a2d'], [1, '#55403f']]));
+    c.beginPath(); c.moveTo(47, 15); c.bezierCurveTo(42, 26, 30, 30, 18, 29); c.bezierCurveTo(14, 22, 15, 13, 20, 8); c.bezierCurveTo(26, 12, 36, 15, 47, 15); c.closePath();
+    p.fill(p.grad(20, 8, 44, 28, [[0, '#4a3536'], [1, '#2a1e20']]));
+    p.detail(() => {
+      c.fillStyle = '#0a0507'; c.beginPath(); c.moveTo(48, -1); c.bezierCurveTo(38, 2, 28, 5, 20, 8); c.bezierCurveTo(26, 12, 36, 15, 46, 15); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(226,238,232,.9)';
+      for (let i = 0; i < 8; i++) { const u = i / 7, x = lerp(47, 23, u), y = lerp(0.5, 7, u); const len = 4.2 + hash(i + 5) * 2.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - len * 0.55, y + len * 0.35); c.lineTo(x - 1.3, y + 0.2); c.fill(); }
+      for (let i = 0; i < 7; i++) { const u = i / 6, x = lerp(45, 24, u), y = lerp(14.5, 9.6, u); const len = 3.6 + hash(i + 15) * 2.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x - len * 0.5, y - len * 0.5); c.lineTo(x - 1.2, y - 0.2); c.fill(); }
+      c.strokeStyle = 'rgba(120,96,94,.3)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(-30, -8); c.bezierCurveTo(-10, -22, 14, -24, 30, -20); c.stroke();
+      c.fillStyle = 'rgba(0,0,0,.3)'; for (let i = 0; i < 16; i++) { c.beginPath(); c.arc(-30 + hash(i + 81) * 64, -24 + hash(i + 87) * 48, 0.6 + hash(i + 83), 0, TAU); c.fill(); }
+    });
+    c.save(); c.translate(4, 7); c.rotate(0.5 + k * 0.4);
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-3, 6, -9, 11, -15, 10); c.bezierCurveTo(-13, 5, -8, 1, -3, -2); c.closePath(); p.fill('rgba(70,52,54,.95)'); c.restore();
+    const lx = 45 + sin(t * 1.5 + ph) * 4 + a * 4, ly = -50 + cos(t * 1.9 + ph) * 2;
+    c.beginPath(); c.moveTo(30, -29); c.bezierCurveTo(30, -40, 36, -47, lx, ly); p.stroke('#6b5852', 1.0);
+    c.beginPath(); c.arc(lx, ly, 4.2, 0, TAU); p.fill(p.rgrad(lx, ly, 0.3, 4.4, [[0, '#f4ffff'], [0.5, '#8ff2ff'], [1, '#2aa6c4']]));
+    p.detail(() => { c.fillStyle = 'rgba(160,250,255,.8)'; c.beginPath(); c.arc(lx - 1.2, ly - 1.2, 1.1, 0, TAU); c.fill(); });
+    eye(p, 37, -15, 1.9, { ring: 'rgba(190,206,204,.5)' });
+    s._lx = lx; s._ly = ly;
+  }
+  function glowAngler(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0;
+    const lx = s._lx == null ? 45 : s._lx, ly = s._ly == null ? -50 : s._ly, I = 0.75 + 0.2 * sin(t * 2.3 + ph) + a * 0.25;
+    glowDot(c, lx, ly, 17, [110, 235, 255], Math.min(1, I) * 0.75); glowDot(c, lx, ly, 5, [220, 255, 255], 0.9);
+    for (let i = 0; i < 7; i++) glowDot(c, -30 + i * 9, 13 - i * 0.8 + sin(i) * 2, 2.2, [90, 220, 240], 0.28);
+  }
+  KIND.angler = {
+    id: 'angler', name: '深海鮟鱇', latin: 'Melanocetus johnsonii', en: 'Black seadevil', band: 2,
+    depthText: '1,000 – 4,000 m · 午夜带', realM: 0.18, sizeText: '雌性体长约 18 cm，雄性仅约 3 cm',
+    light: '头顶「拟饵」内共生发光细菌，持续发出蓝绿色光；雌鱼可控制明暗与摆动节奏。',
+    note: '雌鱼用发光拟饵引诱猎物，口腔可扩张至身体两倍宽，吞下比自己更大的鱼。雄鱼体型微小，附着雌鱼后组织融合。',
+    size: 155, hit: [54, 40], draw: drawAngler, glow: glowAngler,
+  };
+
+  /* ================================================================== *
+   * 12. 巨型管水母 Praya dubia
+   * ================================================================== */
+  function siphPts(t, s) {
+    const a = s.alarm || 0, ph = s.ph || 0, pts = [];
+    for (let i = 0; i <= 44; i++) {
+      const u = i / 44, x = -36 + u * 86, y = sin(u * 5 - t * 1.5 + ph) * 8 * u + sin(u * 11 - t * 2.3 + ph * 2) * 3 * u + (u * u) * 10;
+      pts.push([x, y, u]);
+    }
+    return pts;
+  }
+  function drawSiphonophore(p, t, s) {
+    const c = p.c, pts = siphPts(t, s);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    p.stroke('rgba(226,240,250,.8)', 0.9);
+    for (let i = 2; i < pts.length; i++) {
+      const q = pts[i], q0 = pts[i - 1], ang = Math.atan2(q[1] - q0[1], q[0] - q0[0]);
+      const tx = q[0] - sin(ang) * 0.5, ty = q[1] + cos(ang) * 0.5;
+      c.beginPath(); c.arc(tx, ty, 1.15, 0, TAU); p.fill(i % 3 ? 'rgba(255,176,120,.95)' : 'rgba(255,214,170,.95)');
+      if (i % 2 === 0) { strand(c, tx, ty, 6 + hash(i) * 6, PI / 2 + sin(t * 1.4 + i) * 0.5, 1.2, t * 1.5, i, 5, 4); p.stroke('rgba(210,232,246,.5)', 0.4); }
+    }
+    for (let k = 0; k < 2; k++) {
+      const x = -44 + k * 7, y = -2 + k * 2.4, r = 7.5 - k * 1.2;
+      c.beginPath(); c.ellipse(x, y, r * 1.15, r, -0.2 + k * 0.3, 0, TAU);
+      p.both(p.rgrad(x, y, 0.5, r * 1.2, [[0, 'rgba(200,235,255,.16)'], [0.8, 'rgba(190,228,255,.42)'], [1, 'rgba(235,248,255,.75)']]), 0.5);
+      p.detail(() => { c.fillStyle = 'rgba(255,190,130,.8)'; c.beginPath(); c.arc(x + 1.5, y + 0.5, 1.3, 0, TAU); c.fill(); });
+    }
+  }
+  function glowSiphonophore(p, t, s) {
+    const c = p.c, pts = siphPts(t, s), a = s.alarm || 0;
+    for (let i = 1; i < pts.length; i++) {
+      const q = pts[i], w = Math.pow(Math.max(0, sin(q[2] * 9 - t * 3 + (s.ph || 0))), 3), I = 0.22 + w * 0.75 + a * 0.2;
+      glowDot(c, q[0], q[1] + 1, 3.4, [110, 225, 255], Math.min(1, I) * 0.6);
+    }
+    glowDot(c, -44, -2, 13, [140, 225, 255], 0.28); glowDot(c, -37, 0.4, 11, [140, 225, 255], 0.22);
+  }
+  KIND.siphonophore = {
+    id: 'siphonophore', name: '巨型管水母', latin: 'Praya dubia', en: 'Giant siphonophore', band: 2,
+    depthText: '1,000 – 4,000 m · 午夜带', realM: 40, sizeText: '群体总长可达 40 m（超过蓝鲸）',
+    light: '群体内营养体与生殖体可同步发出蓝绿色光，沿链体形成流动的光波。',
+    note: '并非单一动物，而是由成千上万高度分化的个体（泳钟、营养体、触手体等）组成的群体。靠两个泳钟推进，垂下触手捕食。',
+    size: 430, hit: [52, 22], draw: drawSiphonophore, glow: glowSiphonophore,
+  };
+
+  /* ================================================================== *
+   * 13. 栉水母 Bathocyroe fosteri
+   * ================================================================== */
+  function combRows(p, t, s) {
+    const c = p.c, rows = [[-30, -6, -24, 26], [-17, -27, -14, 22], [17, -27, 14, 22], [30, -6, 24, 26]];
+    for (let r = 0; r < rows.length; r++) {
+      const q = rows[r], n = 20;
+      for (let i = 0; i < n; i++) {
+        const u0 = i / n, u1 = (i + 0.62) / n;
+        const pt = (u) => { const x = (1 - u) * (1 - u) * q[0] + 2 * (1 - u) * u * q[1] + u * u * q[2], y = (1 - u) * (1 - u) * -30 + 2 * (1 - u) * u * -16 + u * u * q[3]; return [x, y]; };
+        const a = pt(u0), b = pt(u1), hue = (i * 20 + t * 190 + r * 50) % 360;
+        c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]);
+        if (p.out) { c.strokeStyle = rgba(p.tint, 0.5 * p.a); c.lineWidth = 0.7; } else { c.strokeStyle = 'hsla(' + hue + ',95%,66%,.95)'; c.lineWidth = 1.25; }
+        c.stroke();
+      }
+    }
+  }
+  function drawComb(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, k = sin(t * (1.6 + a * 2) + ph);
+    c.save(); c.scale(1 + 0.04 * k, 1 - 0.04 * k);
+    c.beginPath(); c.moveTo(0, -35); c.bezierCurveTo(27, -35, 41, -14, 39, 6); c.bezierCurveTo(37, 25, 23, 35, 8, 31); c.bezierCurveTo(4, 27, 2, 20, 0, 16);
+    c.bezierCurveTo(-2, 20, -4, 27, -8, 31); c.bezierCurveTo(-23, 35, -37, 25, -39, 6); c.bezierCurveTo(-41, -14, -27, -35, 0, -35); c.closePath();
+    p.both(p.rgrad(0, -4, 3, 42, [[0, 'rgba(190,230,255,.07)'], [0.75, 'rgba(160,215,255,.16)'], [1, 'rgba(215,240,255,.42)']]), 0.7);
+    p.detail(() => {
+      c.strokeStyle = 'rgba(220,240,255,.3)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(0, -30); c.lineTo(0, 14); c.stroke();
+      c.strokeStyle = 'rgba(255,190,160,.4)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -26); c.lineTo(0, 6); c.stroke();
+      c.strokeStyle = 'rgba(230,246,255,.5)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-27, -22); c.bezierCurveTo(-12, -33, 12, -33, 27, -22); c.stroke();
+    });
+    combRows(p, t, s);
+    p.dot(0, -30, 1.5, 'rgba(255,255,255,.95)');
+    c.restore();
+  }
+  function glowComb(p, t, s) { const c = p.c; c.save(); c.scale(1 + 0.04 * sin(t * 1.6), 1); c.globalAlpha *= 0.55; combRows(p, t, s); c.restore(); glowDot(c, 0, -30, 6, [200, 240, 255], 0.5); }
+  KIND.comb = {
+    id: 'comb', name: '栉水母', latin: 'Bathocyroe fosteri', en: 'Lobed comb jelly', band: 2,
+    depthText: '1,500 – 3,000 m · 午夜带', realM: 0.08, sizeText: '体长约 8 cm',
+    light: '栉板纤毛摆动时对光产生衍射，呈现流动的彩虹光带——这是物理色散，并非生物发光。',
+    note: '身体 95% 以上是水。靠八列栉板纤毛划水前进，是深海最古老的动物类群之一。',
+    size: 115, hit: [42, 38], draw: drawComb, glow: glowComb,
+  };
+
+  /* ================================================================== *
+   * 14. 大王具足虫 Bathynomus giganteus
+   * ================================================================== */
+  function drawIsopod(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0;
+    for (let sd = -1; sd <= 1; sd += 2) {
+      strand(c, 46, sd * 3, 20, sd * 0.5, 1.2, t * 1.3, ph + sd, 8, 4); p.stroke('rgba(214,196,210,.85)', 0.8);
+      for (let i = 0; i < 7; i++) {
+        const x = 24 - i * 8.5, sw = sin(t * (3 + a * 4) + i * 0.9 + ph) * 1.8;
+        c.beginPath(); c.moveTo(x, sd * 15); c.lineTo(x - 2.5 + sw * 0.4, sd * 22.5); c.lineTo(x - 6.5 + sw, sd * 27.5);
+        p.stroke('rgba(206,188,204,.9)', 0.95);
+      }
+    }
+    c.beginPath(); c.moveTo(50, 0); c.bezierCurveTo(44, -10, 30, -17, 10, -18.5); c.bezierCurveTo(-14, -19, -34, -13, -43, -6); c.lineTo(-50, 0); c.lineTo(-43, 6);
+    c.bezierCurveTo(-34, 13, -14, 19, 10, 18.5); c.bezierCurveTo(30, 17, 44, 10, 50, 0); c.closePath();
+    p.fill(p.grad(0, -19, 0, 19, [[0, '#a48ca2'], [0.45, '#d9c6d4'], [1, '#b49cae']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(92,70,92,.55)'; c.lineWidth = 0.6;
+      for (let i = 0; i < 8; i++) { const x = 34 - i * 9; c.beginPath(); c.moveTo(x, -16.5 + i * 0.5 + (i > 5 ? (i - 5) * 2 : 0)); c.quadraticCurveTo(x - 3, 0, x, 16.5 - i * 0.5 - (i > 5 ? (i - 5) * 2 : 0)); c.stroke(); }
+      c.beginPath(); c.moveTo(-41, -6); c.lineTo(-41, 6); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(38, -9); c.bezierCurveTo(18, -15.5, -12, -15.5, -34, -9); c.stroke();
+      c.fillStyle = 'rgba(70,50,70,.3)'; for (let i = 0; i < 18; i++) { c.beginPath(); c.arc(-38 + hash(i + 91) * 78, -13 + hash(i + 97) * 26, 0.5 + hash(i + 93), 0, TAU); c.fill(); }
+      c.fillStyle = 'rgba(240,232,236,.9)'; for (let sd = -1; sd <= 1; sd += 2) { c.beginPath(); c.ellipse(40, sd * 6.5, 2.6, 1.5, sd * 0.5, 0, TAU); c.fill(); }
+    });
+  }
+  KIND.isopod = {
+    id: 'isopod', name: '大王具足虫', latin: 'Bathynomus giganteus', en: 'Giant isopod', band: 2,
+    depthText: '1,500 – 2,500 m · 午夜带', realM: 0.4, sizeText: '体长约 40 cm',
+    light: '无发光能力。复眼具有反光色素层，可提高对微弱光线的敏感度。',
+    note: '深海底栖甲壳动物，等足目中体型最大者。食腐为生，可长期禁食——曾有 5 年不进食仍存活的记录。泰坦尼克号残骸区即有其踪迹。',
+    size: 145, hit: [52, 24], draw: drawIsopod,
+  };
+
+  /* ================================================================== *
+   * 15. 小飞象章鱼 Grimpoteuthis
+   * ================================================================== */
+  function drawDumbo(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, k = sin(t * (2.2 + a * 2.5) + ph), w = 1 + 0.06 * k;
+    for (let sd = -1; sd <= 1; sd += 2) {
+      c.save(); c.translate(sd * 22, -21); c.rotate(sd * (-0.2 + k * 0.5));
+      c.beginPath(); c.moveTo(0, 4); c.bezierCurveTo(sd * 5, 8, sd * 17, 6, sd * 19, -2); c.bezierCurveTo(sd * 15, -9, sd * 5, -7, 0, -4); c.closePath();
+      p.fill(p.grad(0, 0, sd * 19, 0, [[0, '#e59a78'], [1, '#f6c3a4']])); c.restore();
+    }
+    c.save(); c.scale(w, 2 - w);
+    c.beginPath(); c.moveTo(-26, 4); c.bezierCurveTo(-35, 18, -29, 31, -21, 35); c.bezierCurveTo(-15, 29, -9, 33, -5, 37); c.bezierCurveTo(-1, 31, 3, 31, 7, 37);
+    c.bezierCurveTo(11, 33, 17, 29, 22, 35); c.bezierCurveTo(29, 31, 35, 18, 26, 4); c.closePath();
+    p.fill(p.grad(0, 4, 0, 37, [[0, '#d98a68'], [1, '#f2b594']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(150,80,60,.5)'; c.lineWidth = 0.7;
+      for (let i = 0; i < 8; i++) { const x0 = -22 + i * 6.3, x1 = -20 + i * 6; c.beginPath(); c.moveTo(x0, 5); c.quadraticCurveTo((x0 + x1) / 2, 20, x1, 33 - abs(i - 3.5) * 0.9); c.stroke(); }
+      c.fillStyle = 'rgba(255,236,222,.75)'; for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(-21.5 + i * 6.2, 11 + j * 6.5, 0.75, 0, TAU); c.fill(); }
+    });
+    c.restore();
+    c.beginPath(); c.moveTo(-26, 6); c.bezierCurveTo(-31, -16, -18, -33, 0, -33); c.bezierCurveTo(18, -33, 31, -16, 26, 6); c.bezierCurveTo(14, 10, -14, 10, -26, 6); c.closePath();
+    p.fill(p.rgrad(-4, -18, 2, 38, [[0, '#f7c6a6'], [0.55, '#e59a78'], [1, '#c26e55']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(255,240,226,.4)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-17, -20); c.bezierCurveTo(-10, -29, 2, -31, 12, -26); c.stroke();
+      c.fillStyle = 'rgba(160,84,62,.3)'; for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(-18 + hash(i + 101) * 36, -26 + hash(i + 107) * 28, 0.7, 0, TAU); c.fill(); }
+    });
+    for (let sd = -1; sd <= 1; sd += 2) eye(p, sd * 11, -6, 4.4, { ring: 'rgba(255,236,220,.75)', iris: '#16100e' });
+  }
+  KIND.dumbo = {
+    id: 'dumbo', name: '小飞象章鱼', latin: 'Grimpoteuthis', en: 'Dumbo octopus', band: 3,
+    depthText: '3,000 – 5,000 m · 深渊带', realM: 0.25, sizeText: '体长约 25 cm',
+    light: '无发光能力。依靠耳状鳍缓慢划水，腕间蹼膜如伞般张合。',
+    note: '栖息最深的章鱼类群之一。胶质身体适应高压低温环境，以多毛类、桡足类等底栖小型动物为食。',
+    size: 125, hit: [40, 40], draw: drawDumbo,
+  };
+
+  /* ================================================================== *
+   * 16. 马里亚纳狮子鱼 Pseudoliparis swirei
+   * ================================================================== */
+  const LION_H = [3, 9, 14, 15, 12, 7.5, 3.5, 1.2];
+  function lionProfile(u) { const f = u * 7, i = Math.min(6, Math.floor(f)), k = f - i; return lerp(LION_H[i], LION_H[i + 1], k * k * (3 - 2 * k)); }
+  function lionPts(t, s, off, n) {
+    const a = s.alarm || 0, ph = s.ph || 0, pts = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, cx = 48 - u * 98, cy = sin(t * (4 + a * 3) - u * 5.5 + ph) * 6 * Math.pow(u, 1.6) * (1 + a * 0.4), h = lionProfile(u);
+      pts.push([cx, cy - h - off, cy + h + off, cy]);
+    }
+    return pts;
+  }
+  function drawLionfish(p, t, s) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, k = sin(t * (2.6 + a * 2) + ph), n = 28;
+    const fin = lionPts(t, s, 0, n).map((q, i) => { const u = i / n, w = 4.5 * Math.sin(PI * clamp((u - 0.28) / 0.68, 0, 1)); return [q[0], q[1] - w, q[2] + w]; });
+    for (let pass = 0; pass < 2; pass++) {
+      const src = pass ? fin : lionPts(t, s, 0, n);
+      c.beginPath(); c.moveTo(src[0][0], pass ? src[0][1] : src[0][1]);
+      for (let i = 1; i <= n; i++) c.lineTo(src[i][0], src[i][1]);
+      for (let i = n; i >= 0; i--) c.lineTo(src[i][0], pass ? src[i][2] : src[i][2]);
+      c.closePath();
+      if (pass) p.both(p.grad(48, 0, -50, 0, [[0, 'rgba(255,214,222,.2)'], [1, 'rgba(255,226,232,.5)']]), 0.4);
+    }
+    const body = lionPts(t, s, 0, n);
+    c.beginPath(); c.moveTo(49.5, 0);
+    for (let i = 0; i <= n; i++) c.lineTo(body[i][0], body[i][1]);
+    c.lineTo(-51, body[n][3]); for (let i = n; i >= 0; i--) c.lineTo(body[i][0], body[i][2]);
+    c.closePath();
+    p.fill(p.grad(0, -16, 0, 15, [[0, 'rgba(255,232,236,.86)'], [0.5, 'rgba(246,198,208,.8)'], [1, 'rgba(255,228,232,.88)']]));
+    p.detail(() => {
+      c.strokeStyle = 'rgba(150,70,90,.45)'; c.lineWidth = 0.6; c.beginPath();
+      for (let i = 0; i <= n; i++) c.lineTo(body[i][0], body[i][3] - 1.5 * (1 - i / n)); c.stroke();
+      c.fillStyle = 'rgba(120,40,56,.55)'; c.beginPath(); c.ellipse(12, 3, 10, 5.5, 0.1, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(170,70,84,.4)'; c.beginPath(); c.ellipse(-6, 1.5, 6, 2.6, 0, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(44, -7); c.bezierCurveTo(36, -13, 24, -14, 14, -12.5); c.stroke();
+      c.fillStyle = 'rgba(255,240,244,.5)'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(36 - i * 6, -2 + sin(i * 1.9) * 4, 1.1, 0, TAU); c.fill(); }
+    });
+    c.save(); c.translate(24, 7); c.rotate(0.35 + k * 0.3);
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-2, 9, -10, 17, -21, 19); c.bezierCurveTo(-20, 10, -12, 3, -4, -2); c.closePath();
+    p.fill(p.grad(0, 0, -20, 18, [[0, 'rgba(255,214,222,.85)'], [1, 'rgba(255,236,240,.55)']]));
+    p.detail(() => { c.strokeStyle = 'rgba(190,110,126,.5)'; c.lineWidth = 0.4; for (let i = 1; i < 6; i++) { c.beginPath(); c.moveTo(-2, 0); c.lineTo(-20 + i, 4 + i * 2.8); c.stroke(); } });
+    c.restore();
+    eye(p, 37, -4, 2.6, { ring: 'rgba(255,240,240,.8)', iris: '#1a0c10' });
+    p.detail(() => { c.strokeStyle = 'rgba(120,50,66,.7)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(49, 2); c.quadraticCurveTo(44, 5.5, 39, 4.5); c.stroke(); });
+  }
+  KIND.lionfish = {
+    id: 'lionfish', name: '马里亚纳狮子鱼', latin: 'Pseudoliparis swirei', en: 'Mariana snailfish', band: 4,
+    depthText: '6,000 – 8,336 m · 超深渊带', realM: 0.22, sizeText: '体长约 22 cm',
+    light: '无发光能力。半透明粉白色皮肤下可见暗色胃与内脏，骨骼柔软。',
+    note: '已知栖息最深的鱼类之一。身体含大量氧化三甲胺（TMAO）以稳定蛋白质结构，抵消上千个大气压的挤压。',
+    size: 135, hit: [52, 19], draw: drawLionfish,
+  };
+
+  /* ================================================================== *
+   * 17/18. 海猪 & 超深渊海参（同一构型，不同配色）
+   * ================================================================== */
+  function drawSeaPig(p, t, s, o) {
+    const c = p.c, a = s.alarm || 0, ph = s.ph || 0, body = o.body, gut = o.gut;
+    for (let i = 0; i < o.legs; i++) {
+      const x = 30 - i * (60 / (o.legs - 1)), sw = sin(t * (1.8 + a * 2) + i * 1.1 + ph) * 2.2;
+      c.beginPath(); c.moveTo(x - 2.6, 10); c.quadraticCurveTo(x - 1 + sw * 0.4, 17, x + sw, 22); c.quadraticCurveTo(x + 2.5 + sw * 0.4, 16, x + 2.6, 10); c.closePath();
+      p.fill(body);
+    }
+    for (const q of o.whips) { strand(c, q[0], q[1], q[2], q[3], 2, t * 1.2, ph + q[0], 8, 4); p.stroke(body, 0.9); }
+    c.beginPath(); c.moveTo(45, 2); c.bezierCurveTo(41, -14, 21, -21, 0, -19); c.bezierCurveTo(-22, -17, -41, -8, -45, 4); c.bezierCurveTo(-37, 12, -20, 14.5, 0, 14.5); c.bezierCurveTo(22, 14.5, 39, 10, 45, 2); c.closePath();
+    p.fill(p.rgrad(4, -6, 2, 48, [[0, o.hi], [1, body]]));
+    p.detail(() => {
+      c.strokeStyle = gut; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(26, 2); c.bezierCurveTo(12, -6, -4, 6, -18, -1); c.bezierCurveTo(-24, -3, -30, 0, -34, 3); c.stroke(); c.lineCap = 'butt';
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(34, -9); c.bezierCurveTo(20, -17, -6, -17, -26, -10); c.stroke();
+      c.fillStyle = body; for (let i = 0; i < 7; i++) { const ang = 0.3 + i * 0.26; c.beginPath(); c.ellipse(44 + cos(ang) * 5, 6 + sin(ang) * 5, 2.6, 1.2, ang, 0, TAU); c.fill(); }
+    });
+  }
+  KIND.seapig = {
+    id: 'seapig', name: '海猪', latin: 'Scotoplanes globosa', en: 'Sea pig', band: 3,
+    depthText: '4,000 – 6,000 m · 深渊带', realM: 0.12, sizeText: '体长约 12 cm',
+    light: '无发光能力。体表沉积物中常带有发光细菌，偶见微弱蓝绿荧光。',
+    note: '深海海参的一个类群，成群聚集在营养丰富的海底沉积物上，用管足「放牧」有机碎屑，是深海碳循环的重要一环。',
+    size: 110, hit: [48, 22],
+    draw: (p, t, s) => drawSeaPig(p, t, s, { legs: 6, body: 'rgba(246,206,214,.86)', hi: 'rgba(255,240,242,.95)', gut: 'rgba(160,90,110,.5)', whips: [[24, -17, 15, -1.9], [14, -19, 12, -1.5], [-26, -12, 13, -2.3], [-34, -8, 10, -2.6]] }),
+  };
+  KIND.holothurian = {
+    id: 'holothurian', name: '超深渊海参', latin: 'Elpidia sp.', en: 'Hadal sea cucumber', band: 4,
+    depthText: '9,000 – 10,984 m · 超深渊带', realM: 0.1, sizeText: '体长约 10 cm',
+    light: '无发光能力。依靠体壁内高浓度 TMAO 与抗氧化酶系抵御超深渊高压。',
+    note: '2020 年「奋斗者号」在挑战者深渊坐底时记录到海参等底栖生物。超深渊带食物匮乏，生物量极低。',
+    size: 120, hit: [48, 22],
+    draw: (p, t, s) => drawSeaPig(p, t, s, { legs: 8, body: 'rgba(214,206,246,.82)', hi: 'rgba(244,242,255,.95)', gut: 'rgba(96,84,160,.5)', whips: [[30, -14, 10, -1.7], [-30, -9, 9, -2.4]] }),
+  };
+
+  /* ================================================================== *
+   * 19. 超深渊钩虾 Hirondellea gigas
+   * ================================================================== */
+  function drawAmphipods(p, t, s) {
+    const c = p.c, a = s.alarm || 0, seed = s.seed || 5;
+    for (let i = 0; i < 10; i++) {
+      const r1 = hash(seed + i * 3.7), r2 = hash(seed + i * 9.1), r3 = hash(seed + i * 17.3);
+      const hop = (t * (0.9 + r3 * 0.8) + r1 * 7) % 1, ang = r2 * TAU;
+      const gx = (i % 5 - 2) * 19 + (r1 - 0.5) * 9, gy = (Math.floor(i / 5) - 0.5) * 26 + (r2 - 0.5) * 9;
+      const x = gx + cos(ang) * hop * 5, y = gy + sin(ang) * hop * 5 - sin(hop * PI) * 2.5;
+      const dir = cos(ang) >= 0 ? 1 : -1, sc = 1.25 + r3 * 0.6, wig = sin(t * 9 + r1 * 20) * 0.25;
+      c.save(); c.translate(x, y); c.scale(dir * sc, sc); c.rotate(wig);
+      for (let l = 0; l < 5; l++) { const lx = -0.6 - l * 1.5, sw = sin(t * 9 + l) * 0.5; c.beginPath(); c.moveTo(lx, 1.7); c.lineTo(lx - 0.7, 3.3); c.lineTo(lx - 1.9 + sw, 4.5); p.stroke('rgba(255,214,180,.9)', 0.4); }
+      strand(c, 4.4, -0.4, 4, -0.2, 0.4, t * 3, r1 * 9, 4, 3); p.stroke('rgba(255,214,180,.9)', 0.34);
+      c.beginPath(); c.moveTo(5, 0); c.bezierCurveTo(4, -3, 0, -4.2, -3, -3.6); c.bezierCurveTo(-7, -3, -9.4, -1, -10.4, 2); c.lineTo(-11.4, 4.4); c.lineTo(-9.2, 2.6);
+      c.bezierCurveTo(-6, 1.5, -2, 2, 2, 2.5); c.bezierCurveTo(4, 2.5, 5, 1.5, 5, 0); c.closePath();
+      p.fill(p.grad(0, -4, 0, 3, [[0, '#fff0dc'], [1, '#f3b98a']]));
+      p.detail(() => { c.strokeStyle = 'rgba(190,110,70,.5)'; c.lineWidth = 0.3; for (let k = 0; k < 6; k++) { const xx = 2.4 - k * 2, yt = xx > -3 ? -3.5 : -3.5 - (xx + 3) * 0.84, yb = xx > -3 ? 1.9 : 1.9 - (xx + 3) * 0.5; c.beginPath(); c.moveTo(xx, yt); c.quadraticCurveTo(xx - 0.7, (yt + yb) / 2, xx - 0.3, yb); c.stroke(); } c.fillStyle = '#3a1a12'; c.beginPath(); c.arc(3.6, -0.8, 0.6, 0, TAU); c.fill(); });
+      c.restore();
+    }
+  }
+  KIND.amphipod = {
+    id: 'amphipod', name: '超深渊钩虾', latin: 'Hirondellea gigas', en: 'Hadal amphipod', band: 4,
+    depthText: '10,000 – 10,984 m · 超深渊带', realM: 0.03, sizeText: '体长约 3 cm',
+    light: '无发光能力。体表可分泌铝凝胶涂层，保护甲壳免受深海碳酸钙溶解。',
+    note: '挑战者深渊的标志性底栖生物。在 1,000 个大气压下仍能合成纤维素酶分解沉木，是万米海底的「清道夫」。',
+    size: 150, hit: [52, 26], draw: drawAmphipods,
+  };
+})();
+</script>
+<script>
+/* ---- js/landmarks.js ---- */
+(function () {
+  'use strict';
+  const U = window.U, { TAU, PI, clamp, sat, lerp, smoothstep, hash, mulberry32, rgba } = U;
+  const sin = Math.sin, cos = Math.cos;
+  const KIND = (window.KIND = window.KIND || {});
+  const { glowDot, blotches } = window.Fauna;
+  const FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+
+  /* ================================================================== *
+   * 科考母船（海面，0 m）
+   * ================================================================== */
+  function drawShip(p, t, s) {
+    const c = p.c;
+    c.beginPath(); c.moveTo(-50, -1); c.lineTo(50, -1); c.bezierCurveTo(48, 6, 43, 10, 36, 11); c.lineTo(-40, 11); c.bezierCurveTo(-46, 9, -50, 5, -50, -1); c.closePath();
+    p.fill('rgba(126,48,44,.78)');
+    c.beginPath(); c.moveTo(-51, -1); c.lineTo(-51, -8); c.lineTo(38, -8); c.lineTo(53, -12.5); c.lineTo(54, -11.5); c.lineTo(50.5, -1); c.closePath();
+    p.fill(p.grad(0, -12, 0, 0, [[0, '#223a57'], [1, '#16293f']]));
+    c.beginPath(); c.rect(-24, -19, 38, 11); p.fill(p.grad(-24, 0, 14, 0, [[0, '#dfe7ec'], [1, '#f6f9fb']]));
+    c.beginPath(); c.rect(-14, -26.5, 24, 7.5); p.fill('#f6f9fb');
+    c.beginPath(); c.rect(-17, -22.5, 6, 3.5); p.fill('#e6edf1');
+    c.beginPath(); c.moveTo(7, -27); c.lineTo(14.5, -27); c.lineTo(13.5, -19); c.lineTo(8, -19); c.closePath(); p.fill('#e3e9ed');
+    p.detail(() => {
+      c.fillStyle = '#c8553d'; c.fillRect(7.4, -24.5, 6.8, 2.2);
+      c.fillStyle = '#1a2b3e'; for (let i = 0; i < 7; i++) c.fillRect(-11.5 + i * 3.1, -24, 1.9, 1.5);
+      for (let i = 0; i < 10; i++) c.fillRect(-21 + i * 3.3, -15.5, 1.7, 1.5);
+      c.fillStyle = 'rgba(255,214,140,.9)'; c.fillRect(-0.5, -40, 1.2, 1.2);
+    });
+    p.line(0, -26.5, 0, -43, '#dfe7ec', 0.9); p.line(-4, -37, 4, -37, '#dfe7ec', 0.6);
+    p.line(8, -27, 8, -33, '#dfe7ec', 0.6); p.line(5, -31.5, 11, -31.5, '#dfe7ec', 0.5);
+    c.beginPath(); c.moveTo(-40, -8); c.lineTo(-47, -23); c.lineTo(-45.5, -23); c.lineTo(-38.5, -9); c.closePath(); p.fill('#e8a23a');
+    c.beginPath(); c.moveTo(-36, -8); c.lineTo(-45.5, -23); c.lineTo(-44, -23); c.lineTo(-34.5, -8); c.closePath(); p.fill('#d18e2c');
+    p.line(-46.2, -23, -37.5, -23, '#e8a23a', 1);
+    c.beginPath(); c.moveTo(22, -8); c.bezierCurveTo(24, -12, 32, -12, 34, -8); c.closePath(); p.fill('#f0a63c');
+    p.line(26, -8, 26, -14, '#e8a23a', 0.5);
+  }
+  KIND.ship = { id: 'ship', name: '科考母船', latin: 'R/V Support Vessel', en: 'Research vessel', landmark: true, size: 300, hit: [54, 26], draw: drawShip };
+
+  /* ================================================================== *
+   * 珊瑚礁盘（0 – 90 m）—— 离屏预渲染
+   * ================================================================== */
+  function reefProfile(x, w, h) {
+    const u = x / w;
+    return 22 + 34 * smoothstep(0, 0.3, u) + 140 * smoothstep(0.3, 0.7, u) + 100 * smoothstep(0.66, 1.02, u) + Math.sin(x * 0.045) * 4 + Math.sin(x * 0.11 + 1.3) * 2;
+  }
+  function branchCoral(c, x, y, len, ang, w, depth, col, rnd) {
+    if (depth === 0 || len < 2.5) return;
+    const x2 = x + cos(ang) * len, y2 = y + sin(ang) * len;
+    c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke();
+    const n = depth > 2 ? 2 : rnd() < 0.55 ? 2 : 3;
+    for (let i = 0; i < n; i++) branchCoral(c, x2, y2, len * (0.6 + rnd() * 0.22), ang + (rnd() - 0.5) * 1.35, w * 0.7, depth - 1, col, rnd);
+  }
+  function seaFan(c, x, y, r, ang, col, rnd) {
+    const n = 13, pts = [];
+    c.strokeStyle = col; c.lineCap = 'round';
+    for (let i = 0; i <= n; i++) {
+      const a = ang - 0.95 + (i / n) * 1.9, rr = r * (0.82 + rnd() * 0.3), ex = x + cos(a) * rr, ey = y + sin(a) * rr;
+      c.lineWidth = 1.1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + cos(a) * rr * 0.5 + (rnd() - 0.5) * 3, y + sin(a) * rr * 0.5, ex, ey); c.stroke();
+      pts.push([ex, ey, a, rr]);
+    }
+    c.lineWidth = 0.6;
+    for (let k = 1; k <= 4; k++) {
+      const f = k / 4.4; c.beginPath();
+      for (let i = 0; i <= n; i++) { const q = pts[i], px = x + cos(q[2]) * q[3] * f, py = y + sin(q[2]) * q[3] * f; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
+      c.stroke();
+    }
+  }
+  function brainCoral(c, x, y, r, col, dark) {
+    c.fillStyle = col; c.beginPath(); c.ellipse(x, y, r, r * 0.72, 0, PI, TAU); c.closePath(); c.fill();
+    c.save(); c.beginPath(); c.ellipse(x, y, r, r * 0.72, 0, PI, TAU); c.clip();
+    c.strokeStyle = dark; c.lineWidth = 1.1; c.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const px = x - r + (i / 25) * r * 2, py = y - r * 0.2 - Math.abs(sin(i * 1.7)) * r * 0.5;
+      if (i === 0) c.moveTo(px, py); else c.bezierCurveTo(px - 3, py - 3, px - 3, py + 3, px, py + 1.5);
+    }
+    c.stroke(); c.restore();
+  }
+  function tableCoral(c, x, y, r, col, rim) {
+    c.fillStyle = col; c.fillRect(x - r * 0.12, y - r * 0.42, r * 0.24, r * 0.42);
+    c.beginPath(); c.ellipse(x, y - r * 0.42, r, r * 0.2, 0, 0, TAU); c.fillStyle = col; c.fill();
+    c.strokeStyle = rim; c.lineWidth = 1.2; c.beginPath(); c.ellipse(x, y - r * 0.42, r, r * 0.2, 0, 0, TAU); c.stroke();
+  }
+  function tubeSponge(c, x, y, h, col, dark, rnd) {
+    const n = 3 + Math.floor(rnd() * 3);
+    for (let i = 0; i < n; i++) {
+      const tx = x + (i - (n - 1) / 2) * h * 0.26, th = h * (0.6 + rnd() * 0.5), tw = h * 0.2;
+      c.fillStyle = col; c.beginPath(); c.moveTo(tx - tw * 0.5, y); c.lineTo(tx - tw * 0.62, y - th); c.lineTo(tx + tw * 0.62, y - th); c.lineTo(tx + tw * 0.5, y); c.closePath(); c.fill();
+      c.fillStyle = dark; c.beginPath(); c.ellipse(tx, y - th, tw * 0.62, tw * 0.24, 0, 0, TAU); c.fill();
+    }
+  }
+  function buildReef(w, h, dpr) {
+    const cv = document.createElement('canvas'); cv.width = Math.ceil(w * dpr); cv.height = Math.ceil(h * dpr);
+    const c = cv.getContext('2d'); c.scale(dpr, dpr);
+    const rnd = mulberry32(20261109);
+    const rock = () => { c.beginPath(); c.moveTo(0, h + 2); for (let x = 0; x <= w; x += 3) c.lineTo(x, reefProfile(x, w, h)); c.lineTo(w, h + 2); c.closePath(); };
+    rock();
+    const g = c.createLinearGradient(0, 0, w * 0.7, h); g.addColorStop(0, '#3f83ab'); g.addColorStop(0.45, '#236396'); g.addColorStop(1, '#0f4270');
+    c.fillStyle = g; c.fill();
+    c.save(); rock(); c.clip();
+    c.strokeStyle = 'rgba(6,30,58,.2)'; c.lineWidth = 1.4;
+    for (let k = 1; k <= 16; k++) { c.beginPath(); for (let x = 0; x <= w; x += 6) { const y = reefProfile(x, w, h) + 7 + k * 7 + k * k * 0.9 + Math.sin(x * 0.05 + k) * 2; if (x === 0) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke(); }
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * w, y = reefProfile(x, w, h) + 8 + rnd() * 70, r = 4 + rnd() * 10;
+      c.fillStyle = ['rgba(232,112,100,.8)', 'rgba(240,158,78,.8)', 'rgba(160,116,206,.8)', 'rgba(86,196,186,.75)', 'rgba(244,208,104,.8)', 'rgba(240,150,180,.8)'][Math.floor(rnd() * 6)];
+      c.beginPath(); c.ellipse(x, y, r * 1.3, r * 0.7, rnd() * PI, 0, TAU); c.fill();
+    }
+    for (let i = 0; i < 320; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(6,26,50,.32)' : 'rgba(180,222,242,.2)'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 0.7 + rnd() * 2, 0, TAU); c.fill(); }
+    c.restore();
+    const pal = ['#ee7d68', '#f4a052', '#ecd05c', '#b884e4', '#62d2c4', '#f4a8bc', '#ea6686', '#f7e6ae'];
+    const anem = [], shadow = 'rgba(6,34,62,.4)';
+    const put = (x, y, sz, k, col) => {
+      const ang = -PI / 2 + (rnd() - 0.5) * 0.45, sd = mulberry32(Math.floor(x * 31 + y * 17));
+      if (k < 0.3) { branchCoral(c, x + 2, y + 3, 17 * sz, ang, 4.6 * sz, 4, shadow, mulberry32(Math.floor(x * 31 + y * 17))); branchCoral(c, x, y, 17 * sz, ang, 4.6 * sz, 4, col, sd); }
+      else if (k < 0.48) { seaFan(c, x, y, 38 * sz, ang, col, sd); }
+      else if (k < 0.62) { brainCoral(c, x, y, 17 * sz, col, 'rgba(50,20,60,.5)'); }
+      else if (k < 0.76) { tableCoral(c, x, y, 25 * sz, col, 'rgba(255,255,255,.6)'); }
+      else if (k < 0.9) { tubeSponge(c, x, y, 30 * sz, col, 'rgba(24,10,46,.65)', sd); }
+      else { anem.push([x, y, 12 * sz, col]); c.fillStyle = 'rgba(132,64,96,.95)'; c.beginPath(); c.ellipse(x, y, 8 * sz, 4.4 * sz, 0, PI, TAU); c.fill(); }
+    };
+    for (let x = 4; x < w - 2; x += 11 + rnd() * 11) { const u = x / w; put(x, reefProfile(x, w, h) + 3, (0.85 + rnd() * 0.75) * (1 - 0.3 * u), rnd(), pal[Math.floor(rnd() * pal.length)]); }
+    for (let i = 0; i < 44; i++) { const x = rnd() * w, y = reefProfile(x, w, h) + 16 + rnd() * 60; put(x, y, 0.42 + rnd() * 0.4, rnd() * 0.9, pal[Math.floor(rnd() * pal.length)]); }
+    c.globalCompositeOperation = 'source-atop';
+    const tint = c.createLinearGradient(0, 0, w * 0.55, h); tint.addColorStop(0, 'rgba(30,130,190,.03)'); tint.addColorStop(0.5, 'rgba(14,92,152,.3)'); tint.addColorStop(1, 'rgba(6,54,106,.72)');
+    c.fillStyle = tint; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'destination-out';
+    const fade = c.createLinearGradient(0, h * 0.5, 0, h * 0.98); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = fade; c.fillRect(0, h * 0.5, w, h * 0.5);
+    c.globalCompositeOperation = 'source-over';
+    return { cv, anem };
+  }
+  KIND.reef = {
+    id: 'reef', name: '珊瑚礁盘', latin: 'Scleractinia · Coral reef', en: 'Coral reef', band: 0, landmark: true,
+    depthText: '0 – 60 m · 透光带', realM: 30, sizeText: '礁盘宽约 30 m（局部）', hit: [50, 32],
+    light: '无发光能力。造礁珊瑚与体内虫黄藻共生，虫黄藻利用透入的阳光进行光合作用。',
+    note: '珊瑚礁覆盖不足全球海床的 0.1%，却养育了约四分之一的海洋物种。礁坡之外，即是陡降的深蓝色海盆。',
+    buildReef, reefProfile,
+    cardDraw: (c) => { const sp = window.Scene && window.Scene.reef; if (sp) c.drawImage(sp.cv, -50, -32, 100, 64); },
+  };
+
+  /* ================================================================== *
+   * 泰坦尼克号残骸（3,800 m）
+   * ================================================================== */
+  function drawTitanic(p, t, s) {
+    const c = p.c, seed = s.seed || 7;
+    c.beginPath(); c.moveTo(27, -12); c.lineTo(23.4, -52); p.stroke('rgba(74,58,46,.95)', 1.0);
+    p.line(23.4, -50, 49, -12, 'rgba(70,56,46,.5)', 0.3); p.line(23.4, -50, 6, -25, 'rgba(70,56,46,.5)', 0.3);
+    p.detail(() => { c.fillStyle = '#4a3a30'; c.beginPath(); c.ellipse(24.7, -38, 1.6, 1.1, 0.05, 0, TAU); c.fill(); });
+    c.save(); c.translate(-29, -15); c.rotate(-0.2);
+    c.beginPath(); c.moveTo(-9, -3.4); c.lineTo(8, -3.4); c.lineTo(8, 3.4); c.lineTo(-9, 3.4); c.closePath(); p.fill('#4a3a30');
+    p.detail(() => { c.fillStyle = '#17120f'; c.beginPath(); c.ellipse(8, 0, 1.3, 3.4, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(20,14,10,.5)'; c.lineWidth = 0.4; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-6 + i * 4, -3.4); c.lineTo(-6 + i * 4, 3.4); c.stroke(); } });
+    c.restore();
+    const hull = () => {
+      c.beginPath(); c.moveTo(50, -11); c.bezierCurveTo(49, -2, 46, 6, 40, 12); c.lineTo(-46, 12); c.lineTo(-50, 7); c.lineTo(-45, 1); c.lineTo(-51, -4); c.lineTo(-46, -9);
+      c.lineTo(-30, -9); c.lineTo(-30, -11); c.lineTo(-22, -11); c.lineTo(-22, -20); c.lineTo(-6, -20); c.lineTo(-6, -25); c.lineTo(6, -25); c.lineTo(6, -20); c.lineTo(16, -20);
+      c.lineTo(16, -11); c.lineTo(32, -11); c.lineTo(32, -13); c.lineTo(49, -13); c.closePath();
+    };
+    hull(); p.fill(p.grad(0, -25, 0, 12, [[0, '#7a604a'], [0.45, '#59432f'], [1, '#2a2019']]));
+    p.detail(() => {
+      c.save(); hull(); c.clip();
+      for (let i = 0; i < 60; i++) { const x = -48 + hash(seed + i * 3.3) * 96, y = -22 + hash(seed + i * 5.9) * 34, r = 0.9 + hash(seed + i * 9.1) * 2.4; c.fillStyle = i % 3 ? 'rgba(176,96,44,.34)' : 'rgba(36,24,16,.4)'; c.beginPath(); c.ellipse(x, y, r * 1.6, r, hash(i) * PI, 0, TAU); c.fill(); }
+      c.strokeStyle = 'rgba(20,14,10,.34)'; c.lineWidth = 0.35;
+      for (const y of [-4.6, 0.8, 5.6]) { c.beginPath(); c.moveTo(-52, y); c.lineTo(52, y); c.stroke(); }
+      for (let i = 0; i < 24; i++) { const x = -46 + i * 4; c.beginPath(); c.moveTo(x, -4.6); c.lineTo(x, 0.8); c.stroke(); }
+      c.strokeStyle = 'rgba(255,224,180,.16)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(49, -10); c.bezierCurveTo(48, -2, 45, 5, 40, 11); c.stroke();
+      c.restore();
+      c.fillStyle = 'rgba(10,8,6,.88)';
+      for (let i = 0; i < 27; i++) { const x = -42 + i * 3.05; if (hash(seed + i) < 0.16) continue; c.beginPath(); c.arc(x, -6.4, 0.55, 0, TAU); c.fill(); c.beginPath(); c.arc(x + 1.5, -2.2, 0.55, 0, TAU); c.fill(); }
+      for (let i = 0; i < 6; i++) c.fillRect(-4.6 + i * 1.7, -23.4, 1.05, 1.3);
+      for (let i = 0; i < 9; i++) c.fillRect(-20.5 + i * 3.9, -17.6, 1.3, 1.3);
+      c.fillStyle = 'rgba(40,30,22,.9)';
+      for (let i = 0; i < 70; i++) {
+        const x = -46 + hash(seed + i * 2.7 + 40) * 92, y0 = x > 32 ? -13 : x > 16 ? -11 : x > -22 ? (x > -6 && x < 6 ? -25 : -20) : x > -30 ? -11 : -9, len = 1.4 + hash(seed + i * 4.3 + 9) * 5.2;
+        c.beginPath(); c.moveTo(x - 0.55, y0); c.lineTo(x + 0.55, y0); c.lineTo(x + 0.1, y0 + len); c.closePath(); c.fill();
+      }
+      c.fillStyle = 'rgba(200,170,130,.5)'; c.font = '700 2.5px ' + FONT; c.fillText('TITANIC', 33.5, -4.2);
+      c.fillStyle = '#3a2e24'; c.beginPath(); c.moveTo(45, -6); c.lineTo(45, -1.5); c.moveTo(43.6, -3.4); c.lineTo(46.4, -3.4); c.moveTo(43.4, -1.2); c.quadraticCurveTo(45, 0.4, 46.6, -1.2); c.strokeStyle = '#3a2e24'; c.lineWidth = 0.5; c.stroke();
+    });
+    p.line(33, -13, 37.5, -19.5, 'rgba(84,66,52,.95)', 0.7); p.line(37.5, -19.5, 39, -13, 'rgba(84,66,52,.7)', 0.3);
+    p.line(32, -13, 49, -13, 'rgba(120,96,74,.8)', 0.3);
+    c.beginPath(); c.ellipse(-72, 9, 13, 7, -0.1, 0, TAU); p.fill(p.grad(-85, 2, -59, 16, [[0, '#7c6048'], [1, '#33261c']]));
+    p.detail(() => { c.strokeStyle = 'rgba(20,14,10,.5)'; c.lineWidth = 0.6; for (let i = -1; i <= 1; i++) { c.beginPath(); c.ellipse(-72 + i * 6, 9, 1.2, 6.8, -0.1, 0, TAU); c.stroke(); } c.fillStyle = '#120d0a'; c.beginPath(); c.ellipse(-60.2, 8.2, 1.4, 3, -0.1, 0, TAU); c.fill(); });
+    p.detail(() => {
+      c.strokeStyle = '#5d4838'; c.lineWidth = 0.9; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-96, 12); c.lineTo(-90, 5); c.lineTo(-84, 12); c.moveTo(-90, 5); c.lineTo(-88, 3); c.stroke();
+      c.fillStyle = 'rgba(210,220,214,.6)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(-104 + i * 5.5 + hash(i + 3) * 3, 11.5 + hash(i + 9) * 2.5, 1.6, 0.6, hash(i) * PI, 0, TAU); c.fill(); }
+      c.fillStyle = 'rgba(60,110,80,.75)'; for (let i = 0; i < 5; i++) { const x = -58 + i * 2.4 + hash(i + 21) * 2; c.fillRect(x, 11.4, 0.7, 2.4); }
+      c.lineCap = 'butt';
+    });
+  }
+  KIND.titanic = {
+    id: 'titanic', name: '泰坦尼克号残骸', latin: 'RMS Titanic · Wreck', en: 'RMS Titanic wreck', band: 2, landmark: true,
+    depthText: '3,800 m · 午夜带（北大西洋）', realM: 224, sizeText: '船首残骸段约 140 m（全船原长 269 m）',
+    light: '无。沉船后数十年形成的「锈瘤」由食铁细菌与真菌共同作用生成。',
+    note: '1912 年 4 月 15 日首航沉没，1985 年被罗伯特·巴拉德团队发现。船体在 3,800 m 深处承受约 380 个大气压，低温与缺氧使其保存百年仍轮廓可辨。',
+    size: 520, hit: [56, 24], artW: 160, artCx: -30, draw: drawTitanic,
+  };
+
+  /* ================================================================== *
+   * 黑烟囱热液喷口 + 巨型管虫（4,600 m）
+   * ================================================================== */
+  const CHIMNEYS = [[-18, 20, 70, 15, 1.1], [7, 20, 47, 12, 2.7], [26, 20, 30, 10, 4.3], [-37, 20, 23, 9, 5.9]];
+  function chimneyPath(c, q) {
+    const cx = q[0], base = q[1], h = q[2], w = q[3], seed = q[4], n = 14, L = [], R = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, y = base - u * h, ww = w * (0.4 + 0.6 * Math.pow(1 - u, 0.72)) * (1 + 0.17 * sin(i * 2.3 + seed) + 0.1 * sin(i * 5.1 + seed * 2));
+      L.push([cx - ww / 2 - sin(i * 1.7 + seed) * 0.8, y]); R.push([cx + ww / 2 + cos(i * 2.1 + seed) * 0.8, y]);
+    }
+    c.beginPath(); c.moveTo(L[0][0], L[0][1]);
+    for (let i = 1; i <= n; i++) c.lineTo(L[i][0], L[i][1]);
+    c.lineTo(R[n][0], R[n][1]);
+    for (let i = n - 1; i >= 0; i--) c.lineTo(R[i][0], R[i][1]);
+    c.closePath();
+    return { L, R };
+  }
+  function drawVent(p, t, s) {
+    const c = p.c, seed = s.seed || 3, a = s.alarm || 0;
+    for (const q of CHIMNEYS) {
+      const ch = chimneyPath(c, q);
+      p.fill(p.grad(q[0] - q[3], 0, q[0] + q[3], 0, [[0, '#6a5c4c'], [0.45, '#3c342c'], [1, '#1d1916']]));
+      p.detail(() => {
+        c.save(); chimneyPath(c, q); c.clip();
+        for (let i = 0; i < 16; i++) { const x = q[0] + (hash(seed + i * 3 + q[4]) - 0.5) * q[3] * 1.4, y = q[1] - hash(seed + i * 7 + q[4]) * q[2], r = 1 + hash(seed + i * 11) * 2.6; c.fillStyle = i % 3 === 0 ? 'rgba(222,178,62,.6)' : i % 3 === 1 ? 'rgba(186,98,36,.5)' : 'rgba(12,10,8,.45)'; c.beginPath(); c.ellipse(x, y, r * 1.4, r * 0.8, 0, 0, TAU); c.fill(); }
+        c.strokeStyle = 'rgba(255,232,190,.2)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < ch.L.length; i++) c.lineTo(ch.L[i][0] + 1.2, ch.L[i][1]); c.stroke();
+        c.restore();
+        c.fillStyle = '#0c0a09'; c.beginPath(); c.ellipse(q[0], q[1] - q[2], q[3] * 0.22, q[3] * 0.09, 0, 0, TAU); c.fill();
+      });
+    }
+    for (let i = 0; i < 64; i++) {
+      const cl = Math.floor(hash(seed + i * 1.9) * 5), cx = [-44, -26, -6, 16, 38][cl] + (hash(seed + i * 3.7) - 0.5) * 14, h = 5 + hash(seed + i * 5.3) * 10, lean = (hash(seed + i * 7.9) - 0.5) * 3.4, by = 20 - hash(seed + i * 2.3) * 3;
+      const sw = sin(t * 1.3 + i) * 0.5;
+      c.beginPath(); c.moveTo(cx - 0.6, by); c.quadraticCurveTo(cx + lean * 0.4, by - h * 0.6, cx + lean + sw - 0.45, by - h); c.lineTo(cx + lean + sw + 0.45, by - h); c.quadraticCurveTo(cx + lean * 0.4 + 0.6, by - h * 0.6, cx + 0.6, by); c.closePath();
+      p.fill('rgba(232,228,214,.92)');
+      c.beginPath(); c.ellipse(cx + lean + sw, by - h - 1.2, 1.0, 2.1, lean * 0.15, 0, TAU); p.fill(i % 4 ? '#e33a34' : '#ff5a48');
+    }
+    p.detail(() => { c.fillStyle = 'rgba(240,232,220,.8)'; for (let i = 0; i < 12; i++) { const x = -18 + (hash(seed + i * 13) - 0.5) * 16, y = -48 + hash(seed + i * 17) * 46; c.beginPath(); c.ellipse(x + sin(t * 2 + i) * 0.6, y, 0.9, 0.45, hash(i) * PI, 0, TAU); c.fill(); } });
+  }
+  function glowVent(p, t, s) {
+    const c = p.c;
+    for (let i = 0; i < CHIMNEYS.length; i++) {
+      const q = CHIMNEYS[i], k = 0.75 + 0.25 * sin(t * 3.1 + i * 2);
+      glowDot(c, q[0], q[1] - q[2], 11 + q[2] * 0.14, [255, 138, 58], 0.42 * k); glowDot(c, q[0], q[1] - q[2], 3.6, [255, 224, 170], 0.8 * k);
+    }
+    for (let i = 0; i < 20; i++) { const cl = i % 5, cx = [-44, -26, -6, 16, 38][cl] + (hash(i * 3.7 + 3) - 0.5) * 12, y = 12 - hash(i * 5.3 + 3) * 10; glowDot(c, cx, y, 2.6, [255, 70, 60], 0.2 + 0.1 * sin(t * 1.7 + i)); }
+    for (let i = 0; i < 9; i++) glowDot(c, -46 + i * 11.5, 19 - (i % 2) * 3, 4.5, [90, 220, 230], 0.14 + 0.06 * sin(t * 0.9 + i * 1.3));
+  }
+  KIND.vent = {
+    id: 'vent', name: '黑烟囱热液喷口', latin: 'Riftia pachyptila · Hydrothermal vent', en: 'Black smoker', band: 3, landmark: true,
+    depthText: '约 4,600 m · 深渊带（示意）', realM: 15, sizeText: '烟囱体高 10 – 30 m',
+    light: '喷口流体温度可达 350 ℃，富含金属硫化物；管虫羽鳃呈鲜红色，偶见发光细菌形成的蓝绿色菌毯。',
+    note: '化能合成生态系统：巨型管虫没有口与消化道，体内的共生硫氧化细菌利用硫化氢释放的能量合成有机物。1977 年在加拉帕戈斯裂谷首次被发现。',
+    size: 470, hit: [50, 46], artW: 92, artCx: -3, draw: drawVent, glow: glowVent,
+  };
+
+  /* ================================================================== *
+   * 人类深潜纪念坐标碑（10,984 m）
+   * ================================================================== */
+  function drawMonument(p, t, s) {
+    const c = p.c;
+    for (let i = 0; i < 3; i++) {
+      const x = -44 + i * 16, h = 24 - i * 3.5, y = 40;
+      p.line(x, y, x, y - h, 'rgba(190,200,208,.9)', 0.9);
+      c.beginPath(); c.rect(x - 6.6, y - h - 8.6, 13.2, 8.6); p.fill(p.grad(x - 6.6, 0, x + 6.6, 0, [[0, '#56606a'], [1, '#2e363e']]));
+      p.detail(() => { c.fillStyle = 'rgba(232,240,246,.92)'; c.font = '700 4.6px ' + FONT; c.textAlign = 'center'; c.fillText(['1960', '2012', '2020'][i], x, y - h - 4.9); c.font = '400 1.9px ' + FONT; c.fillStyle = 'rgba(200,214,224,.8)'; c.fillText(['TRIESTE', 'DEEPSEA', 'FENDOUZHE'][i], x, y - h - 1.9); });
+    }
+    c.beginPath(); c.moveTo(-6, 40); c.lineTo(-9.5, -30); c.lineTo(-5.5, -36); c.lineTo(17.5, -36); c.lineTo(21.5, -30); c.lineTo(18, 40); c.closePath();
+    p.fill(p.grad(-9, 0, 21, 0, [[0, '#8792a0'], [0.35, '#5c6670'], [1, '#262c33']]));
+    c.beginPath(); c.rect(-11, 38, 34, 3.4); p.fill('#3a424b');
+    p.detail(() => {
+      c.save(); c.beginPath(); c.moveTo(-6, 40); c.lineTo(-9.5, -30); c.lineTo(-5.5, -36); c.lineTo(17.5, -36); c.lineTo(21.5, -30); c.lineTo(18, 40); c.closePath(); c.clip();
+      c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 0.3; for (let i = 0; i < 40; i++) { c.beginPath(); c.moveTo(-10, -36 + i * 2); c.lineTo(22, -36 + i * 2); c.stroke(); }
+      c.restore();
+      c.strokeStyle = 'rgba(220,232,242,.75)'; c.lineWidth = 0.5; c.beginPath(); c.arc(6, -20, 6.2, 0, TAU); c.stroke();
+      c.beginPath(); c.arc(6, -20, 3.6, 0, TAU); c.stroke();
+      c.beginPath(); c.moveTo(6, -27.5); c.lineTo(6, -24.5); c.moveTo(6, -15.5); c.lineTo(6, -12.5); c.moveTo(-1.5, -20); c.lineTo(1.5, -20); c.moveTo(10.5, -20); c.lineTo(13.5, -20); c.stroke();
+      c.fillStyle = 'rgba(236,244,250,.95)'; c.textAlign = 'center';
+      c.font = '700 3.5px ' + FONT; c.fillText('CHALLENGER DEEP', 6, -7.4);
+      c.font = '700 6.4px ' + FONT; c.fillText('10,984 m', 6, 1.4);
+      c.fillStyle = 'rgba(190,204,216,.85)'; c.font = '400 2.1px ' + FONT;
+      c.fillText('MARIANA TRENCH', 6, 7.4); c.fillText('1960 · 2012 · 2020', 6, 11.4); c.fillText('HUMAN DESCENT', 6, 15.4);
+      c.fillText('的里雅斯特号 · 深海挑战者号 · 奋斗者号', 6, 22, 23);
+      c.textAlign = 'start';
+    });
+    c.beginPath(); c.arc(6, -39, 2.6, PI, TAU); c.closePath(); p.fill('#ffb45a');
+    p.detail(() => { c.fillStyle = '#ffdc9c'; c.beginPath(); c.arc(6, -40.2, 0.9, 0, TAU); c.fill(); });
+  }
+  function glowMonument(p, t, s) {
+    const c = p.c, k = Math.pow(0.5 + 0.5 * sin(t * 2.4), 6);
+    glowDot(c, 6, -40, 9 + k * 9, [255, 180, 90], 0.4 + k * 0.5); glowDot(c, 6, -40, 3, [255, 236, 200], 0.5 + k * 0.4);
+    for (let i = 0; i < 3; i++) glowDot(c, -44 + i * 16, 40 - (24 - i * 3.5), 4, [150, 220, 255], 0.22);
+  }
+  KIND.monument = {
+    id: 'monument', name: '人类深潜纪念坐标碑', latin: 'Challenger Deep · 10,984 m', en: 'Descent memorial', band: 4, landmark: true,
+    depthText: '10,984 m · 挑战者深渊底部', realM: 2.2, sizeText: '碑体高约 2.2 m（示意）',
+    light: '碑顶信标灯每 2.6 秒闪烁一次，纪念三次载人万米下潜。',
+    note: '1960 年「的里雅斯特号」首次载人抵达；2012 年「深海挑战者号」单人下潜；2020 年「奋斗者号」三人乘组在挑战者深渊坐底 10,909 m。',
+    size: 190, hit: [40, 44], artW: 80, artCx: -14, draw: drawMonument, glow: glowMonument,
+  };
+
+  /* ================================================================== *
+   * 海底沉积地貌（屏幕坐标）
+   * ================================================================== */
+  function ridge(x, seed, S) { return (Math.sin(x * 0.0042 + seed) * 16 + Math.sin(x * 0.0113 + seed * 2.1) * 7 + Math.sin(x * 0.031 + seed * 3.3) * 2.6) * S; }
+  function seabedPath(c, W, yBase, seed, S, off) {
+    c.beginPath(); c.moveTo(-10, yBase + ridge(-10, seed, S) + off);
+    for (let x = 0; x <= W + 10; x += 12) c.lineTo(x, yBase + ridge(x, seed, S) + off);
+  }
+  function drawSeabed(p, W, yBase, seed, S, t, o) {
+    const c = p.c;
+    o = o || {};
+    const yb = Math.min(yBase + 900, o.maxY || yBase + 900);
+    seabedPath(c, W, yBase, seed, S, 0); c.lineTo(W + 10, yb); c.lineTo(-10, yb); c.closePath();
+    p.fill(p.grad(0, yBase - 20 * S, 0, yBase + 260 * S, [[0, o.top || '#5d554a'], [0.25, o.mid || '#3a352e'], [1, '#0d0c0b']]));
+    if (p.out) return;
+    c.save(); seabedPath(c, W, yBase, seed, S, 0); c.lineTo(W + 10, yb); c.lineTo(-10, yb); c.closePath(); c.clip();
+    c.strokeStyle = 'rgba(255,240,214,.11)'; c.lineWidth = 1.1 * S;
+    for (let k = 1; k <= 7; k++) { seabedPath(c, W, yBase, seed, S, (k * k * 5.2 + k * 7) * S); c.stroke(); }
+    c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 1.4 * S;
+    for (let k = 1; k <= 6; k++) { seabedPath(c, W, yBase, seed, S, (k * k * 6.6 + k * 9 + 4) * S); c.stroke(); }
+    const n = o.items == null ? 26 : o.items;
+    for (let i = 0; i < n; i++) {
+      const x = hash(seed + i * 3.1) * W, d = 10 + hash(seed + i * 5.7) * 150 * S, y = yBase + ridge(x, seed, S) + d, r = (3 + hash(seed + i * 7.3) * 9) * S, k = i % 4;
+      if (k === 0) {
+        c.fillStyle = 'rgba(26,22,18,.75)'; c.beginPath(); c.ellipse(x, y + r * 0.3, r * 1.5, r * 0.55, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(128,118,100,.9)'; c.beginPath(); c.ellipse(x, y, r, r * 0.62, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(96,88,74,.9)'; for (let j = 0; j < 5; j++) { c.beginPath(); c.arc(x + (hash(i * 9 + j) - 0.5) * r * 1.5, y - r * 0.2 + (hash(i * 5 + j) - 0.5) * r * 0.5, r * 0.28, 0, TAU); c.fill(); }
+      } else if (k === 1) {
+        c.fillStyle = 'rgba(20,16,14,.7)'; for (let j = 0; j < 9; j++) { c.beginPath(); c.ellipse(x + j * r * 0.9, y + sin(j * 0.8) * 2 * S, r * 0.22, r * 0.1, 0.3, 0, TAU); c.fill(); }
+      } else { c.fillStyle = 'rgba(150,138,116,.55)'; c.beginPath(); c.ellipse(x, y, r * 0.6, r * 0.34, hash(i) * PI, 0, TAU); c.fill(); }
+    }
+    c.strokeStyle = 'rgba(255,244,222,.2)'; c.lineWidth = 1.6 * S; seabedPath(c, W, yBase, seed, S, 1.5 * S); c.stroke();
+    c.restore();
+  }
+  KIND.seabed = { drawSeabed, seabedPath, ridge };
+})();
+</script>
+<script>
+/* ---- js/scene.js ---- */
+(function () {
+  'use strict';
+  const U = window.U, M = window.M, { TAU, PI, clamp, sat, lerp, smoothstep, hash, mulberry32, rgba, mixRgb } = U;
+  const sin = Math.sin, cos = Math.cos;
+  const KIND = window.KIND, Pen = window.Pen, F = window.Fauna;
+  const glowDot = F.glowDot;
+
+  /* ---------------- 海水色域关键帧（线性光空间插值） ---------------- */
+  const TOP = U.colorStops([[0, '#36b2e6'], [30, '#2095d4'], [100, '#147bbb'], [200, '#0c5894'], [400, '#083e6e'], [700, '#052749'], [1000, '#031632'],
+    [2000, '#020c1b'], [4000, '#01060d'], [6000, '#010409'], [8000, '#020406'], [10984, '#030405']]);
+  const BOT = U.colorStops([[0, '#0e72b3'], [30, '#0b65a1'], [100, '#09508c'], [200, '#063d70'], [400, '#04284e'], [700, '#031833'], [1000, '#020e20'],
+    [2000, '#010710'], [4000, '#000308'], [6000, '#000205'], [8000, '#000103'], [10984, '#010102']]);
+
+  /* ---------------- 沿途生物与地标出现表 ---------------- */
+  const SPAWNS = [
+    { k: 'reef', d: 0, x: 0, sc: 1, fixed: true },
+    { k: 'sardine', d: 24, x: 0.5, sc: 1 },
+    { k: 'turtle', d: 50, x: 0.34, sc: 1, dir: 1 },
+    { k: 'sardine', d: 98, x: 0.2, sc: 0.8, seed: 9 },
+    { k: 'bluewhale', d: 132, x: 0.47, sc: 1, dir: 1 },
+    { k: 'turtle', d: 176, x: 0.68, sc: 0.8, dir: -1 },
+    { k: 'mola', d: 232, x: 0.3, sc: 1, dir: 1 },
+    { k: 'nautilus', d: 300, x: 0.62, sc: 1, dir: -1 },
+    { k: 'giantsquid', d: 372, x: 0.36, sc: 1, dir: 1 },
+    { k: 'mola', d: 452, x: 0.68, sc: 0.8, dir: -1 },
+    { k: 'atolla', d: 520, x: 0.28, sc: 1 },
+    { k: 'spermwhale', d: 606, x: 0.5, sc: 1, dir: 1 },
+    { k: 'nautilus', d: 690, x: 0.3, sc: 0.85, dir: 1 },
+    { k: 'barreleye', d: 760, x: 0.64, sc: 1, dir: -1 },
+    { k: 'atolla', d: 846, x: 0.42, sc: 0.85 },
+    { k: 'spermwhale', d: 940, x: 0.4, sc: 0.82, dir: -1 },
+    { k: 'vampire', d: 1080, x: 0.6, sc: 1 },
+    { k: 'atolla', d: 1196, x: 0.3, sc: 0.9 },
+    { k: 'angler', d: 1320, x: 0.34, sc: 1, dir: 1 },
+    { k: 'siphonophore', d: 1510, x: 0.5, sc: 1 },
+    { k: 'comb', d: 1700, x: 0.68, sc: 1 },
+    { k: 'angler', d: 1890, x: 0.62, sc: 0.9, dir: -1 },
+    { k: 'isopod', d: 2090, x: 0.36, sc: 1, dir: 1 },
+    { k: 'comb', d: 2300, x: 0.3, sc: 0.9 },
+    { k: 'siphonophore', d: 2520, x: 0.46, sc: 0.9 },
+    { k: 'angler', d: 2760, x: 0.3, sc: 1, dir: 1 },
+    { k: 'comb', d: 3000, x: 0.64, sc: 1 },
+    { k: 'vampire', d: 3220, x: 0.34, sc: 0.9 },
+    { k: 'angler', d: 3450, x: 0.58, sc: 1.05, dir: -1 },
+    { k: 'isopod', d: 3640, x: 0.3, sc: 0.85, dir: 1 },
+    { k: 'titanic', d: 3800, x: 0.42, sc: 1, fixed: true },
+    { k: 'dumbo', d: 4110, x: 0.36, sc: 1 },
+    { k: 'seapig', d: 4350, x: 0.64, sc: 1, dir: -1 },
+    { k: 'vent', d: 4600, x: 0.5, sc: 1, fixed: true },
+    { k: 'dumbo', d: 4900, x: 0.62, sc: 0.9 },
+    { k: 'seapig', d: 5200, x: 0.32, sc: 0.9, dir: 1 },
+    { k: 'dumbo', d: 5560, x: 0.4, sc: 1 },
+    { k: 'seapig', d: 5850, x: 0.66, sc: 0.85, dir: -1 },
+    { k: 'lionfish', d: 6200, x: 0.4, sc: 1, dir: 1 },
+    { k: 'lionfish', d: 6680, x: 0.62, sc: 0.9, dir: -1 },
+    { k: 'lionfish', d: 7150, x: 0.32, sc: 1, dir: 1 },
+    { k: 'lionfish', d: 7600, x: 0.56, sc: 1, dir: -1 },
+    { k: 'lionfish', d: 8050, x: 0.38, sc: 0.9, dir: 1 },
+    { k: 'lionfish', d: 8340, x: 0.62, sc: 1, dir: -1 },
+    { k: 'holothurian', d: 8900, x: 0.5, sc: 1, dir: 1 },
+    { k: 'holothurian', d: 9450, x: 0.34, sc: 0.9, dir: -1 },
+    { k: 'holothurian', d: 10000, x: 0.62, sc: 1, dir: 1 },
+    { k: 'holothurian', d: 10480, x: 0.36, sc: 0.95, dir: -1 },
+    { k: 'amphipod', d: 10760, x: 0.3, sc: 1 },
+    { k: 'lionfish', d: 11078, x: 0.72, sc: 1, dir: -1 },
+    { k: 'amphipod', d: 11096, x: 0.64, sc: 0.9, seed: 11 },
+    { k: 'lionfish', d: 11102, x: 0.26, sc: 0.9, dir: 1 },
+    { k: 'holothurian', d: 11110, x: 0.84, sc: 0.9, dir: -1 },
+    { k: 'monument', d: 10984, x: 0.44, sc: 1, fixed: true },
+  ];
+  const BED = { titanic: { off: 0.46, base: 12, seed: 2.3 }, vent: { off: 0.5, base: 20, seed: 5.1 }, monument: { off: 0.46, base: 41.4, seed: 8.7 } };
+  const SHIP_SCALE = 2.6;
+  /* 受光后的躲避速度（px/s，ZS=1） */
+  const FLEE = { sardine: 150, turtle: 130, bluewhale: 80, mola: 90, nautilus: 120, giantsquid: 190, atolla: 70, spermwhale: 75, barreleye: 140, vampire: 120,
+    angler: 110, siphonophore: 80, comb: 90, isopod: 120, dumbo: 100, seapig: 70, lionfish: 150, holothurian: 70, amphipod: 160 };
+  const REEF_W = 470, REEF_H = 300;
+
+  let cv, ctx, mask, mctx, W = 0, H = 0, dpr = 1, K = 3, S = 1, ZS = 1;
+  let reef = null, reefKey = '', vig = null, amb = null;
+  const snow = [], bubbles = [], sparks = [], farSchools = [], reefFish = [], disturb = [];
+  let di = 0, pmx = 0, pmy = 0;
+
+  function init() {
+    cv = document.getElementById('scene'); ctx = cv.getContext('2d', { alpha: false });
+    mask = document.createElement('canvas'); mctx = mask.getContext('2d');
+    resize();
+    const rnd = mulberry32(11000);
+    for (let L = 0; L < 3; L++) {
+      const n = [300, 260, 70][L];
+      for (let i = 0; i < n; i++) snow.push({ L, i, x: rnd(), y: rnd(), r: lerp([0.6, 0.9, 2.2][L], [1.4, 2.3, 5.2][L], rnd()), a: 0.35 + rnd() * 0.65, ph: rnd() * TAU, sp: 4 + rnd() * 9 });
+    }
+    for (let i = 0; i < 54; i++) bubbles.push({ x: rnd(), y: rnd(), r: 1.2 + rnd() * rnd() * 6, sp: 26 + rnd() * 70, ph: rnd() * TAU });
+    for (let i = 0; i < 150; i++) sparks.push({ x: rnd(), y: rnd(), ph: rnd() * TAU, sp: 0.5 + rnd() * 1.6, hue: rnd(), r: 2 + rnd() * 5 });
+    for (let i = 0; i < 160; i++) disturb.push({ x: 0, y: 0, vx: 0, vy: 0, age: 9, life: 1, r: 2, h: 0 });
+    for (let i = 0; i < 6; i++) farSchools.push({ x: rnd(), y: rnd(), dir: rnd() < 0.5 ? -1 : 1, sp: 6 + rnd() * 10, n: 10 + Math.floor(rnd() * 12), seed: i * 31 + 5 });
+    for (let i = 0; i < 18; i++) reefFish.push({ x: 10 + rnd() * 420, up: 14 + rnd() * 90, c: ['#ffb347', '#ff7a8a', '#ffe066', '#ff9f6e', '#c9a0ff'][Math.floor(rnd() * 5)], ph: rnd() * TAU, sp: 0.5 + rnd() * 0.9, s: 0.7 + rnd() * 0.6 });
+    SPAWNS.forEach((sp, i) => {
+      const k = KIND[sp.k];
+      sp.id = i; sp.ph = hash(i * 7.7 + 1) * TAU; sp.seed = sp.seed || 3 + i; sp.ox = 0; sp.oy = 0; sp.vx = 0; sp.vy = 0;
+      sp.lit = 0; sp.alarm = 0; sp.echo = 0; sp.vis = false; sp.w = 0.22 + hash(i * 3.3) * 0.3; sp.amp = (k.wander || (8 + hash(i * 5.1) * 18)); sp.dir = sp.dir || 1;
+    });
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(320, window.innerWidth); H = Math.max(320, window.innerHeight);
+    const px = W * H * dpr * dpr;
+    if (px > 3.6e6) dpr *= Math.sqrt(3.6e6 / px);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    mask.width = Math.ceil(W * 0.5); mask.height = Math.ceil(H * 0.5);
+    S = H / 900; K = M.K_PX * S; ZS = clamp(Math.min(W / 1440, H / 900), 0.42, 1.35);
+    const key = ZS.toFixed(3) + '|' + dpr.toFixed(2);
+    if (key !== reefKey) { reefKey = key; reef = KIND.reef.buildReef(REEF_W * ZS, REEF_H * S, dpr); }
+    const ow = Math.ceil(W * 0.5), oh = Math.ceil(H * 0.5), R = Math.hypot(W, H);
+    vig = document.createElement('canvas'); vig.width = ow; vig.height = oh;
+    amb = document.createElement('canvas'); amb.width = ow; amb.height = oh;
+    let c = vig.getContext('2d'); c.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    let g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, R * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c = amb.getContext('2d'); c.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, R * 0.6); g.addColorStop(0, 'rgba(255,132,46,0)'); g.addColorStop(1, 'rgba(255,132,46,1)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+
+  /* ---------------- 坐标与光照 ---------------- */
+  const yOf = (d, depth) => H * 0.2 + (d - depth) * K;
+  /* 母船停泊位置：避开右上角工具栏 */
+  function shipX() { return Math.max(W * 0.42, Math.min(W * 0.72, W - 414 - 135 * ZS)); }
+  function boomX() { const cx = W / 2, tw = Math.min(620, W * 0.48) + 36; return cx - 72 * S < tw ? tw + 72 * S : cx; }
+  function lamps() { const cx = boomX(), y = H - 54 * S; return [[cx - 56 * S, y], [cx + 56 * S, y]]; }
+  function lightAt(x, y, st) {
+    const L = st.lamp; if (L < 0.01) return 0;
+    const R = 240 * S, d = Math.hypot(x - st.mx, y - st.my);
+    let v = 1 - smoothstep(R * 0.34, R, d);
+    const th = 0.17, far = 380 * S;
+    for (const lp of lamps()) {
+      const dx = st.mx - lp[0], dy = st.my - lp[1], Ld = Math.hypot(dx, dy) || 1, ux = dx / Ld, uy = dy / Ld;
+      const s = (x - lp[0]) * ux + (y - lp[1]) * uy; if (s <= 0) continue;
+      const perp = Math.abs((x - lp[0]) * -uy + (y - lp[1]) * ux), w = s * th + 4 * S;
+      v = Math.max(v, 0.78 * (1 - smoothstep(w * 0.42, w, perp)) * (1 - smoothstep(Ld * 0.6, Ld + far, s)));
+    }
+    return v * L;
+  }
+  function spawnPos(sp, st, t) {
+    if (sp.k === 'reef') return [0, yOf(0, st.depth)];
+    if (sp.fixed) { const b = BED[sp.k], sc = KIND[sp.k].size * sp.sc * ZS / 100; return [sp.x * W, yOf(sp.d, st.depth) + b.off * H - b.base * sc - 4 * ZS]; }
+    return [sp.x * W + sp.ox + sin(t * sp.w + sp.ph) * sp.amp * ZS, yOf(sp.d, st.depth) + sp.oy + sin(t * sp.w * 1.7 + sp.ph * 2) * sp.amp * 0.3 * ZS];
+  }
+
+  /* ---------------- 逐帧更新：受光、警觉、躲避 ---------------- */
+  function update(st, dt, t) {
+    const dark = M.darkness(st.depth), amb = 1 - dark;
+    for (const sp of SPAWNS) {
+      const dy = (sp.d - st.depth) * K;
+      sp.vis = sp.k === 'reef' ? st.depth < 170 : Math.abs(dy) < H * 0.8;
+      if (!sp.vis) { sp.lit = 0; sp.alarm = 0; continue; }
+      const pos = spawnPos(sp, st, t), k = KIND[sp.k];
+      let illum = sp.k === 'reef' ? 1 : amb;
+      const lamp = sp.k === 'reef' ? 0 : lightAt(pos[0], pos[1], st);
+      if (lamp > illum) illum = lamp;
+      sp.lit += (illum - sp.lit) * (1 - Math.exp(-dt * 7));
+      sp.sx = pos[0]; sp.sy = pos[1];
+      if (sp.fixed) { sp.alarm = 0; continue; }
+      const want = lamp > 0.2 ? 1 : 0;
+      sp.alarm += (want - sp.alarm) * (1 - Math.exp(-dt * (want ? 3.4 : 0.6)));
+      const dx = pos[0] - st.mx, dyy = pos[1] - st.my, d = Math.hypot(dx, dyy) || 1;
+      const fs = (FLEE[sp.k] || 120) * ZS * sp.alarm * (0.35 + 0.65 * sat(d / (160 * S)));
+      sp.vx += ((dx / d) * fs - sp.vx * 2.4 - sp.ox * 0.5 * (1 - sp.alarm)) * dt;
+      sp.vy += ((dyy / d) * fs * 0.8 - sp.vy * 2.4 - sp.oy * 0.5 * (1 - sp.alarm)) * dt;
+      sp.ox += sp.vx * dt; sp.oy += sp.vy * dt;
+      const lim = 230 * ZS, m = Math.hypot(sp.ox, sp.oy);
+      if (m > lim) { sp.ox *= lim / m; sp.oy *= lim / m; }
+      if (sp.alarm > 0.4 && k.radial !== true && Math.abs(dx) > 40 * S) sp.dir = dx > 0 ? 1 : -1;
+    }
+    for (const pg of st.pings) {
+      pg.age += dt;
+      const r = pg.age * pg.speed, a = Math.max(0, 1 - pg.age / pg.life);
+      for (const sp of SPAWNS) {
+        if (!sp.vis || sp.k === 'reef') continue;
+        const d = Math.hypot(sp.sx - pg.x, sp.sy - pg.y);
+        const e = Math.max(0, 1 - Math.abs(d - r) / (80 * S)) * a;
+        if (e > sp.echo) sp.echo = e;
+      }
+      for (const id in BED) { const by = yOf(BED[id].d0, st.depth) + BED[id].off * H; const d = Math.abs(by - pg.y); const e = Math.max(0, 1 - Math.abs(d - r) / (90 * S)) * a; if (e > (BED[id].echo || 0)) BED[id].echo = e; }
+    }
+    updateDisturb(st, dt);
+    for (const sp of SPAWNS) sp.echo = Math.max(0, sp.echo - dt * 0.9);
+    for (const id in BED) BED[id].echo = Math.max(0, (BED[id].echo || 0) - dt * 0.9);
+    st.pings = st.pings.filter((p) => p.age < p.life);
+  }
+  for (const id in BED) BED[id].d0 = { titanic: 3800, vent: 4600, monument: 10984 }[id];
+
+  /* ---------------- 拾取 ---------------- */
+  function pick(x, y, st) {
+    let best = null, bd = 1e9;
+    const amb = 1 - M.darkness(st.depth);
+    for (const sp of SPAWNS) {
+      if (!sp.vis) continue;
+      const k = KIND[sp.k];
+      if (sp.k === 'reef') {
+        const rw = REEF_W * ZS, rh = REEF_H * S, sy = yOf(0, st.depth);
+        if (x < rw && y > sy + 8 && y < sy + rh && y > sy + KIND.reef.reefProfile(x, rw, rh) - 34 * ZS) { if (sp.lit > 0.15 && 0 < bd) { best = sp; bd = 0; } }
+        continue;
+      }
+      if (!(sp.lit > 0.16 || amb > 0.35)) continue;
+      const sc = k.size * sp.sc * ZS / 100, dx = (x - sp.sx) / (k.hit[0] * sc), dy = (y - sp.sy) / (k.hit[1] * sc), q = dx * dx + dy * dy;
+      if (q <= 1.15) { const d = Math.hypot(x - sp.sx, y - sp.sy) / (k.size * ZS); if (d < bd) { bd = d; best = sp; } }
+    }
+    return best;
+  }
+
+  /* ---------------- 海面、天空与母船 ---------------- */
+  function waveY(x, t) { return sin(x * 0.012 + t * 1.1) * 4 * S + sin(x * 0.031 - t * 1.7) * 2 * S + sin(x * 0.0058 + t * 0.5) * 5 * S; }
+  function drawSurface(sy, t, st) {
+    const c = ctx;
+    c.beginPath(); c.moveTo(0, -2); c.lineTo(W, -2);
+    for (let x = W; x >= 0; x -= 10) c.lineTo(x, sy + waveY(x, t));
+    c.closePath();
+    let g = c.createLinearGradient(0, sy - 260 * S, 0, sy); g.addColorStop(0, '#7fc6ee'); g.addColorStop(0.6, '#b9e4f8'); g.addColorStop(1, '#e8f7ff');
+    c.fillStyle = g; c.fill();
+    c.save(); c.clip();
+    const sunX = W * 0.2, sunY = sy - 96 * S;
+    g = c.createRadialGradient(sunX, sunY, 2, sunX, sunY, 300 * S); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.08, 'rgba(255,252,236,.95)'); g.addColorStop(0.3, 'rgba(255,244,214,.35)'); g.addColorStop(1, 'rgba(255,240,210,0)');
+    c.fillStyle = g; c.fillRect(0, sy - 400 * S, W, 400 * S);
+    c.fillStyle = 'rgba(255,255,255,.5)';
+    for (let i = 0; i < 7; i++) { const cx = W * (0.05 + i * 0.16) + sin(t * 0.05 + i) * 30 * S, cy = sy - (70 + hash(i * 3) * 120) * S; for (let j = 0; j < 5; j++) { c.beginPath(); c.ellipse(cx + (j - 2) * 34 * S, cy + sin(j * 2.1 + i) * 8 * S, (46 + hash(i + j) * 40) * S, (11 + hash(i * 2 + j) * 9) * S, 0, 0, TAU); c.fill(); } }
+    const p = new Pen(c, 'full');
+    c.save(); c.translate(shipX(), sy - 1); const bob = sin(t * 0.8) * 1.6 * S, tilt = sin(t * 0.6) * 0.012; c.translate(0, bob); c.rotate(tilt); c.scale(SHIP_SCALE * ZS, SHIP_SCALE * ZS);
+    KIND.ship.draw(p, t, { ph: 0, alarm: 0 });
+    c.restore();
+    c.restore();
+    c.beginPath(); c.moveTo(0, sy + waveY(0, t));
+    for (let x = 10; x <= W + 10; x += 10) c.lineTo(x, sy + waveY(x, t));
+    for (let x = W + 10; x >= 0; x -= 10) c.lineTo(x, sy + waveY(x, t) + (150 + 60 * sin(t * 0.7)) * S);
+    c.closePath();
+    g = c.createLinearGradient(0, sy, 0, sy + 190 * S); g.addColorStop(0, 'rgba(226,248,255,.5)'); g.addColorStop(0.3, 'rgba(180,232,255,.2)'); g.addColorStop(1, 'rgba(160,220,255,0)');
+    c.fillStyle = g; c.fill();
+    c.beginPath(); c.moveTo(0, sy + waveY(0, t));
+    for (let x = 10; x <= W + 10; x += 10) c.lineTo(x, sy + waveY(x, t));
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.6 * S; c.stroke();
+  }
+  function drawCaustics(sy, t, I) {
+    const c = ctx; c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 30; i++) {
+      const x = hash(i * 3.1) * W + sin(t * 0.4 + i) * 30 * S, y = sy + (16 + hash(i * 7.3) * 240) * S, rx = (30 + hash(i * 5.7) * 70) * S, ry = (3 + hash(i * 9.1) * 6) * S;
+      const a = (1 - (y - sy) / (270 * S)) * I * (0.5 + 0.5 * sin(t * 1.3 + i * 2.2));
+      if (a <= 0.005) continue;
+      c.fillStyle = rgba([200, 240, 255], 0.11 * a); c.beginPath(); c.ellipse(x, y, rx, ry, sin(t * 0.3 + i) * 0.12, 0, TAU); c.fill();
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+  function drawGodRays(sy, t, I) {
+    const c = ctx; c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 9; i++) {
+      const bx = W * (0.04 + i * 0.115) + sin(t * 0.21 + i * 1.7) * W * 0.018;
+      const sway = 0.2 + sin(t * 0.31 + i * 1.3) * 0.08 + (i - 4) * 0.012;
+      const len = (640 + hash(i * 3) * 560) * S, w0 = (14 + hash(i + 3) * 24) * S, w1 = (60 + hash(i + 5) * 110) * S;
+      const x0 = bx, y0 = sy - 8, x1 = bx + sin(sway) * len, y1 = sy + cos(sway) * len;
+      const fl = (0.55 + 0.45 * sin(t * 0.7 + i * 2.1)) * I;
+      const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, rgba([214, 244, 255], 0.2 * fl)); g.addColorStop(0.55, rgba([170, 228, 255], 0.07 * fl)); g.addColorStop(1, rgba([160, 220, 255], 0));
+      c.fillStyle = g;
+      for (let k = 0; k < 3; k++) { const m = 1 + k * 0.55; c.beginPath(); c.moveTo(x0 - w0 * m, y0); c.lineTo(x0 + w0 * m, y0); c.lineTo(x1 + w1 * m, y1); c.lineTo(x1 - w1 * m, y1); c.closePath(); c.fill(); }
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  /* ---------------- 远景鱼群 ---------------- */
+  function drawFar(depth, t) {
+    const c = ctx, a = 1 - smoothstep(250, 700, depth);
+    if (a < 0.02) return;
+    for (const sc of farSchools) {
+      const span = W + 240, x0 = ((sc.x * span + t * sc.sp * sc.dir * S) % span + span) % span - 120;
+      const y0 = ((sc.y * H * 1.4 - depth * K * 0.35) % (H * 1.4) + H * 1.4) % (H * 1.4) - H * 0.2;
+      c.fillStyle = rgba([6, 40, 74], 0.3 * a);
+      for (let i = 0; i < sc.n; i++) {
+        const x = x0 + (hash(sc.seed + i * 3.1) - 0.5) * 120 * S + sin(t * 0.5 + i) * 6 * S, y = y0 + (hash(sc.seed + i * 7.7) - 0.5) * 46 * S + sin(t * 0.7 + i * 2) * 4 * S, L = (5 + hash(sc.seed + i) * 5) * S;
+        c.beginPath(); c.ellipse(x, y, L, L * 0.3, 0, 0, TAU); c.fill();
+        c.beginPath(); c.moveTo(x - L * 0.8 * sc.dir, y); c.lineTo(x - L * 1.6 * sc.dir, y - L * 0.45); c.lineTo(x - L * 1.6 * sc.dir, y + L * 0.45); c.closePath(); c.fill();
+      }
+    }
+  }
+
+  /* ---------------- 珊瑚礁盘 ---------------- */
+  function drawReef(sp, st, t) {
+    const c = ctx, sy = yOf(0, st.depth), rw = REEF_W * ZS, rh = REEF_H * S;
+    if (!reef) return;
+    c.drawImage(reef.cv, 0, sy, rw, rh);
+    const a = 1 - smoothstep(110, 170, st.depth);
+    if (a < 0.02) return;
+    c.lineCap = 'round';
+    for (const an of reef.anem) {
+      const x = an[0], y = sy + an[1], r = an[2];
+      c.strokeStyle = an[3]; c.lineWidth = 1.5 * ZS;
+      for (let i = 0; i < 9; i++) { const ang = -PI / 2 + (i - 4) * 0.26 + sin(t * 1.2 + i + an[0]) * 0.14; c.beginPath(); c.moveTo(x + (i - 4) * r * 0.16, y - r * 0.2); c.quadraticCurveTo(x + cos(ang) * r * 0.7, y + sin(ang) * r * 0.9, x + cos(ang) * r * 1.25 + sin(t * 1.6 + i * 1.3) * r * 0.2, y + sin(ang) * r * 1.45); c.stroke(); }
+    }
+    c.lineCap = 'butt';
+    for (const f of reefFish) {
+      const px = (f.x + sin(t * f.sp * 0.5 + f.ph) * 26) * ZS, py = KIND.reef.reefProfile(f.x * ZS, rw, rh) - f.up * ZS + sin(t * f.sp * 0.8 + f.ph * 2) * 9 * ZS;
+      const vx = cos(t * f.sp * 0.5 + f.ph) * f.sp, dir = vx >= 0 ? 1 : -1, x = px, y = sy + py, L = 7.5 * f.s * ZS;
+      c.save(); c.translate(x, y); c.scale(dir, 1); c.rotate(sin(t * 3 + f.ph) * 0.08);
+      c.fillStyle = f.c; c.beginPath(); c.moveTo(L, 0); c.quadraticCurveTo(L * 0.2, -L * 0.55, -L * 0.6, -L * 0.12); c.lineTo(-L * 1.15, -L * 0.45); c.lineTo(-L * 0.95, 0); c.lineTo(-L * 1.15, L * 0.45); c.lineTo(-L * 0.6, L * 0.12); c.quadraticCurveTo(L * 0.2, L * 0.55, L, 0); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(20,30,50,.85)'; c.beginPath(); c.arc(L * 0.55, -L * 0.08, L * 0.11, 0, TAU); c.fill();
+      c.restore();
+    }
+  }
+
+  /* ---------------- 海床与地标 ---------------- */
+  function bedY(id, depth) { return yOf(BED[id].d0, depth) + BED[id].off * H; }
+  function drawPlace(sp, st, t, pass) {
+    const c = ctx, k = KIND[sp.k];
+    if (!BED[sp.k]) return;
+    const by = bedY(sp.k, st.depth);
+    if (by < -140 * S || by > H + 520 * S) return;
+    const sc = k.size * sp.sc * ZS / 100, x = sp.x * W, y = by - BED[sp.k].base * sc - 4 * ZS;
+    if (pass === 0) {
+      if (sp.k === 'vent') drawSmoke(x, y, sc, t);
+      c.save(); c.translate(x, y); c.scale(sc, sc);
+      k.draw(new Pen(c, 'full'), t, sp);
+      c.restore();
+    } else {
+      KIND.seabed.drawSeabed(new Pen(c, 'full'), W, by, BED[sp.k].seed, S, t, { items: sp.k === 'monument' ? 34 : 24, maxY: H + 30 });
+    }
+  }
+  const CH = [[-18, 20, 70, 15, 1.1], [7, 20, 47, 12, 2.7], [26, 20, 30, 10, 4.3], [-37, 20, 23, 9, 5.9]];
+  function drawSmoke(x, y, sc, t) {
+    const c = ctx;
+    for (let i = 0; i < CH.length; i++) {
+      const q = CH[i], ox = x + q[0] * sc, oy = y + (q[1] - q[2]) * sc, n = i === 0 ? 18 : 10;
+      for (let j = 0; j < n; j++) {
+        const age = (t * 0.1 * (1 + i * 0.18) + j / n + i * 0.37) % 1;
+        const px = ox + sin(j * 7.3 + age * 4.2 + i) * age * 30 * ZS + age * age * 60 * ZS, py = oy - age * (230 + q[2] * 3.2) * ZS;
+        const r = (6 + age * 46) * ZS * (0.55 + q[3] / 22), a = Math.pow(1 - age, 1.4) * 0.62 * Math.min(1, age * 9);
+        c.fillStyle = rgba(mixRgb([16, 15, 17], [86, 84, 90], age), a); c.beginPath(); c.arc(px, py, r, 0, TAU); c.fill();
+      }
+    }
+  }
+
+  /* ---------------- 海洋雪、气泡、荧光火花 ---------------- */
+  function snowDensity(d) { return d < 30 ? 0.03 : d < 200 ? lerp(0.03, 0.42, (d - 30) / 170) : d < 1000 ? lerp(0.42, 1, (d - 200) / 800) : 1; }
+  function snowPos(p, depth, t) {
+    const f = [0.45, 1, 2.2][p.L], span = H * 1.24;
+    const y = ((p.y * span - depth * K * f + t * p.sp * 0.35 * S) % span + span) % span - H * 0.12;
+    const x = p.x * W + sin(t * 0.35 + p.ph) * 14 * S * f;
+    return [x, y];
+  }
+  function drawSnow(depth, t, st) {
+    const c = ctx, dens = snowDensity(depth), dark = M.darkness(depth);
+    const vis = lerp(1, 0.5, dark);
+    for (const p of snow) {
+      const fade = sat(dens * 1.6 - p.i / [300, 260, 70][p.L]);
+      if (fade <= 0.01) continue;
+      const q = snowPos(p, depth, t), a = p.a * fade * vis * [0.34, 0.62, 0.2][p.L];
+      c.fillStyle = rgba([222, 238, 248], a);
+      if (p.L === 2) { c.beginPath(); c.arc(q[0], q[1], p.r * S, 0, TAU); c.fill(); } else c.fillRect(q[0], q[1], p.r * S, p.r * S);
+    }
+  }
+  function drawBeamDust(depth, t, st) {
+    const c = ctx, L = st.lamp; if (L < 0.03) return;
+    for (const p of snow) {
+      if (p.L !== 1 || p.i % 2) continue;
+      const q = snowPos(p, depth, t), v = lightAt(q[0], q[1], st); if (v < 0.08) continue;
+      const tw = 0.6 + 0.4 * sin(t * 3 + p.ph);
+      c.fillStyle = rgba([232, 248, 255], Math.min(1, v * 0.9 * tw)); c.beginPath(); c.arc(q[0], q[1], (p.r * 0.9 + 0.5) * S, 0, TAU); c.fill();
+    }
+  }
+  function drawBubbles(depth, t) {
+    const c = ctx, a = 1 - smoothstep(140, 300, depth);
+    if (a < 0.02) return;
+    const span = H * 1.2;
+    c.lineWidth = 1;
+    for (const p of bubbles) {
+      const y = ((p.y * span - t * p.sp * S - depth * K) % span + span) % span - H * 0.1, x = p.x * W + sin(t * 1.3 + p.ph) * 7 * S, r = p.r * S;
+      c.strokeStyle = rgba([226, 246, 255], 0.6 * a); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+      c.strokeStyle = rgba([255, 255, 255], 0.85 * a); c.beginPath(); c.arc(x, y, r * 0.62, -2.4, -1.3); c.stroke();
+    }
+  }
+  /* 扰动发光：光标划过水体时激起浮游生物荧光 */
+  function updateDisturb(st, dt) {
+    const sp = Math.hypot(st.mx - pmx, st.my - pmy) / Math.max(dt, 1e-3); pmx = st.mx; pmy = st.my;
+    if (M.darkness(st.depth) * st.lamp > 0.4 && sp > 30 && dt < 0.09) {
+      const n = Math.min(5, Math.floor(sp / 240) + 1);
+      for (let j = 0; j < n; j++) {
+        const p = disturb[di++ % disturb.length], a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 200 * S;
+        p.x = st.mx + Math.cos(a) * r; p.y = st.my + Math.sin(a) * r; p.vx = (Math.random() - 0.5) * 16; p.vy = (Math.random() - 0.5) * 16 - 5;
+        p.age = 0; p.life = 0.6 + Math.random() * 1.4; p.r = (1.2 + Math.random() * 2.8) * S; p.h = Math.random();
+      }
+    }
+    for (const p of disturb) if (p.age < p.life) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  }
+  function drawDisturb() {
+    const c = ctx;
+    for (const p of disturb) {
+      if (p.age >= p.life) continue;
+      const a = p.age / p.life, I = Math.sin(Math.min(1, a * 4) * PI / 2) * (1 - a);
+      glowDot(c, p.x, p.y, p.r * (1.6 + a * 2.2), p.h < 0.7 ? [90, 215, 255] : p.h < 0.9 ? [120, 255, 200] : [160, 180, 255], I * 0.9);
+    }
+  }
+  function drawSparks(depth, t) {
+    const c = ctx, dens = smoothstep(260, 900, depth) * (1 - 0.55 * smoothstep(5000, 9000, depth));
+    if (dens < 0.02) return;
+    const span = H * 1.3;
+    for (const p of sparks) {
+      if (hash(p.ph) > dens) continue;
+      const I = Math.pow(Math.max(0, sin(t * p.sp + p.ph)), 18); if (I < 0.02) continue;
+      const x = p.x * W + sin(t * 0.2 + p.ph) * 24 * S, y = ((p.y * span - depth * K * 0.8) % span + span) % span - H * 0.15;
+      const col = p.hue < 0.6 ? [90, 210, 255] : p.hue < 0.85 ? [110, 255, 190] : [150, 170, 255];
+      glowDot(c, x, y, p.r * S * (0.7 + I), col, I * 0.85);
+    }
+  }
+
+  /* ---------------- 探照灯：暗度遮罩 + 体积光 ---------------- */
+  function drawMask(st, dark, t) {
+    const m = mctx, L = st.lamp, far = 380 * S, th = 0.17;
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    const add = (x, y) => { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
+    if (L > 0.02) {
+      add(st.mx - 240 * S, st.my - 240 * S); add(st.mx + 240 * S, st.my + 240 * S);
+      for (const lp of lamps()) {
+        const dx = st.mx - lp[0], dy = st.my - lp[1], Ld = Math.hypot(dx, dy) || 1, ux = dx / Ld, uy = dy / Ld, nx = -uy, ny = ux, F = Ld + far, w = F * th;
+        add(lp[0] - 8 * S, lp[1] - 8 * S); add(lp[0] + 8 * S, lp[1] + 8 * S);
+        add(lp[0] + ux * F + nx * w, lp[1] + uy * F + ny * w); add(lp[0] + ux * F - nx * w, lp[1] + uy * F - ny * w);
+      }
+    }
+    const srcs = [];
+    for (const sp of SPAWNS) {
+      if (!sp.vis || !sp.fixed || !BED[sp.k]) continue;
+      const v = sp.k === 'vent' ? 1 : sp.k === 'monument' ? 0.5 : 0;
+      if (!v) continue;
+      const by = bedY(sp.k, st.depth), sc = KIND[sp.k].size * ZS / 100, x = sp.x * W, y = sp.k === 'vent' ? by - 50 * sc : by - 70 * sc, R = (sp.k === 'vent' ? 150 : 80) * S * (0.85 + 0.15 * sin(t * 2.4));
+      srcs.push([x, y, R, v]); add(x - R, y - R); add(x + R, y + R);
+    }
+    x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(W, Math.ceil(x1) + 2); y1 = Math.min(H, Math.ceil(y1) + 2);
+    ctx.fillStyle = rgba([1, 3, 6], dark);
+    if (x1 <= x0 || y1 <= y0) { ctx.fillRect(0, 0, W, H); return; }
+    const bw = x1 - x0, bh = y1 - y0;
+    ctx.fillRect(0, 0, W, y0); ctx.fillRect(0, y1, W, H - y1); ctx.fillRect(0, y0, x0, bh); ctx.fillRect(x1, y0, W - x1, bh);
+    m.setTransform(0.5, 0, 0, 0.5, 0, 0); m.globalCompositeOperation = 'source-over'; m.globalAlpha = 1;
+    m.clearRect(x0, y0, bw, bh); m.fillStyle = rgba([1, 3, 6], dark); m.fillRect(x0, y0, bw, bh);
+    m.globalCompositeOperation = 'destination-out';
+    if (L > 0.02) {
+      for (const lp of lamps()) {
+        const dx = st.mx - lp[0], dy = st.my - lp[1], Ld = Math.hypot(dx, dy) || 1, ux = dx / Ld, uy = dy / Ld, nx = -uy, ny = ux, F = Ld + far;
+        const g = m.createLinearGradient(lp[0], lp[1], lp[0] + ux * F, lp[1] + uy * F);
+        g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(0.5, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        m.fillStyle = g; m.globalAlpha = 0.105;
+        for (let i = 0; i < 12; i++) {
+          const k = 1 - i * 0.07, w0 = 4 * S, w1 = F * th * k;
+          m.beginPath(); m.moveTo(lp[0] - nx * w0, lp[1] - ny * w0); m.lineTo(lp[0] + ux * F + nx * w1, lp[1] + uy * F + ny * w1);
+          m.lineTo(lp[0] + ux * F - nx * w1, lp[1] + uy * F - ny * w1); m.lineTo(lp[0] + nx * w0, lp[1] + ny * w0); m.closePath(); m.fill();
+        }
+        m.globalAlpha = 1;
+      }
+      const R = 240 * S, g = m.createRadialGradient(st.mx, st.my, 0, st.mx, st.my, R);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.32, 'rgba(0,0,0,0.95)'); g.addColorStop(0.64, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = g; m.beginPath(); m.arc(st.mx, st.my, R, 0, TAU); m.fill();
+    }
+    for (const q of srcs) {
+      const g = m.createRadialGradient(q[0], q[1], 0, q[0], q[1], q[2]); g.addColorStop(0, 'rgba(0,0,0,' + 0.62 * q[3] + ')'); g.addColorStop(0.5, 'rgba(0,0,0,' + 0.3 * q[3] + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = g; m.beginPath(); m.arc(q[0], q[1], q[2], 0, TAU); m.fill();
+    }
+    m.globalCompositeOperation = 'source-over';
+    ctx.drawImage(mask, x0 * 0.5, y0 * 0.5, bw * 0.5, bh * 0.5, x0, y0, bw, bh);
+  }
+  function drawBeam(st, t) {
+    const c = ctx, L = st.lamp; if (L < 0.02) return;
+    const far = 380 * S, th = 0.17;
+    for (const lp of lamps()) {
+      const dx = st.mx - lp[0], dy = st.my - lp[1], Ld = Math.hypot(dx, dy) || 1, ux = dx / Ld, uy = dy / Ld, nx = -uy, ny = ux, Fd = Ld + far;
+      const g = c.createLinearGradient(lp[0], lp[1], lp[0] + ux * Fd, lp[1] + uy * Fd);
+      g.addColorStop(0, rgba([206, 240, 255], 0.095 * L)); g.addColorStop(0.3, rgba([176, 228, 255], 0.057 * L)); g.addColorStop(0.7, rgba([160, 220, 255], 0.025 * L)); g.addColorStop(1, rgba([160, 220, 255], 0));
+      c.fillStyle = g;
+      for (let i = 0; i < 5; i++) {
+        const k = 1 - i * 0.17, w0 = 3 * S, w1 = Fd * th * k;
+        c.beginPath(); c.moveTo(lp[0] - nx * w0, lp[1] - ny * w0); c.lineTo(lp[0] + ux * Fd + nx * w1, lp[1] + uy * Fd + ny * w1);
+        c.lineTo(lp[0] + ux * Fd - nx * w1, lp[1] + uy * Fd - ny * w1); c.lineTo(lp[0] + nx * w0, lp[1] + ny * w0); c.closePath(); c.fill();
+      }
+      glowDot(c, lp[0] + ux * 6 * S, lp[1] + uy * 6 * S, 30 * S, [214, 242, 255], 0.85 * L);
+    }
+    glowDot(c, st.mx, st.my, 200 * S, [150, 214, 255], 0.07 * L);
+  }
+  /* 被照亮水体自身的散射（位于遮罩之下，仅在光斑内可见） */
+  function drawScatter(st) {
+    const L = st.lamp; if (L < 0.02) return;
+    const c = ctx, R = 320 * S, g = c.createRadialGradient(st.mx, st.my, 0, st.mx, st.my, R);
+    g.addColorStop(0, rgba([52, 116, 164], 0.4 * L)); g.addColorStop(0.4, rgba([36, 88, 132], 0.22 * L)); g.addColorStop(1, rgba([24, 60, 100], 0));
+    c.fillStyle = g; c.beginPath(); c.arc(st.mx, st.my, R, 0, TAU); c.fill();
+  }
+
+  /* ---------------- 灯臂（画面底部） ---------------- */
+  function drawBoom(st, t) {
+    if (W < 900) return;
+    const c = ctx, cx = boomX(), y = H - 54 * S, L = st.lamp, lp = lamps();
+    c.save();
+    c.lineCap = 'round';
+    const strut = (x0, y0, x1, y1, w) => { c.strokeStyle = '#0c1218'; c.lineWidth = w * S; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = 'rgba(150,196,220,.3)'; c.lineWidth = 1.1 * S; c.beginPath(); c.moveTo(x0 - w * S * 0.36, y0); c.lineTo(x1 - w * S * 0.36, y1); c.stroke(); };
+    strut(cx - 118 * S, H + 8, cx - 56 * S, y + 8 * S, 9); strut(cx + 118 * S, H + 8, cx + 56 * S, y + 8 * S, 9);
+    c.fillStyle = '#0b1015'; c.beginPath(); c.roundRect ? c.roundRect(cx - 22 * S, H - 34 * S, 44 * S, 50 * S, 6 * S) : c.rect(cx - 22 * S, H - 34 * S, 44 * S, 50 * S); c.fill();
+    c.strokeStyle = 'rgba(150,196,220,.3)'; c.lineWidth = 1; c.stroke();
+    for (let i = 0; i < 2; i++) {
+      const ang = Math.atan2(st.my - lp[i][1], st.mx - lp[i][0]);
+      c.save(); c.translate(lp[i][0], lp[i][1]); c.rotate(ang);
+      c.fillStyle = '#101820'; c.beginPath(); c.moveTo(-12 * S, -8 * S); c.lineTo(9 * S, -11 * S); c.lineTo(13 * S, -8 * S); c.lineTo(13 * S, 8 * S); c.lineTo(9 * S, 11 * S); c.lineTo(-12 * S, 8 * S); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(160,204,228,.38)'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = L > 0.05 ? rgba([236, 250, 255], 0.35 + 0.65 * L) : 'rgba(70,100,120,.7)';
+      c.beginPath(); c.ellipse(13 * S, 0, 2.6 * S, 8.4 * S, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(120,255,190,' + (0.45 + 0.55 * Math.pow(0.5 + 0.5 * sin(t * 3 + i * 2), 4)) + ')'; c.beginPath(); c.arc(-6 * S, -5 * S, 1.3 * S, 0, TAU); c.fill();
+      c.restore();
+    }
+    c.restore();
+  }
+
+  /* ---------------- 声呐、悬停准星、采样闪光 ---------------- */
+  function drawSonar(st, t) {
+    const c = ctx;
+    for (const pg of st.pings) {
+      const r = pg.age * pg.speed, a = Math.max(0, 1 - pg.age / pg.life), A = Math.pow(a, 1.4);
+      c.strokeStyle = rgba([120, 236, 255], 0.2 * A); c.lineWidth = 16 * S; c.beginPath(); c.arc(pg.x, pg.y, r, 0, TAU); c.stroke();
+      c.strokeStyle = rgba([170, 246, 255], 0.95 * A); c.lineWidth = 2 * S; c.beginPath(); c.arc(pg.x, pg.y, r, 0, TAU); c.stroke();
+      if (r > 40 * S) { c.strokeStyle = rgba([120, 236, 255], 0.32 * A); c.lineWidth = 1; c.beginPath(); c.arc(pg.x, pg.y, Math.max(0.5, r - 30 * S), 0, TAU); c.stroke(); }
+      if (r > 80 * S) { c.beginPath(); c.arc(pg.x, pg.y, r - 70 * S, 0, TAU); c.stroke(); }
+      const n = 18;
+      for (let i = 0; i < n; i++) { const ang = i / n * TAU + pg.age * 0.4; c.fillStyle = rgba([170, 246, 255], 0.5 * A); c.fillRect(pg.x + cos(ang) * r - 1, pg.y + sin(ang) * r - 1, 2, 2); }
+    }
+  }
+  function drawEcho(st, t) {
+    const c = ctx;
+    for (const sp of SPAWNS) {
+      if (!sp.vis || sp.echo < 0.02 || sp.k === 'reef') continue;
+      const k = KIND[sp.k], sc = k.size * sp.sc * ZS / 100;
+      c.save(); c.translate(sp.sx, sp.sy); if (sp.dir < 0 && !sp.fixed) c.scale(-1, 1); c.scale(sc, sc);
+      k.draw(new Pen(c, 'outline', [126, 236, 255], Math.min(1, sp.echo * 1.25)), t, sp);
+      c.restore();
+      if (sp.echo > 0.12) {
+        const d = Math.hypot(sp.sx - st.pings[0].x, sp.sy - st.pings[0].y) / (K * 3.2);
+        c.fillStyle = rgba([170, 246, 255], Math.min(1, sp.echo) * 0.9); c.font = '600 ' + Math.round(11 * Math.max(0.85, ZS)) + 'px Bahnschrift, "Segoe UI", sans-serif';
+        c.fillText('ECHO  ' + d.toFixed(0) + ' m', sp.sx + k.hit[0] * sc * 0.6 + 6, sp.sy - k.hit[1] * sc - 6);
+      }
+    }
+    for (const id in BED) {
+      const e = BED[id].echo; if (e < 0.02) continue;
+      const by = bedY(id, st.depth); if (by < -40 || by > H + 60) continue;
+      c.strokeStyle = rgba([126, 236, 255], Math.min(1, e) * 0.9); c.lineWidth = 2 * S; KIND.seabed.seabedPath(c, W, by, BED[id].seed, S, 0); c.stroke();
+    }
+  }
+  function drawHover(st, t) {
+    const c = ctx, sp = st.hover; if (!sp || !sp.vis) return;
+    const k = KIND[sp.k];
+    if (sp.k === 'reef') {
+      const rw = REEF_W * ZS, sy = yOf(0, st.depth), y = clamp(st.my, sy + 20, sy + REEF_H * S - 10);
+      c.strokeStyle = 'rgba(190,244,255,.85)'; c.lineWidth = 1.2; c.strokeRect(18, y - 22, rw - 36, 44);
+      label(st, 18 + 10, y - 30, k, sp);
+      return;
+    }
+    const sc = k.size * sp.sc * ZS / 100, hw = k.hit[0] * sc + 10 * S, hh = k.hit[1] * sc + 10 * S, L = 13 * S, pu = 0.5 + 0.5 * sin(t * 4);
+    c.strokeStyle = rgba([190, 244, 255], 0.6 + 0.3 * pu); c.lineWidth = 1.3;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { c.beginPath(); c.moveTo(sp.sx + sx * hw, sp.sy + sy * (hh - L)); c.lineTo(sp.sx + sx * hw, sp.sy + sy * hh); c.lineTo(sp.sx + sx * (hw - L), sp.sy + sy * hh); c.stroke(); }
+    label(st, sp.sx, sp.sy - hh - 9 * S, k, sp);
+  }
+  function label(st, x, y, k, sp) {
+    const c = ctx, got = st.collected.has(k.id);
+    const txt = got ? k.name + ' · 已采样' : '未采样 · 点击采集';
+    c.font = '600 ' + Math.round(12 * Math.max(0.9, ZS)) + 'px "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif';
+    const w = c.measureText(txt).width + 18, x0 = clamp(x - w / 2, 8, W - w - 8), y0 = Math.max(26, y - 22);
+    c.fillStyle = 'rgba(3,12,20,.72)'; c.fillRect(x0, y0, w, 22);
+    c.fillStyle = got ? 'rgba(150,236,255,.95)' : 'rgba(255,214,140,.95)'; c.fillRect(x0, y0, 2, 22);
+    c.fillStyle = 'rgba(232,246,252,.96)'; c.textBaseline = 'middle'; c.fillText(txt, x0 + 10, y0 + 11.5); c.textBaseline = 'alphabetic';
+  }
+  function drawFlashes(st, t) {
+    const c = ctx;
+    for (const f of st.flashes) {
+      f.age += st.dt; const sp = f.sp, a = Math.max(0, 1 - f.age / 1.1); if (a <= 0) continue;
+      const k = KIND[sp.k], sc = sp.k === 'reef' ? 1.2 : k.size * sp.sc * ZS / 100, R = (k.hit ? Math.max(k.hit[0], k.hit[1]) : 40) * sc;
+      c.strokeStyle = rgba([200, 250, 255], a); c.lineWidth = 2; c.beginPath(); c.arc(sp.sx, sp.sy, R * (0.6 + (1 - a) * 0.9), 0, TAU); c.stroke();
+      c.strokeStyle = rgba([120, 236, 255], a * 0.5); c.lineWidth = 6; c.beginPath(); c.arc(sp.sx, sp.sy, R * (0.6 + (1 - a) * 0.9), 0, TAU); c.stroke();
+    }
+    st.flashes = st.flashes.filter((f) => f.age < 1.1);
+  }
+
+  /* 浅水区没有光斑时，用一枚细准星标出光标位置（系统光标在画布上隐藏） */
+  function drawCursor(st) {
+    const c = ctx, a = 1 - 0.8 * st.lamp; if (a < 0.03) return;
+    const x = st.mx, y = st.my, r = 7 * Math.max(0.9, ZS);
+    for (let pass = 0; pass < 2; pass++) {
+      c.strokeStyle = pass ? rgba([226, 246, 255], 0.9 * a) : rgba([0, 22, 44], 0.45 * a); c.lineWidth = pass ? 1.2 : 3.2;
+      c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+      c.beginPath(); for (let i = 0; i < 4; i++) { const an = i * PI / 2 + PI / 4; c.moveTo(x + cos(an) * (r + 3), y + sin(an) * (r + 3)); c.lineTo(x + cos(an) * (r + 8), y + sin(an) * (r + 8)); } c.stroke();
+    }
+  }
+
+  /* ---------------- 主渲染 ---------------- */
+  function render(st, t) {
+    const c = ctx, depth = st.depth, dark = M.darkness(depth);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, rgba(U.sampleColor(TOP, depth))); g.addColorStop(1, rgba(U.sampleColor(BOT, depth)));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const sh = st.shake; if (sh) c.setTransform(dpr, 0, 0, dpr, sh.x * dpr, sh.y * dpr);
+
+    const sy = yOf(0, depth);
+    if (sy > -300 * S) { drawSurface(sy, t, st); drawCaustics(sy, t, 1 - smoothstep(30, 150, depth)); }
+    const rayI = 1 - smoothstep(40, 300, depth);
+    if (rayI > 0.01) drawGodRays(sy, t, rayI);
+    drawFar(depth, t);
+    drawScatter(st);
+
+    for (const sp of SPAWNS) if (sp.vis && sp.fixed) drawPlace(sp, st, t, 0);
+    for (const sp of SPAWNS) {
+      if (!sp.vis) continue;
+      if (sp.k === 'reef') { drawReef(sp, st, t); continue; }
+      if (sp.fixed) continue;
+      const k = KIND[sp.k], sc = k.size * sp.sc * ZS / 100;
+      c.save(); c.translate(sp.sx, sp.sy); if (sp.dir < 0) c.scale(-1, 1); c.scale(sc, sc);
+      k.draw(new Pen(c, 'full'), t, sp);
+      c.restore();
+    }
+    for (const sp of SPAWNS) if (sp.vis && sp.fixed) drawPlace(sp, st, t, 1);
+    drawBubbles(depth, t);
+    drawSnow(depth, t, st);
+
+    if (dark > 0.01) drawMask(st, dark, t);
+
+    c.globalCompositeOperation = 'lighter';
+    drawSparks(depth, t);
+    drawDisturb();
+    const glowVis = smoothstep(160, 520, depth);
+    for (const sp of SPAWNS) {
+      if (!sp.vis || sp.k === 'reef') continue;
+      const k = KIND[sp.k], sc = k.size * sp.sc * ZS / 100;
+      if (k.glow && glowVis > 0.02) {
+        c.save(); c.translate(sp.sx, sp.sy); if (sp.dir < 0 && !sp.fixed) c.scale(-1, 1); c.scale(sc, sc); c.globalAlpha = glowVis * (1 - 0.6 * sp.lit);
+        k.glow(new Pen(c, 'full'), t, sp); c.restore();
+      }
+      if (dark > 0.3 && sp.lit < 0.6 && !sp.fixed) {
+        const oa = 0.16 * smoothstep(0.3, 0.8, dark) * (1 - sp.lit / 0.6);
+        c.save(); c.translate(sp.sx, sp.sy); if (sp.dir < 0) c.scale(-1, 1); c.scale(sc, sc);
+        k.draw(new Pen(c, 'outline', [110, 220, 255], oa), t, sp); c.restore();
+      }
+    }
+    drawBeamDust(depth, t, st);
+    drawBeam(st, t);
+    drawSonar(st, t);
+    drawEcho(st, t);
+    drawFlashes(st, t);
+    c.globalCompositeOperation = 'source-over';
+    if (!st.intro) { drawHover(st, t); drawCursor(st); }
+    drawBoom(st, t);
+
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalAlpha = lerp(0.52, 1, dark); c.drawImage(vig, 0, 0, W, H); c.globalAlpha = 1;
+    const had = smoothstep(8000, 10600, depth) * (0.55 + 0.45 * (st.creak || 0));
+    if (had > 0.01) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.13 * had; c.drawImage(amb, 0, 0, W, H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  }
+
+  window.Scene = {
+    init, resize, update, render, pick, lightAt, SPAWNS, BED,
+    get W() { return W; }, get H() { return H; }, get K() { return K; }, get S() { return S; }, get ZS() { return ZS; },
+    bedY, yOf, lamps, spawnPos, shipX, get reef() { return reef; },
+  };
+})();
+</script>
+<script>
+/* ---- js/hud.js ---- */
+(function () {
+  'use strict';
+  const U = window.U, M = window.M, { TAU, clamp, sat, lerp, smoothstep } = U;
+  const KIND = window.KIND, Pen = window.Pen;
+  const $ = (id) => document.getElementById(id);
+  const CODEX = ['reef', 'sardine', 'turtle', 'mola', 'bluewhale', 'nautilus', 'barreleye', 'spermwhale', 'giantsquid', 'atolla', 'vampire', 'angler',
+    'siphonophore', 'comb', 'isopod', 'titanic', 'dumbo', 'seapig', 'vent', 'lionfish', 'holothurian', 'amphipod', 'monument'];
+  const CN = '"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Segoe UI",sans-serif';
+  let st = null, api = null, cur = null, acc = 1, bodyH = 1, labels = [], last = {}, toastT = 0, hoverOn = false;
+  const ry = (d) => Math.sqrt(clamp(d / M.MAX_DEPTH, 0, 1));
+  const invRy = (y) => Math.pow(clamp(y, 0, 1), 2) * M.MAX_DEPTH;
+
+  const SUP = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+  function fmtLight(L) {
+    if (L >= 10) return L.toFixed(1); if (L >= 1) return L.toFixed(2); if (L >= 0.001) return L.toFixed(3); if (L < 1e-30) return '0';
+    const e = Math.floor(Math.log10(L)), m = L / Math.pow(10, e);
+    return m.toFixed(1) + '×10' + String(e).split('').map((ch) => SUP[ch]).join('');
+  }
+  const lighten = (hex, f) => { const c = U.hexToRgb(hex); return U.rgba(c.map((v) => Math.round(v + (255 - v) * f)), 1); };
+  function txt(id, v) { if (last[id] !== v) { last[id] = v; $(id).textContent = v; } }
+  function sty(id, prop, v) { const k = id + '|' + prop; if (last[k] !== v) { last[k] = v; $(id).style[prop] = v; } }
+
+  /* ---------------- 深度标尺 ---------------- */
+  function buildRuler() {
+    const body = $('ruler-body'), bar = document.createElement('div'); bar.className = 'r-bar';
+    M.BANDS.forEach((b) => { const s = document.createElement('i'); s.className = 'r-seg'; s.style.top = ry(b.from) * 100 + '%'; s.style.height = (ry(b.to) - ry(b.from)) * 100 + '%'; s.style.background = b.color; bar.appendChild(s); });
+    body.appendChild(bar);
+    [0, 200, 500, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 10984].forEach((d) => {
+      const t = document.createElement('div'); t.className = 'r-tick'; t.style.top = ry(d) * 100 + '%';
+      if (d % 1000 === 0) t.innerHTML = '<span>' + U.fmtInt(d) + '</span>';
+      body.appendChild(t);
+    });
+    labels = [];
+    M.BANDS.forEach((b) => labels.push({ y: ry(b.from), band: b, html: '<b>' + b.name + '</b><span class="t">' + U.fmtInt(b.from) + '–' + U.fmtInt(b.to) + ' m</span><i class="ln"></i>' }));
+    M.LANDMARKS.forEach((l) => { if (l.id === 'ship' || l.id === 'challenger') return; labels.push({ y: ry(l.d), html: '<b>' + U.fmtInt(l.d) + ' m</b><span class="t">' + l.name + '</span><i class="ln"></i>' }); });
+    labels.push({ y: 1, html: '<b>' + U.fmtInt(M.MAX_DEPTH) + ' m</b><span class="t">挑战者深渊</span><i class="ln"></i>' });
+    labels.forEach((l) => { const e = document.createElement('div'); e.className = 'r-label' + (l.band ? ' band' : ''); if (l.band) e.style.setProperty('--band', lighten(l.band.color, 0.42)); e.innerHTML = l.html; l.el = e; body.appendChild(e); });
+    layout();
+    let drag = null;
+    const depthAt = (e) => { const r = body.getBoundingClientRect(); return invRy((e.clientY - r.top) / r.height); };
+    const showHover = (e) => {
+      const d = depthAt(e), hv = $('ruler-hover');
+      hv.style.transform = 'translateY(' + (ry(d) * bodyH).toFixed(1) + 'px)'; hv.classList.add('show');
+      $('ruler-hover-val').textContent = U.fmtInt(d) + ' m · ' + M.BANDS[M.bandAt(d)].name; hoverOn = true;
+    };
+    body.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); try { body.setPointerCapture(e.pointerId); } catch (x) {} drag = { y: e.clientY, moved: false }; showHover(e); });
+    body.addEventListener('pointermove', (e) => {
+      showHover(e);
+      if (!drag) return;
+      if (Math.abs(e.clientY - drag.y) > 3) drag.moved = true;
+      if (drag.moved) api.scrollToDepth(depthAt(e));
+    });
+    const end = (e) => { if (drag && !drag.moved && e.type === 'pointerup') api.tweenTo(depthAt(e)); drag = null; };
+    body.addEventListener('pointerup', end); body.addEventListener('pointercancel', end);
+    body.addEventListener('pointerleave', () => { $('ruler-hover').classList.remove('show'); hoverOn = false; });
+  }
+  function layout() {
+    bodyH = $('ruler-body').clientHeight; if (!bodyH || !labels.length) return;
+    const gap = 18; labels.sort((a, b) => a.y - b.y); let prev = -1e9;
+    for (const l of labels) { l.py = Math.max(l.y * bodyH, prev + gap); prev = l.py; }
+    let lim = bodyH; for (let i = labels.length - 1; i >= 0; i--) { const l = labels[i]; if (l.py > lim) l.py = lim; lim = l.py - gap; }
+    for (const l of labels) l.el.style.top = l.py.toFixed(1) + 'px';
+  }
+
+  /* ---------------- 遥测 ---------------- */
+  function updateTelemetry() {
+    const d = st.depth, p = M.pressureMPa(d), atm = M.pressureAtm(d), t = M.temperatureC(d), L = M.lightPct(d), h = M.hullPct(d);
+    txt('v-depth', U.fmtInt(d));
+    const r = Math.abs(st.rate);
+    txt('v-rate', r < 0.05 ? '0.0' : r.toFixed(1));
+    const ar = r < 0.05 ? 'idle' : st.rate > 0 ? 'down' : 'up';
+    if (last.arrow !== ar) { last.arrow = ar; $('rate-arrow').className = ar; }
+    txt('v-mpa', p.toFixed(1)); txt('v-atm', U.fmtInt(atm) + ' ATM');
+    sty('bar-p', 'width', (p / M.pressureMPa(M.MAX_DEPTH) * 100).toFixed(1) + '%');
+    txt('v-temp', t.toFixed(1));
+    txt('v-thermo', d < 200 ? '表层暖水' : d < 1000 ? '温跃层' : d < 6000 ? '深层冷水' : '绝热升温');
+    sty('bar-t', 'width', (t / 30 * 100).toFixed(1) + '%');
+    const ls = fmtLight(L); txt('v-light', ls); const ex = ls.indexOf('×') > 0; if (last.lex !== ex) { last.lex = ex; $('v-light').classList.toggle('exp', ex); }
+    txt('v-light-sub', d < 200 ? '阳光直射' : d < 1000 ? '仅余微光' : d < 4000 ? '自然光消失' : '探照灯照明');
+    sty('bar-l', 'width', Math.max(L > 0.0005 ? 1 : 0, Math.sqrt(L) * 10).toFixed(1) + '%');
+    txt('v-hull', h.toFixed(0));
+    const hs = d < 6000 ? '正常' : d < 8000 ? '承压稳定' : d < 9800 ? '接近设计极限' : '极限承压 · 监测中';
+    txt('v-hull-sub', hs); sty('bar-h', 'width', h.toFixed(1) + '%');
+    const hc = d < 8000 ? '' : d < 9800 ? 'warn' : 'crit';
+    if (last.hc !== hc) { last.hc = hc; $('cell-hull').className = 'cell ' + hc; }
+    txt('ruler-ptr-val', U.fmtInt(d) + ' m');
+  }
+  function setBand(i) {
+    const b = M.BANDS[i];
+    $('band-cn').textContent = b.name; $('band-en').textContent = b.en; $('band-range').textContent = U.fmtInt(b.from) + ' – ' + U.fmtInt(b.to) + ' m';
+    document.documentElement.style.setProperty('--band', b.color);
+  }
+
+  /* ---------------- 地标标注 ---------------- */
+  const CALLOUTS = [
+    { k: 'ship', en: 'R/V SUPPORT VESSEL', cn: '科考母船', note: '海面 · 0 m · 下潜起点', left: true, test: (d) => d < 14 },
+    { k: 'titanic', en: 'RMS TITANIC · 3,800 m', cn: '泰坦尼克号残骸', note: '1912 年沉没 · 船首残骸段约 140 m', test: (d) => Math.abs(d - 3800) < 85 },
+    { k: 'vent', en: 'BLACK SMOKER · 4,600 m', cn: '黑烟囱热液喷口', note: '喷口流体可达 350 ℃ · 化能合成生态', test: (d) => Math.abs(d - 4600) < 85 },
+    { k: 'monument', en: 'CHALLENGER DEEP · 10,984 m', cn: '人类深潜纪念坐标碑', note: '1960 的里雅斯特号 · 2012 深海挑战者号 · 2020 奋斗者号', test: (d) => d > M.MAX_DEPTH - 55 },
+  ];
+  const byKind = {};
+  let rulerLeft = 1e9;
+  function updateCallout() {
+    if (rulerLeft > 1e8) rulerLeft = $('ruler').getBoundingClientRect().left;
+    const el = $('callout'); let shown = false;
+    for (const c of CALLOUTS) {
+      if (!c.test(st.depth)) continue;
+      let x, y, ok = true;
+      if (c.k === 'ship') { x = Scene.shipX() - 150 * Scene.ZS; y = Scene.yOf(0, st.depth) - 26 * Scene.ZS; ok = y > 70; }
+      else {
+        const sp = byKind[c.k]; if (!sp || !sp.vis) continue;
+        const sc = KIND[c.k].size * sp.sc * Scene.ZS / 100;
+        if (c.k === 'titanic') { x = sp.sx + 50 * sc; y = sp.sy - 16 * sc; }
+        else if (c.k === 'vent') { x = sp.sx + 34 * sc; y = sp.sy - 6 * sc; }
+        else { x = sp.sx + 22 * sc; y = sp.sy - 26 * sc; }
+      }
+      if (!ok) continue;
+      if (last.co !== c.k) { last.co = c.k; $('co-en').textContent = c.en; $('co-cn').textContent = c.cn; $('co-note').textContent = c.note; el.classList.toggle('left', !!c.left); }
+      const bw = el.querySelector('.co-box').offsetWidth + 28;
+      const lim = Math.min(Scene.W, rulerLeft - 34) - bw;
+      x = c.left ? Math.max(x, bw) : Math.max(8, Math.min(x, lim));
+      el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; shown = true; break;
+    }
+    const o = shown ? '1' : '0'; if (last.coo !== o) { last.coo = o; el.style.opacity = o; }
+  }
+
+  /* ---------------- 科学档案卡 ---------------- */
+  const NICE = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+  function niceStep(maxPx, ppm) { let v = NICE[0]; for (const n of NICE) if (n * ppm <= maxPx) v = n; return v; }
+  function fmtLen(m) { return m >= 1 ? U.fmtInt(m) + ' m' : Math.round(m * 100) + ' cm'; }
+  function drawHuman(c, x, by, u) {
+    c.fillStyle = 'rgba(196,232,246,.92)';
+    c.beginPath(); c.arc(x, by - 1.69 * u, 0.11 * u, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(x - 0.2 * u, by - 1.55 * u); c.lineTo(x + 0.2 * u, by - 1.55 * u); c.lineTo(x + 0.17 * u, by - 0.82 * u); c.lineTo(x - 0.17 * u, by - 0.82 * u); c.closePath(); c.fill();
+    c.fillRect(x - 0.17 * u, by - 0.84 * u, 0.15 * u, 0.84 * u); c.fillRect(x + 0.02 * u, by - 0.84 * u, 0.15 * u, 0.84 * u);
+    c.fillRect(x - 0.31 * u, by - 1.52 * u, 0.09 * u, 0.66 * u); c.fillRect(x + 0.22 * u, by - 1.52 * u, 0.09 * u, 0.66 * u);
+    c.fillStyle = 'rgba(143,230,255,.9)'; c.fillRect(x + 0.2 * u, by - 1.5 * u, 0.1 * u, 0.5 * u);
+  }
+  function drawCard(t) {
+    const k = KIND[cur]; if (!k) return;
+    const cv = $('c-cv'), dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(22,66,98,.42)'); g.addColorStop(1, 'rgba(4,16,26,.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const pad = 14, by = h - 28, hit = k.hit || [50, 30], artW = k.artW || 100, realW = k.realM, realH = realW * hit[1] / hit[0];
+    const ppm = Math.min((w - pad * 2 - 46) / Math.max(realW, 2.3), (by - pad - 6) / Math.max(realH, 1.95));
+    const step = niceStep(46, ppm);
+    c.strokeStyle = 'rgba(190,226,242,.07)'; c.lineWidth = 1;
+    for (let x = pad + 46; x < w - pad; x += step * ppm) { c.beginPath(); c.moveTo(x, pad - 4); c.lineTo(x, by); c.stroke(); }
+    c.strokeStyle = 'rgba(190,226,242,.36)'; c.beginPath(); c.moveTo(pad, by + 0.5); c.lineTo(w - pad, by + 0.5); c.stroke();
+    drawHuman(c, pad + 13, by, ppm);
+    c.font = '10px ' + CN; c.fillStyle = 'rgba(220,238,246,.62)'; c.fillText('人类 1.8 m', pad, by + 15);
+    const sc = ppm * realW / artW, cx = pad + 46 + (w - pad * 2 - 46) / 2 - (k.artCx || 0) * sc, cy = by - hit[1] * sc;
+    const paint = (x, y, s) => {
+      c.save(); c.translate(x, y); c.scale(s, s);
+      const p = new Pen(c, 'full');
+      if (k.cardDraw) k.cardDraw(c, t); else k.draw(p, t, { ph: 1, alarm: 0, seed: 3, dir: 1 });
+      if (k.glow) { c.globalCompositeOperation = 'lighter'; k.glow(p, t, { ph: 1, alarm: 0 }); }
+      c.restore();
+    };
+    paint(cx, cy, sc);
+    const tiny = ppm * realW < 42;
+    if (tiny) {
+      const R = 36, lx = w - pad - R - 4, ly = pad + R + 2;
+      c.strokeStyle = 'rgba(190,226,242,.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(cx, cy); c.lineTo(lx - R * 0.7, ly + R * 0.7); c.stroke();
+      c.save(); c.beginPath(); c.arc(lx, ly, R, 0, TAU); c.clip();
+      c.fillStyle = 'rgba(6,26,40,.96)'; c.fillRect(lx - R, ly - R, R * 2, R * 2);
+      const ms = Math.min(54 / artW, 40 / (hit[1] * 2)); paint(lx, ly, ms);
+      c.restore();
+      c.strokeStyle = 'rgba(143,230,255,.8)'; c.lineWidth = 1.2; c.beginPath(); c.arc(lx, ly, R, 0, TAU); c.stroke();
+      c.fillStyle = 'rgba(143,230,255,.9)'; c.font = '600 9px Bahnschrift,"Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillText('×' + Math.max(1, Math.round(ms / sc)) + ' 放大', lx, ly + R + 12); c.textAlign = 'start';
+    }
+    const bar = niceStep(tiny ? 46 : 96, ppm), bw = bar * ppm, bx = tiny ? pad + 96 : w - pad - bw;
+    c.strokeStyle = 'rgba(232,246,252,.9)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(bx, by + 11); c.lineTo(bx, by + 15); c.lineTo(bx + bw, by + 15); c.lineTo(bx + bw, by + 11); c.stroke();
+    c.fillStyle = 'rgba(232,246,252,.9)'; c.font = '600 10px Bahnschrift,"Segoe UI",sans-serif'; c.textAlign = 'right'; c.fillText(fmtLen(bar), bx + bw, by + 9); c.textAlign = 'start';
+  }
+  function openCard(id) {
+    const k = KIND[id]; if (!k || !st.collected.has(id)) return;
+    cur = id; const idx = CODEX.indexOf(id);
+    $('c-id').textContent = 'DS-09 · ' + String(idx + 1).padStart(3, '0');
+    $('c-name').textContent = k.name; $('c-latin').textContent = k.latin + ' · ' + k.en;
+    $('c-size').textContent = k.sizeText || ''; $('c-depth').textContent = k.depthText || ''; $('c-light').textContent = k.light || ''; $('c-note').textContent = k.note || '';
+    $('c-idx').textContent = idx + 1 + ' / ' + CODEX.length;
+    $('c-prev').disabled = !CODEX.slice(0, idx).some((x) => st.collected.has(x)); $('c-next').disabled = !CODEX.slice(idx + 1).some((x) => st.collected.has(x));
+    $('card').classList.add('open');
+  }
+  function closeCard() { $('card').classList.remove('open'); cur = null; }
+  function step(dir) {
+    if (!cur) return; const idx = CODEX.indexOf(cur); let i = idx + dir;
+    while (i >= 0 && i < CODEX.length && !st.collected.has(CODEX[i])) i += dir;
+    if (i >= 0 && i < CODEX.length) openCard(CODEX[i]);
+  }
+
+  /* ---------------- 图鉴抽屉 ---------------- */
+  function drawThumb(cv, k, got) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth || 140, h = cv.clientHeight || 76;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, got ? '#0d3a5c' : '#071a28'); g.addColorStop(1, got ? '#04121f' : '#030b13'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const hit = k.hit || [50, 30], artW = k.artW || 100, s = Math.min((w - 14) / Math.max(artW * 0.62, hit[0] * 2), (h - 10) / (hit[1] * 2));
+    c.save(); c.translate(w / 2, h / 2); c.scale(s, s);
+    const p = new Pen(c, got ? 'full' : 'outline', [120, 200, 230], got ? 1 : 0.28);
+    if (k.cardDraw) { c.globalAlpha = got ? 1 : 0.22; k.cardDraw(c, 0); } else k.draw(p, 2.4, { ph: 0.7, alarm: 0, seed: 3, dir: 1 });
+    if (got && k.glow) { c.globalCompositeOperation = 'lighter'; k.glow(p, 2.4, { ph: 0.7, alarm: 0 }); }
+    c.restore();
+    if (!got) { c.fillStyle = 'rgba(190,226,242,.34)'; c.font = '600 15px Bahnschrift,"Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillText('? ? ?', w / 2, h / 2 + 5); c.textAlign = 'start'; }
+  }
+  function buildDrawer() {
+    const g = $('dr-grid'); g.innerHTML = '';
+    CODEX.forEach((id) => {
+      const b = document.createElement('button'); b.className = 'slot'; b.dataset.id = id;
+      b.innerHTML = '<canvas></canvas><div class="s-n"></div><div class="s-l"></div>';
+      b.addEventListener('click', () => { if (st.collected.has(id)) { toggleDrawer(false); openCard(id); } });
+      g.appendChild(b);
+    });
+  }
+  function refreshDrawer() {
+    CODEX.forEach((id) => {
+      const b = $('dr-grid').querySelector('[data-id="' + id + '"]'), k = KIND[id], got = st.collected.has(id);
+      b.classList.toggle('locked', !got);
+      b.querySelector('.s-n').textContent = got ? k.name : '？？？';
+      b.querySelector('.s-l').textContent = got ? k.latin : (k.depthText || '').split(' · ')[0];
+      drawThumb(b.querySelector('canvas'), k, got);
+    });
+    const n = st.collected.size; $('dr-count').textContent = n + ' / ' + CODEX.length; $('dr-bar').style.width = (n / CODEX.length * 100) + '%';
+  }
+  function toggleDrawer(v) {
+    const el = $('drawer'), open = v == null ? !el.classList.contains('open') : v;
+    if (open) refreshDrawer();
+    el.classList.toggle('open', open);
+  }
+  function setCodex(n) { $('codex-n').textContent = n; $('btn-codex').classList.toggle('on', n > 0); }
+
+  /* ---------------- 提示 ---------------- */
+  function toast(k, t, s, sec) {
+    const el = $('toast'); el.innerHTML = '<div class="ts-k"></div><div class="ts-t"></div><div class="ts-s"></div>';
+    el.querySelector('.ts-k').textContent = k; el.querySelector('.ts-t').textContent = t; el.querySelector('.ts-s').textContent = s || '';
+    el.classList.add('show'); toastT = sec || 5;
+  }
+
+  /* ---------------- 初始化与逐帧 ---------------- */
+  function init(state, a) {
+    st = state; api = a;
+    Scene.SPAWNS.forEach((sp) => { byKind[sp.k] = sp; });
+    buildRuler(); buildDrawer(); setBand(M.bandAt(st.depth)); setCodex(st.collected.size);
+    $('codex-total').textContent = CODEX.length;
+    $('btn-codex').addEventListener('click', () => toggleDrawer());
+    $('dr-close').addEventListener('click', () => toggleDrawer(false));
+    $('drawer').addEventListener('click', (e) => { if (e.target === $('drawer')) toggleDrawer(false); });
+    $('c-close').addEventListener('click', closeCard);
+    $('c-prev').addEventListener('click', () => step(-1)); $('c-next').addEventListener('click', () => step(1));
+    window.addEventListener('resize', () => { layout(); rulerLeft = 1e9; });
+  }
+  function update(dt, t) {
+    $('ruler-pointer').style.transform = 'translateY(' + (ry(st.depth) * bodyH).toFixed(1) + 'px)';
+    updateCallout();
+    if (cur) drawCard(t);
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
+    acc += dt; if (acc < 0.085) return; acc = 0;
+    updateTelemetry();
+  }
+
+  window.HUD = {
+    init, update, layout, openCard, closeCard, toggleDrawer, setCodex, setBand, toast,
+    hideIntro() { $('intro').classList.add('hide'); $('hint').classList.remove('hide'); },
+    hideHint() { $('hint').classList.add('hide'); },
+    setCruise(v) { $('cruise-state').textContent = v ? 'ON' : 'OFF'; $('btn-cruise').classList.toggle('on', v); },
+    setLamp(m) { $('lamp-state').textContent = m.toUpperCase(); $('btn-lamp').classList.toggle('on', m !== 'off'); },
+    setAudio(v) { $('audio-state').textContent = v ? 'ON' : 'OFF'; $('btn-audio').classList.toggle('on', v); },
+    step, get cur() { return cur; }, CODEX,
+  };
+})();
+</script>
+<script>
+/* ---- js/main.js ---- */
+(function () {
+  'use strict';
+  const U = window.U, M = window.M, Scene = window.Scene, HUD = window.HUD, AU = window.Audio2, KIND = window.KIND;
+  const { clamp, smoothstep, easeInOutCubic } = U;
+  const q = new URLSearchParams(location.search);
+  const MAX = M.MAX_DEPTH;
+  const cv = document.getElementById('scene');
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const st = {
+    depth: 0, target: 0, rate: 0, t: 0, dt: 0.016,
+    tx: window.innerWidth * 0.5, ty: window.innerHeight * 0.46, mx: window.innerWidth * 0.5, my: window.innerHeight * 0.46, pointer: false, lastMove: -99,
+    lamp: 0, lampMode: 'auto', pings: [], hover: null, collected: new Set(), flashes: [],
+    cruise: false, cruiseDir: 1, cruiseD: 0, creak: 0, creakT: 5, band: 0, intro: true, arrived: false, warn: 0, shake: null,
+  };
+  let tween = null;
+
+  const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const depthFromScroll = (y) => clamp(y / maxScroll(), 0, 1) * MAX;
+  const scrollFromDepth = (d) => clamp(d / MAX, 0, 1) * maxScroll();
+  function tweenTo(d, dur) {
+    const dist = Math.abs(d - st.depth);
+    tween = { from: window.scrollY, to: scrollFromDepth(d), t: 0, dur: dur != null ? dur : clamp(0.9 + dist / 1500, 0.9, 7) };
+  }
+  function scrollToDepth(d) { tween = null; window.scrollTo(0, scrollFromDepth(d)); }
+  function setDepthNow(d) { window.scrollTo(0, scrollFromDepth(d)); st.target = d; st.depth = d; }
+
+  /* ---------------- 采样 / 声呐 / 巡航 ---------------- */
+  function collect(sp) {
+    const k = KIND[sp.k];
+    st.collected.add(k.id); st.flashes.push({ sp, age: 0 });
+    AU.sample(); HUD.openCard(k.id); HUD.setCodex(st.collected.size);
+  }
+  function ping(x, y) {
+    if (st.pings.length >= 4) st.pings.shift();
+    st.pings.push({ x, y, age: 0, life: 1.9, speed: 760 * Scene.S });
+    AU.ping((x / Scene.W) * 2 - 1);
+  }
+  function setCruise(v) {
+    st.cruise = v;
+    if (v) { st.cruiseDir = st.depth > MAX - 60 ? -1 : 1; st.cruiseD = st.depth; tween = null; }
+    HUD.setCruise(v);
+  }
+  function cruiseSpeed(d) {
+    const near = (x, w) => 1 - smoothstep(w * 0.5, w, Math.abs(d - x));
+    return U.lerp(38, 7, Math.max(near(3800, 70), near(4600, 70), near(MAX, 170), near(0, 130) * 0.5));
+  }
+  function cycleLamp() {
+    st.lampMode = st.lampMode === 'auto' ? 'on' : st.lampMode === 'on' ? 'off' : 'auto';
+    HUD.setLamp(st.lampMode);
+  }
+  function toggleAudio() { HUD.setAudio(AU.toggle()); }
+
+  /* ---------------- 输入 ---------------- */
+  function bind() {
+    window.addEventListener('scroll', () => { st.target = depthFromScroll(window.scrollY); }, { passive: true });
+    window.addEventListener('wheel', () => { tween = null; if (st.cruise) setCruise(false); }, { passive: true });
+    window.addEventListener('touchstart', () => { tween = null; if (st.cruise) setCruise(false); }, { passive: true });
+    window.addEventListener('pointermove', (e) => { st.tx = e.clientX; st.ty = e.clientY; st.pointer = true; st.lastMove = st.t; }, { passive: true });
+    document.addEventListener('pointerleave', () => { st.pointer = false; });
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      st.tx = st.mx = e.clientX; st.ty = st.my = e.clientY; st.pointer = true; st.lastMove = st.t;
+      const sp = Scene.pick(e.clientX, e.clientY, st);
+      if (sp) collect(sp); else ping(e.clientX, e.clientY);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key;
+      if (k === ' ' || k === 'Spacebar') {
+        e.preventDefault();
+        if (st.intro) { start(false); return; }
+        if (st.pointer && st.t - st.lastMove < 4) ping(st.mx, st.my); else ping(Scene.W / 2, Scene.H - 40 * Scene.S);
+      } else if (k === 'ArrowDown') { e.preventDefault(); setCruise(false); tweenTo(clamp(st.target + 40, 0, MAX), 0.5); }
+      else if (k === 'ArrowUp') { e.preventDefault(); setCruise(false); tweenTo(clamp(st.target - 40, 0, MAX), 0.5); }
+      else if (k === 'PageDown') { e.preventDefault(); setCruise(false); tweenTo(clamp(st.target + 500, 0, MAX), 1.1); }
+      else if (k === 'PageUp') { e.preventDefault(); setCruise(false); tweenTo(clamp(st.target - 500, 0, MAX), 1.1); }
+      else if (k === 'Home') { e.preventDefault(); setCruise(false); tweenTo(0); }
+      else if (k === 'End') { e.preventDefault(); setCruise(false); tweenTo(MAX); }
+      else if (k === 'l' || k === 'L') cycleLamp();
+      else if (k === 'm' || k === 'M') toggleAudio();
+      else if (k === 'a' || k === 'A') setCruise(!st.cruise);
+      else if (k === 'c' || k === 'C') HUD.toggleDrawer();
+      else if (k === 'Escape') { HUD.closeCard(); HUD.toggleDrawer(false); }
+      else if ((k === 'ArrowLeft' || k === 'ArrowRight') && HUD.cur) { e.preventDefault(); HUD.step(k === 'ArrowLeft' ? -1 : 1); }
+    });
+    document.getElementById('btn-cruise').addEventListener('click', () => setCruise(!st.cruise));
+    document.getElementById('btn-lamp').addEventListener('click', cycleLamp);
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+    document.getElementById('in-start').addEventListener('click', () => start(true));
+    document.getElementById('in-mute').addEventListener('click', () => start(false));
+    window.addEventListener('resize', () => { Scene.resize(); window.scrollTo(0, scrollFromDepth(st.target)); });
+  }
+  function start(withSound) {
+    if (withSound) toggleAudio();
+    st.intro = false; HUD.hideIntro();
+    if (st.depth < 20) tweenTo(96, 6);
+  }
+
+  /* ---------------- 主循环 ---------------- */
+  let last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    let dt = (now - last) / 1000; last = now;
+    if (dt <= 0) return; if (dt > 0.1) dt = 0.1;
+    st.dt = dt; st.t += dt;
+
+    if (tween) { tween.t += dt; const p = clamp(tween.t / tween.dur, 0, 1); window.scrollTo(0, tween.from + (tween.to - tween.from) * easeInOutCubic(p)); if (p >= 1) tween = null; }
+    if (st.cruise) {
+      st.cruiseD += st.cruiseDir * cruiseSpeed(st.cruiseD) * dt;
+      if (st.cruiseD >= MAX) { st.cruiseD = MAX; setCruise(false); }
+      else if (st.cruiseD <= 0) { st.cruiseD = 0; setCruise(false); }
+      window.scrollTo(0, scrollFromDepth(st.cruiseD));
+    }
+
+    const diff = st.target - st.depth, cap = 3200 * dt, prev = st.depth;
+    st.depth += clamp(diff * (1 - Math.exp(-dt * 5.5)), -cap, cap);
+    if (Math.abs(st.target - st.depth) < 0.004) st.depth = st.target;
+    st.rate += ((st.depth - prev) / dt - st.rate) * (1 - Math.exp(-dt * 7));
+
+    if (!st.pointer) { st.tx = Scene.W * (0.5 + 0.3 * Math.sin(st.t * 0.37)); st.ty = Scene.H * (0.46 + 0.16 * Math.sin(st.t * 0.53 + 1)); }
+    const k = 1 - Math.exp(-dt * 20); st.mx += (st.tx - st.mx) * k; st.my += (st.ty - st.my) * k;
+    const lt = st.lampMode === 'auto' ? M.lampAuto(st.depth) : st.lampMode === 'on' ? 1 : 0;
+    st.lamp += (lt - st.lamp) * (1 - Math.exp(-dt * 4));
+
+    st.hover = Scene.pick(st.mx, st.my, st);
+    if (st.depth > 8000) { st.creakT -= dt; if (st.creakT <= 0) { st.creak = 1; AU.creak(); st.creakT = 6 + Math.random() * 9; } }
+    st.creak *= Math.exp(-dt * 1.1);
+
+    Scene.update(st, dt, st.t);
+    Scene.render(st, st.t);
+
+    const had = smoothstep(8000, 10600, st.depth), amp = had * (0.5 + st.creak * 2.2);
+    st.shake = amp > 0.01 && !reduce ? { x: Math.round(Math.sin(st.t * 41) * 1.3 * amp), y: Math.round(Math.cos(st.t * 53) * 1.1 * amp) } : null;
+    const w = Math.round(had * (0.4 + 0.6 * st.creak) * 25) / 25;
+    if (w !== st.warn) { st.warn = w; document.documentElement.style.setProperty('--warn', w); }
+
+    const b = M.bandAt(st.depth);
+    if (b !== st.band) { st.band = b; HUD.setBand(b); AU.band(); }
+    if (st.intro && st.depth > 6) { st.intro = false; HUD.hideIntro(); }
+    if (st.depth > 420) HUD.hideHint();
+    if (!st.arrived && st.depth >= MAX - 3) {
+      st.arrived = true; AU.thud();
+      HUD.toast('CHALLENGER DEEP · 10,984 m', '已抵达挑战者深渊', '海沟底部 · 约 ' + U.fmtInt(M.pressureAtm(MAX)) + ' 个大气压 · 用探照灯寻找纪念坐标碑', 7);
+    } else if (st.arrived && st.depth < MAX - 200) st.arrived = false;
+
+    AU.update(st.depth, st.rate, dt);
+    HUD.update(dt, st.t);
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function boot() {
+    try { history.scrollRestoration = 'manual'; } catch (e) {}
+    Scene.init();
+    const d0 = q.has('depth') ? clamp(parseFloat(q.get('depth')) || 0, 0, MAX) : null;
+    if (d0 != null) { st.intro = false; } else if (window.scrollY > 4) { st.intro = false; }
+    if (q.has('beam')) { const b = q.get('beam').split(',').map(parseFloat); st.tx = st.mx = (b[0] || 0.5) * Scene.W; st.ty = st.my = (b[1] || 0.5) * Scene.H; st.pointer = true; }
+    if (q.has('lamp')) st.lampMode = q.get('lamp');
+    if (q.has('collect')) q.get('collect').split(',').forEach((id) => { if (KIND[id]) st.collected.add(id); });
+    const api = { tweenTo, scrollToDepth, setDepthNow };
+    HUD.init(st, api);
+    HUD.setLamp(st.lampMode); HUD.setAudio(false);
+    if (d0 != null) setDepthNow(d0); else { st.target = depthFromScroll(window.scrollY); st.depth = st.target; }
+    if (!st.intro || q.has('nointro')) { st.intro = false; HUD.hideIntro(); }
+    if (q.has('cruise')) setCruise(true);
+    if (q.has('card') && st.collected.has(q.get('card'))) HUD.openCard(q.get('card'));
+    bind();
+    window.DEEP = { st, Scene, HUD, AU, M, KIND, tweenTo, scrollToDepth, setDepthNow };
+    requestAnimationFrame(frame);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>

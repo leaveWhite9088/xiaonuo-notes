@@ -1,0 +1,10 @@
+{"requests": [
+{"prompt": "Warm nostalgic home-recorded music box and soft electric piano, intimate like a family tape found in a drawer, light tape hiss, slow and unhurried, very close and simple, no orchestra, no big swell, no drums, no vocals, no lyrics",
+ "format": "mp3", "sample_rate": 44100, "bitrate": 256000, "output_file": "w1_box"},
+{"prompt": "Very quiet late-night analogue synth hum with a single felt piano note repeating slowly, sparse, intimate close-mic feel, gentle tape wobble, restrained and small, no orchestra, no percussion, no vocals, no lyrics",
+ "format": "mp3", "sample_rate": 44100, "bitrate": 256000, "output_file": "w2_hum"},
+{"prompt": "Warm simple music box melody with soft nylon guitar, home video soundtrack feel, gentle and slightly imperfect, tape warmth, nothing grand, no orchestra, no big build, no drums, no vocals, no lyrics",
+ "format": "mp3", "sample_rate": 44100, "bitrate": 256000, "output_file": "w3_guitar"},
+{"prompt": "Warm slow electric piano chords with light room reverb, bedroom recording feel, soft unhurried and honest, subtle tape saturation, plain and direct, no orchestra, no swell, no drums, no vocals, no lyrics",
+ "format": "mp3", "sample_rate": 44100, "bitrate": 256000, "output_file": "w4_piano"}
+]}
