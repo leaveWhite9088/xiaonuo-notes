@@ -1,6 +1,6 @@
 # XiaoNuo-Notes
 
-B站「[圣徒城的小诺](https://space.bilibili.com/150452545)」全部 **23 期**已发布技术视频的**原始测试题、模型实测成品源码、客观榜单数据与保姆级实战教程**归档。
+B站「[圣徒城的小诺](https://space.bilibili.com/150452545)」全部 **24 期**已发布技术视频的**原始测试题、模型实测成品源码、客观榜单数据与保姆级实战教程**归档。
 
 > - **收录原则**：只放观众可直接核验与复现的试题、代码、成品和教程；未公开的新版私榜隐藏题库及视频制作中间文件不入库。
 
@@ -8,7 +8,7 @@ B站「[圣徒城的小诺](https://space.bilibili.com/150452545)」全部 **23 
 
 - **[01-AI项目实战教程](./01-AI%E9%A1%B9%E7%9B%AE%E5%AE%9E%E6%88%98%E6%95%99%E7%A8%8B)**（3 期）：大模型本地微调、私有知识库搭建、vLLM 多模态云端部署等从零到一实战教程。
 - **[02-AI大模型底座测评](./02-AI%E5%A4%A7%E6%A8%A1%E5%9E%8B%E5%BA%95%E5%BA%A7%E6%B5%8B%E8%AF%84)**（10 期，9 个资料目录）：单模型深度实测（MiniMax M2.5/M2.7/M3/M3.1/M4、美团 LongCat 2.0、Kimi K3.1 Pro、GLM-5.4）及后训练原理实验复现。
-- **[03-VibeCoding与模型横评](./03-VibeCoding%E4%B8%8E%E6%A8%A1%E5%9E%8B%E6%A8%AA%E8%AF%84)**（10 期，9 个资料目录）：AI 编程工具配置、Coding Plan 速率压测、Harness 范式拆解、10 模型复刻 B 站横评、31 款大模型四维大考及 Gemini 4 家族选型实测。
+- **[03-VibeCoding与模型横评](./03-VibeCoding%E4%B8%8E%E6%A8%A1%E5%9E%8B%E6%A8%AA%E8%AF%84)**（11 期，10 个资料目录）：AI 编程工具配置、Coding Plan 速率压测、Harness 范式拆解、10 模型复刻 B 站横评、31 款大模型四维大考、Gemini 4 家族选型及国产算力与六大国模架构拆解。
 
 ---
 
@@ -51,6 +51,7 @@ B站「[圣徒城的小诺](https://space.bilibili.com/150452545)」全部 **23 
 | 260923 | [AI 编程真实体验与选型心得（下篇）](./03-VibeCoding%E4%B8%8E%E6%A8%A1%E5%9E%8B%E6%A8%AA%E8%AF%84/260914-B%E7%AB%99%E9%A6%96%E9%A1%B5%E5%A4%8D%E5%88%BB%E5%8D%81%E6%A8%A1%E5%9E%8B%E6%A8%AA%E8%AF%84) | 关联上篇目录 | [BV1PKh86zEhX](https://www.bilibili.com/video/BV1PKh86zEhX) | 与 260914 为同轮 10 模型实测上下篇，分享开发体验与选型心得（配套源码与榜单见上篇目录） |
 | 261016 | [全球 31 款大模型真实开发大考](./03-VibeCoding%E4%B8%8E%E6%A8%A1%E5%9E%8B%E6%A8%AA%E8%AF%84/261016-%E5%85%A8%E7%90%8331%E6%AC%BE%E5%A4%A7%E6%A8%A1%E5%9E%8B%E7%9C%9F%E5%AE%9E%E5%BC%80%E5%8F%91%E5%A4%A7%E8%80%83) | 四维真题 · 完整榜单 | [BV1fNJQ6bEGJ](https://www.bilibili.com/video/BV1fNJQ6bEGJ) | 全球 31 款大模型前端/后端/全栈 Debug/Agent 四道原始真题 + 严审重评完整成绩表 |
 | 261120 | [Gemini 4 家族实测与选型指南](./03-VibeCoding%E4%B8%8E%E6%A8%A1%E5%9E%8B%E6%A8%AA%E8%AF%84/261120-Gemini-4%E5%AE%B6%E6%97%8F%E5%AE%9E%E6%B5%8B%E4%B8%8E%E9%80%89%E5%9E%8B%E6%8C%87%E5%8D%97) | 对比试题 · 摘要 | [BV1wAyWzvEoo](https://www.bilibili.com/video/BV1wAyWzvEoo) | Gemini 4 四兄弟（Neon/Hydrogen/Argon/Carbon）代码生视频两档原始试题与四维成绩摘要 |
+| 261211 | [国产算力瓶颈与六大国模架构拆解](./03-VibeCoding%E4%B8%8E%E6%A8%A1%E5%9E%8B%E6%A8%AA%E8%AF%84/261211-%E5%9B%BD%E4%BA%A7%E7%AE%97%E5%8A%9B%E7%93%B6%E9%A2%88%E4%B8%8E%E5%85%AD%E5%A4%A7%E5%9B%BD%E6%A8%A1%E6%9E%B6%E6%9E%84%E6%8B%86%E8%A7%A3) | 数据来源 · 论文索引 | 待补充 | 2026 国产算力数据、DeepSeek × 昇腾国产化开源生态与六大国模技术报告/开源权重全链接索引 |
 
 ---
 
@@ -88,5 +89,6 @@ XiaoNuo-Notes/
     ├── 260619-2026上半年AI模型演进复盘/
     ├── 260914-B站首页复刻十模型横评/
     ├── 261016-全球31款大模型真实开发大考/
-    └── 261120-Gemini-4家族实测与选型指南/
+    ├── 261120-Gemini-4家族实测与选型指南/
+    └── 261211-国产算力瓶颈与六大国模架构拆解/
 ```
