@@ -1,0 +1,6 @@
+{"requests": [
+{"prompt": "Wide warm ambient resolve, slow piano chords with long reverb tail, sustained string pad, gentle rising swell over a long continuous arc that never reaches a climax, nostalgic hopeful tape warmth, gentle analogue synth, no percussion, no vocals, no lyrics",
+ "format": "mp3", "sample_rate": 44100, "bitrate": 256000, "output_file": "m4_wide"},
+{"prompt": "Slow cinematic ambient outro, soft analogue synth pads, sparse piano notes, very slow patient build then a gentle settle, long sustained warm ending, bittersweet nostalgia, no drums, no vocals, no lyrics",
+ "format": "mp3", "sample_rate": 44100, "bitrate": 256000, "output_file": "m5_horizon"}
+]}

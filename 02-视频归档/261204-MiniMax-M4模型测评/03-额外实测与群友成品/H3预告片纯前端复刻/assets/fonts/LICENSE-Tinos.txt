@@ -1,0 +1,7 @@
+Tinos (Regular, Italic, Bold) — the serif used for the on-screen typography.
+
+Copyright 2014 The Tinos Project Authors (https://github.com/huertatipografica/Tinos).
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+
+The three .woff2 files in this folder are the unmodified upstream fonts. The page itself loads them from
+js/font-data.js, where the same files are embedded as base64 so the page works when opened from disk.

@@ -1,0 +1,3330 @@
+<!-- 墨韵 · INK FLOW STUDIO — 单文件版：样式与全部脚本已内联，双击即可离线运行。由 index.html + css/ + js/ 生成。 -->
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>墨韵 · INK FLOW STUDIO — 宣纸水墨实时流体画室</title>
+<meta name="description" content="实时流体与毛细扩散驱动的宣纸水墨画室：弹性毛笔、五色墨阶、清水冲染、微风拂墨、游鱼惊墨、朱印钤盖。">
+<style>
+:root{
+  --paper:#f1ece0; --ink:#1f1c1a; --ink2:#5d564e; --ink3:#8f877c; --line:rgba(31,28,26,.14);
+  --zhu:#c2372b; --zhu-d:#a52d23; --gold:#b08d4f;
+  --stone-text:#ebe5d8; --stone-dim:#a59e92; --stone-line:rgba(255,255,255,.09);
+  --serif:"Songti SC","STSong","Source Han Serif SC","Noto Serif CJK SC","SimSun","宋体",serif;
+  --kai:"Kaiti SC","STKaiti","KaiTi","楷体","LiSu",serif;
+  --latin:"Cormorant Garamond","EB Garamond",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:var(--serif);
+  -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:1px solid var(--zhu);outline-offset:2px}
+#paper{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none;cursor:none;outline:none}
+#fishLayer{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none}
+.ic{fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 砚台工具条 ---------- */
+#slab{position:fixed;left:18px;top:50%;transform:translateY(-50%);width:206px;max-height:calc(100vh - 36px);overflow-y:auto;
+  padding:18px 16px 12px;border-radius:18px;color:var(--stone-text);
+  background:linear-gradient(168deg,#35312c 0%,#272421 46%,#1c1a18 100%);
+  box-shadow:0 24px 60px rgba(24,18,12,.30),0 2px 6px rgba(24,18,12,.25),inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.55);
+  transition:transform .55s cubic-bezier(.22,.72,.18,1),opacity .4s;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;z-index:10}
+#slab::-webkit-scrollbar{width:4px}
+#slab::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:2px}
+body.immersive #slab{transform:translate(-250px,-50%);opacity:0;pointer-events:none}
+.brand{padding-bottom:13px;border-bottom:1px solid var(--stone-line)}
+.brand-mark{font-family:var(--kai);font-size:25px;letter-spacing:.14em;color:#f6f1e6;white-space:nowrap}
+.brand-mark::after{content:"";display:inline-block;width:7px;height:7px;background:var(--zhu);margin-left:5px;vertical-align:3px;border-radius:1px}
+.brand-sub{margin-top:5px;font-family:var(--latin);font-size:8.5px;letter-spacing:.34em;color:var(--stone-dim);white-space:nowrap}
+.group h3{display:flex;align-items:center;gap:7px;margin:14px 0 8px;font-weight:400;font-size:10px;letter-spacing:.34em;color:var(--stone-dim)}
+.group h3 i{font-style:normal;font-family:var(--kai);font-size:15px;letter-spacing:0;color:#f6f1e6}
+.group h3::after{content:"";flex:1;height:1px;background:var(--stone-line)}
+.brushes{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.brush{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 7px;border-radius:11px;
+  border:1px solid var(--stone-line);background:rgba(255,255,255,.025);color:var(--stone-text);transition:background .2s,border-color .2s,transform .15s}
+.brush .ic{width:27px;height:27px;color:#d9d2c4;transition:color .2s}
+.brush b{font-weight:400;font-size:12px;letter-spacing:.08em;white-space:nowrap}
+.brush em{font-style:normal;font-size:9px;letter-spacing:.2em;color:var(--stone-dim)}
+.brush:hover{background:rgba(255,255,255,.06)}
+.brush.on{border-color:var(--zhu);background:rgba(194,55,43,.16)}
+.brush.on .ic{color:#fff}
+.brush.on em{color:#e9b7ae}
+.slider-row{display:grid;grid-template-columns:30px 1fr 22px;align-items:center;gap:8px;height:27px;font-size:11px;color:var(--stone-dim)}
+.slider-row output{text-align:right;font-family:var(--kai);font-size:14px;color:#f6f1e6}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:0;background:transparent;cursor:pointer;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:linear-gradient(to right,rgba(239,233,220,.85) var(--p),rgba(255,255,255,.22) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-5px;border-radius:50%;background:#efe9dc;box-shadow:0 0 0 3px rgba(239,233,220,.13);transition:box-shadow .2s}
+input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(239,233,220,.16)}
+input[type=range]::-moz-range-track{height:1px;background:linear-gradient(to right,rgba(239,233,220,.85) var(--p),rgba(255,255,255,.22) var(--p))}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#efe9dc}
+.levels{display:grid;grid-template-columns:repeat(5,1fr);margin:1px 0 3px;padding-left:38px;padding-right:30px}
+.levels button{font-family:var(--kai);font-size:13px;color:var(--stone-dim);padding:2px 0 4px;position:relative;transition:color .2s}
+.levels button:hover{color:#f6f1e6}
+.levels button.on{color:#fff}
+.levels button.on::after{content:"";position:absolute;left:50%;bottom:0;width:12px;height:1px;margin-left:-6px;background:var(--zhu)}
+body.is-water .levels{opacity:.35}
+.dishes{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.dish{display:flex;flex-direction:column;align-items:center;gap:4px;padding:3px 0}
+.dish i{width:21px;height:21px;border-radius:50%;background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.42),transparent 46%),var(--c);
+  box-shadow:inset 0 -2px 3px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.10);transition:transform .2s}
+.dish span{font-size:9px;color:var(--stone-dim);white-space:nowrap;letter-spacing:.04em}
+.dish:hover i{transform:scale(1.1)}
+.dish.on i{box-shadow:inset 0 -2px 3px rgba(0,0,0,.35),0 0 0 2px #1f1d1b,0 0 0 3px #efe9dc}
+.dish.on span{color:#f6f1e6}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:2px;border-radius:10px;border:1px solid var(--stone-line);background:rgba(0,0,0,.18)}
+.seg button{padding:6px 0;border-radius:8px;font-size:12px;letter-spacing:.06em;color:var(--stone-dim);transition:background .2s,color .2s;white-space:nowrap}
+.seg button:hover{color:#f6f1e6}
+.seg button.on{background:#ebe5d8;color:#1f1c1a}
+.slab-foot{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:11px;border-top:1px solid var(--stone-line)}
+.mini{font-size:11px;letter-spacing:.14em;color:var(--stone-dim);padding:4px 8px;border-radius:7px;border:1px solid var(--stone-line);transition:color .2s,border-color .2s}
+.mini:hover{color:#f6f1e6}
+.mini.on{color:#f6f1e6;border-color:rgba(239,233,220,.4)}
+.load{flex:1;height:2px;background:rgba(255,255,255,.1);border-radius:1px;overflow:hidden}
+.load i{display:block;height:100%;background:var(--gold);transform-origin:0 50%;transform:scaleX(1);transition:transform .25s}
+
+/* ---------- 右侧操作栏 ---------- */
+#rail{position:fixed;right:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 5px;border-radius:26px;
+  background:rgba(249,246,238,.80);border:1px solid rgba(31,28,26,.10);box-shadow:0 12px 34px rgba(24,18,12,.10);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  transition:transform .55s cubic-bezier(.22,.72,.18,1),opacity .4s;z-index:10}
+body.immersive #rail{transform:translate(90px,-50%);opacity:0;pointer-events:none}
+#rail button{width:46px;height:45px;border-radius:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  color:var(--ink2);font-size:10px;letter-spacing:.1em;white-space:nowrap;transition:background .2s,color .2s,opacity .2s;position:relative}
+#rail .ic{width:20px;height:20px}
+#rail button:hover{background:rgba(31,28,26,.06);color:var(--ink)}
+#rail button.on{color:var(--zhu)}
+#rail button:disabled{opacity:.3;pointer-events:none}
+#rail button.feat::after{content:"";position:absolute;right:7px;top:7px;width:4px;height:4px;border-radius:50%;background:var(--zhu)}
+#rail button.feat.on::after{opacity:0}
+#rail .sep{width:26px;height:1px;margin:4px 0;background:var(--line)}
+#showUI{position:fixed;right:18px;top:18px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:rgba(249,246,238,.7);
+  font-family:var(--kai);font-size:15px;color:var(--ink2);opacity:0;pointer-events:none;transition:opacity .3s;z-index:11}
+body.immersive #showUI{opacity:.55;pointer-events:auto}
+body.immersive #showUI:hover{opacity:1}
+
+/* ---------- 浮层 ---------- */
+.pop{position:fixed;right:84px;top:50%;width:252px;padding:16px 16px 14px;border-radius:13px;background:#f8f4eb;border:1px solid rgba(31,28,26,.14);
+  box-shadow:0 20px 54px rgba(24,18,12,.20);opacity:0;transform:translateX(12px);pointer-events:none;transition:opacity .22s,transform .28s cubic-bezier(.2,.8,.2,1);z-index:12}
+.pop.open{opacity:1;transform:none;pointer-events:auto}
+.pop h4{display:flex;align-items:center;gap:8px;margin:0 0 12px;font:400 16px var(--kai);letter-spacing:.24em}
+.pop h4::before{content:"";width:6px;height:6px;background:var(--zhu);border-radius:1px}
+.pop .note{margin:10px 0 0;font-size:11px;line-height:1.7;color:var(--ink3);letter-spacing:.06em}
+.dial{display:block;width:168px;height:168px;margin:0 auto 6px;cursor:grab;touch-action:none}
+.dial:active{cursor:grabbing}
+.wind-label{text-align:center;font-family:var(--kai);font-size:14px;letter-spacing:.14em;color:var(--ink2);margin-bottom:10px;white-space:nowrap}
+.seg.light{border-color:var(--line);background:rgba(31,28,26,.04)}
+.seg.light button{color:var(--ink2)}
+.seg.light button:hover{color:var(--ink)}
+.seg.light button.on{background:var(--ink);color:#f6f1e6}
+.btn{height:34px;padding:0 14px;border-radius:9px;font-size:13px;letter-spacing:.18em;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
+.btn.ghost{border:1px solid var(--line);color:var(--ink2)}
+.btn.ghost:hover{border-color:rgba(31,28,26,.4);color:var(--ink)}
+.btn.ghost.on{border-color:var(--ink);color:var(--ink)}
+.btn.primary{background:var(--zhu);color:#fff7ef;flex:1}
+.btn.primary:hover{background:var(--zhu-d)}
+#windToggle{display:block;width:100%;margin-top:9px}
+.seal-prev-wrap{display:flex;justify-content:center;margin-bottom:11px}
+#sealPrev{border:1px solid var(--line);border-radius:4px}
+#sealText{display:block;width:100%;height:40px;margin-bottom:9px;text-align:center;font:400 21px var(--kai);letter-spacing:.34em;text-indent:.34em;
+  color:var(--ink);background:transparent;border:0;border-bottom:1px solid rgba(31,28,26,.3);border-radius:0;outline:none;-webkit-user-select:text;user-select:text}
+#sealText:focus{border-bottom-color:var(--zhu)}
+.row{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--ink2);letter-spacing:.14em}
+.row.btns{margin-top:13px}
+.row input[type=range]{flex:1}
+.row input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,rgba(31,28,26,.75) var(--p),rgba(31,28,26,.2) var(--p))}
+.row input[type=range]::-webkit-slider-thumb{background:var(--ink);box-shadow:0 0 0 3px rgba(31,28,26,.1)}
+.row input[type=range]::-moz-range-track{background:linear-gradient(to right,rgba(31,28,26,.75) var(--p),rgba(31,28,26,.2) var(--p))}
+.row input[type=range]::-moz-range-thumb{background:var(--ink)}
+.exp-prev-wrap{display:flex;align-items:center;justify-content:center;height:254px;margin-bottom:11px;background:#e9e3d5;border-radius:6px;overflow:hidden}
+#expPrev{box-shadow:0 6px 18px rgba(24,18,12,.18)}
+.check{display:flex;align-items:center;gap:7px;margin:11px 0 5px;font-size:12px;letter-spacing:.14em;color:var(--ink2);cursor:pointer}
+.check input{accent-color:var(--zhu);margin:0}
+#expText{display:block;width:100%;height:32px;padding:0 9px;font:400 14px var(--kai);letter-spacing:.16em;color:var(--ink);background:transparent;
+  border:1px solid var(--line);border-radius:7px;outline:none;-webkit-user-select:text;user-select:text}
+#expText:focus{border-color:var(--zhu)}
+#expText:disabled{opacity:.4}
+.info{flex:1;font-size:10.5px;color:var(--ink3);letter-spacing:.04em;white-space:nowrap}
+
+/* ---------- 光标 / 印章 / 提示 ---------- */
+#cursor{position:fixed;left:0;top:0;width:130px;height:130px;pointer-events:none;opacity:0;transition:opacity .22s;will-change:transform;transform-origin:10px 110px;
+  filter:drop-shadow(3px 7px 5px rgba(20,14,8,.26));z-index:30}
+#cursor svg{width:100%;height:100%;overflow:visible;display:block}
+#cursor .tuft{transition:transform .12s}
+#cursor.down .tuft{transform:scale(.84,1.18)}
+#tipRing{position:fixed;left:0;top:0;border:1px solid rgba(31,28,26,.26);border-radius:50%;pointer-events:none;opacity:0;transition:opacity .22s;will-change:transform;z-index:29}
+#sealGhost{position:fixed;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .2s;background-size:contain;background-repeat:no-repeat;background-position:center;
+  filter:drop-shadow(0 3px 4px rgba(20,14,8,.22));will-change:transform;z-index:30}
+#sealBlock{position:fixed;left:0;top:0;transform:translate(-50%,-50%);border-radius:7px;pointer-events:none;opacity:0;z-index:31;
+  background:linear-gradient(145deg,#73786e 0%,#41453e 52%,#272a26 100%);
+  box-shadow:0 16px 30px rgba(20,14,8,.36),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.35),inset 0 0 0 5px rgba(255,255,255,.04)}
+#sealBlock.press{animation:sealPress .62s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sealPress{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(1.55)}
+  34%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  56%{opacity:1;transform:translate(-50%,-50%) scale(.97)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.28)}
+}
+#caption{position:fixed;right:92px;top:58px;writing-mode:vertical-rl;font:400 18px var(--kai);letter-spacing:.34em;color:var(--ink2);
+  opacity:0;transition:opacity .6s;pointer-events:none;z-index:8}
+#caption.show{opacity:1}
+#caption::before{content:"";display:inline-block;width:6px;height:6px;background:var(--zhu);border-radius:1px;margin-bottom:10px}
+#hint{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;font-size:12.5px;letter-spacing:.3em;color:var(--ink2);
+  white-space:nowrap;pointer-events:none;transition:opacity .9s;z-index:8}
+#hint i{width:26px;height:1px;background:rgba(31,28,26,.35)}
+#hint.gone{opacity:0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,10px);padding:7px 17px;border-radius:19px;background:rgba(31,28,26,.88);color:#f6f1e6;
+  font-size:12px;letter-spacing:.16em;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:40}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--paper);transition:opacity .8s;z-index:50}
+#loading.gone{opacity:0;pointer-events:none}
+#loading .mark{width:54px;height:54px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--zhu);color:#fff7ef;font:400 30px var(--kai)}
+#loading p{margin:0;font-size:12px;letter-spacing:.5em;color:var(--ink3)}
+
+@media (max-height:700px){
+  #slab{padding:14px 14px 10px}
+  .group h3{margin:10px 0 6px}
+  .brush{padding:6px 4px 5px}
+  .brush .ic{width:23px;height:23px}
+  #rail button{height:40px}
+}
+@media (max-width:980px){
+  #slab{left:10px;width:186px;padding:14px 12px 10px}
+  #rail{right:10px}
+  #rail button{width:42px}
+  .pop{width:236px}
+}
+@media (prefers-reduced-motion:reduce){
+  #slab,#rail,.pop,#toast{transition:none}
+}
+
+</style>
+</head>
+<body>
+<canvas id="paper" tabindex="0" aria-label="宣纸画布：按住拖动即可挥毫"></canvas>
+<canvas id="fishLayer" aria-hidden="true"></canvas>
+
+<aside id="slab" class="panel" aria-label="文房工具">
+  <header class="brand">
+    <div class="brand-mark">墨韵</div>
+    <div class="brand-sub">INK FLOW STUDIO</div>
+  </header>
+
+  <section class="group" id="gBrush">
+    <h3><i>笔</i>具</h3>
+    <div class="brushes">
+      <button class="brush" data-tool="wolf" title="狼毫兼毫 · 通用 (1)">
+        <svg viewBox="0 0 28 28" class="ic"><path d="M21.5 3.5l3 3-9.2 9.2-3-3z"/><path d="M12.3 12.7c-2.2 1.3-4.4 4.3-5.6 9.6 5.3-1.2 8.3-3.4 9.6-5.6"/></svg>
+        <b>狼毫兼毫</b><em>通用</em>
+      </button>
+      <button class="brush" data-tool="big" title="大号泼墨斗笔 (2)">
+        <svg viewBox="0 0 28 28" class="ic"><path d="M22.6 5.4l-7.4 7.4" stroke-width="3.6"/><path d="M16.6 10.8c-4.8.5-9.4 4.6-11.6 12.4 7.8-2.2 11.9-6.8 12.4-11.6z"/><circle cx="22.6" cy="17.2" r="1.3"/><circle cx="24.6" cy="21.6" r=".8"/></svg>
+        <b>泼墨斗笔</b><em>泼墨</em>
+      </button>
+      <button class="brush" data-tool="dry" title="枯笔飞白 (3)">
+        <svg viewBox="0 0 28 28" class="ic"><path d="M22.4 4.2l-8.2 8.2" stroke-width="2.6"/><path d="M14.4 12.2l-9.4 11.2M14.4 12.2l-6.4 12.2M14.4 12.2l-3.2 12.6M14.4 12.2l-11 7.4" stroke-dasharray="4.6 1.5"/></svg>
+        <b>枯笔飞白</b><em>飞白</em>
+      </button>
+      <button class="brush" data-tool="water" title="清水冲染 · 滴水 (4)">
+        <svg viewBox="0 0 28 28" class="ic"><path d="M14 4.4c3.7 4.8 6.3 8.3 6.3 11.7a6.3 6.3 0 0 1-12.6 0c0-3.4 2.6-6.9 6.3-11.7z"/><path d="M10.3 17.3c1 1.5 2.4 2.2 4 2.2"/></svg>
+        <b>清水冲染</b><em>清水</em>
+      </button>
+    </div>
+  </section>
+
+  <section class="group">
+    <h3><i>墨</i>色</h3>
+    <div class="slider-row"><label for="sConc">浓度</label><input type="range" id="sConc" min="0" max="100" value="62"><output id="oConc">重</output></div>
+    <div class="levels" id="levels" aria-label="焦浓重淡清"></div>
+    <div class="slider-row"><label for="sWater">含水</label><input type="range" id="sWater" min="0" max="100" value="42"><output id="oWater">润</output></div>
+    <div class="slider-row"><label for="sSize">笔锋</label><input type="range" id="sSize" min="30" max="260" value="100"><output id="oSize">中</output></div>
+  </section>
+
+  <section class="group">
+    <h3><i>彩</i>碟</h3>
+    <div class="dishes" id="dishes" aria-label="国画矿彩"></div>
+  </section>
+
+  <section class="group">
+    <h3><i>纸</i>张</h3>
+    <div class="seg" id="papers">
+      <button data-paper="sheng" title="生宣 · 高洇染">生宣</button>
+      <button data-paper="ban" title="半生熟宣 · 均衡">半熟宣</button>
+      <button data-paper="sajin" title="仿古洒金笺">洒金笺</button>
+    </div>
+  </section>
+
+  <footer class="slab-foot">
+    <button id="bSound" class="mini" title="声音开关">声</button>
+    <button id="bDebug" class="mini" title="观墨：查看未干/已干墨迹 (D)">观墨</button>
+    <span class="load" title="笔中蓄墨"><i id="loadBar"></i></span>
+  </footer>
+</aside>
+
+<nav id="rail" aria-label="操作">
+  <button id="bUndo" data-act="undo" title="撤销 (Ctrl+Z)"><svg viewBox="0 0 24 24" class="ic"><path d="M9.5 6.5L5 11l4.5 4.5"/><path d="M5 11h9.2a4.8 4.8 0 0 1 0 9.6H11"/></svg><span>撤销</span></button>
+  <button id="bRedo" data-act="redo" title="重做 (Ctrl+Y)"><svg viewBox="0 0 24 24" class="ic"><path d="M14.5 6.5L19 11l-4.5 4.5"/><path d="M19 11H9.8a4.8 4.8 0 0 0 0 9.6H13"/></svg><span>重做</span></button>
+  <i class="sep"></i>
+  <button id="bLand" data-act="landscape" class="feat" title="示范：气韵山水（虚拟毛笔现场挥毫）"><svg viewBox="0 0 24 24" class="ic"><path d="M2.5 18.5l5.6-8.4 3.4 4.8 3.2-5 6.8 8.6z"/><path d="M3 21.5h9.5"/></svg><span>山水</span></button>
+  <button id="bBamboo" data-act="bamboo" class="feat" title="示范：墨竹"><svg viewBox="0 0 24 24" class="ic"><path d="M9.5 21.5V3.5"/><path d="M8 16.5h3M8 10.5h3"/><path d="M10 9.2c2.6-.3 5.2.9 7.2 3.4-2.9.7-5.4-.5-7.2-3.4z"/><path d="M9 13.2c-2.2.2-4.3 1.6-5.6 3.9 2.5.2 4.5-1 5.6-3.9z"/></svg><span>墨竹</span></button>
+  <i class="sep"></i>
+  <button id="bWind" data-act="wind" title="微风拂墨 (W)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8"/><path d="M3 14h15.2a2.8 2.8 0 1 1-2.8 2.8"/><path d="M3 19h6.5"/></svg><span>微风</span></button>
+  <button id="bFish" data-act="fish" title="游鱼惊墨 (F)"><svg viewBox="0 0 24 24" class="ic"><path d="M3.5 12c3-4.4 8-5 12-1.6L21 7.5v9l-5.5-2.9c-4 3.4-9 2.8-12-1.6z"/><circle cx="8" cy="11.3" r=".9" fill="currentColor" stroke="none"/></svg><span>游鱼</span></button>
+  <button id="bSeal" data-act="seal" title="朱红印章工坊 (S)"><svg viewBox="0 0 24 24" class="ic"><rect x="5" y="5" width="14" height="14" rx="1.6"/><path d="M9.3 9.3v5.4M14.7 9.3v5.4M9.3 12h5.4"/></svg><span>钤印</span></button>
+  <i class="sep"></i>
+  <button id="bPaper" data-act="paper" title="卷轴换纸 (N)"><svg viewBox="0 0 24 24" class="ic"><path d="M7 4h9.5a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7z"/><path d="M7 4v16"/><path d="M16.5 7a3 3 0 0 0 3 3"/></svg><span>换纸</span></button>
+  <button id="bExport" data-act="export" title="导出装裱成品图 (E)"><svg viewBox="0 0 24 24" class="ic"><path d="M4.5 14.5v5h15v-5"/><path d="M12 3.5v11.5"/><path d="M8 11l4 4 4-4"/></svg><span>导出</span></button>
+  <button id="bImmersive" data-act="immersive" title="沉浸创作 · 隐藏界面 (H)"><svg viewBox="0 0 24 24" class="ic"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>沉浸</span></button>
+</nav>
+
+<div id="popWind" class="pop" role="dialog" aria-label="微风拂墨">
+  <h4>微风拂墨</h4>
+  <svg id="windDial" class="dial" aria-label="风向拨盘：拖动指针"></svg>
+  <div class="wind-label" id="windLabel">巽 · 西北风</div>
+  <div class="seg light" id="windLevels">
+    <button data-level="0">微风</button><button data-level="1">清风</button><button data-level="2">劲风</button>
+  </div>
+  <button id="windToggle" class="btn ghost">启风</button>
+  <p class="note">未干的墨顺着风势飘散，浓淡相破，如烟云出岫。</p>
+</div>
+
+<div id="popSeal" class="pop" role="dialog" aria-label="朱红印章工坊">
+  <h4>印章工坊</h4>
+  <div class="seal-prev-wrap"><canvas id="sealPrev"></canvas></div>
+  <input id="sealText" type="text" maxlength="4" value="墨韵" spellcheck="false" autocomplete="off" aria-label="印文（2–4 个汉字）">
+  <div class="seg light" id="sealStyles">
+    <button data-style="yang">朱文</button><button data-style="yin">白文</button>
+  </div>
+  <div class="row"><label for="sealWear">残破</label><input type="range" id="sealWear" min="0" max="100" value="45"></div>
+  <div class="row btns"><button id="sealReroll" class="btn ghost">换一印</button><button id="sealGo" class="btn primary">钤印</button></div>
+</div>
+
+<div id="popExport" class="pop" role="dialog" aria-label="导出装裱成品图">
+  <h4>装裱成品</h4>
+  <div class="exp-prev-wrap"><canvas id="expPrev"></canvas></div>
+  <div class="seg light" id="expMount">
+    <button data-mount="none">素笺</button><button data-mount="scroll">立轴</button><button data-mount="frame">画框</button>
+  </div>
+  <label class="check"><input type="checkbox" id="expInsc" checked><span>题款</span></label>
+  <input id="expText" type="text" maxlength="16" spellcheck="false" autocomplete="off" aria-label="题款文字">
+  <div class="row btns"><span class="info" id="expInfo"></span><button id="expGo" class="btn primary">下载 PNG</button></div>
+</div>
+
+<div id="tipRing" aria-hidden="true"></div>
+<div id="cursor" aria-hidden="true">
+  <svg viewBox="0 0 130 130">
+    <g transform="translate(10 110) rotate(-45)">
+      <path class="tuft" d="M0 0C7-5.5 15-7.5 27-6.8V6.8C15 7.5 7 5.5 0 0Z" fill="#1b1918"/>
+      <path class="tuft" d="M4-1.2C10-4 17-5.2 26-4.8" stroke="rgba(255,255,255,.2)" stroke-width="1.2" fill="none"/>
+      <rect x="27" y="-7.2" width="9" height="14.4" rx="1" fill="#b08d4f"/>
+      <rect x="27" y="-7.2" width="9" height="4.2" fill="rgba(255,255,255,.2)"/>
+      <path d="M36-5.6L104-4.4Q113 0 104 4.4L36 5.6Z" fill="#4a3324"/>
+      <path d="M38-3.2L102-2.2" stroke="rgba(255,255,255,.15)" stroke-width="1.4" fill="none"/>
+      <rect x="36" y="-5.8" width="3" height="11.6" fill="#2c2019"/>
+    </g>
+  </svg>
+</div>
+<div id="sealGhost" aria-hidden="true"></div>
+<div id="sealBlock" aria-hidden="true"></div>
+<div id="caption" aria-live="polite"></div>
+<div id="hint"><span>按住拖动 · 挥毫落纸</span><i></i><span>右侧「山水」可看一气呵成的示范</span></div>
+<div id="toast" role="status"></div>
+<button id="showUI" title="显示界面 (H)">显</button>
+<div id="loading"><div class="mark">墨</div><p>研墨中</p></div>
+
+<script>
+/* ---- js/util.js ---- */
+(function (global) {
+  'use strict';
+
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (a, b, x) => {
+    let t = (x - a) / (b - a);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return t * t * (3 - 2 * t);
+  };
+  const TAU = Math.PI * 2;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 2D value noise with a 256 lattice, returns 0..1
+  function makeNoise2D(seed) {
+    const rnd = mulberry32(seed);
+    const N = 256;
+    const tab = new Float32Array(N * N);
+    for (let i = 0; i < tab.length; i++) tab[i] = rnd();
+    return function (x, y) {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const fx = x - xi, fy = y - yi;
+      const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      const x0 = xi & 255, x1 = (xi + 1) & 255, y0 = (yi & 255) * N, y1 = ((yi + 1) & 255) * N;
+      const a = tab[y0 + x0], b = tab[y0 + x1], c = tab[y1 + x0], d = tab[y1 + x1];
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    };
+  }
+
+  // Catmull-Rom (uniform) through points, returns dense polyline samples.
+  // pts: [{x,y,p}] ; step: approx spacing in design units
+  function catmullRom(pts, step) {
+    const out = [];
+    const n = pts.length;
+    if (n === 1) return [{ x: pts[0].x, y: pts[0].y, p: pts[0].p == null ? 0.6 : pts[0].p, d: 0 }];
+    const P = (i) => pts[clamp(i, 0, n - 1)];
+    let total = 0;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+      const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const k = Math.max(2, Math.ceil(segLen / step));
+      for (let j = 0; j < k; j++) {
+        const t = j / k, t2 = t * t, t3 = t2 * t;
+        const x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+        const y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+        const pp1 = p1.p == null ? 0.6 : p1.p, pp2 = p2.p == null ? 0.6 : p2.p;
+        const pr = lerp(pp1, pp2, t * t * (3 - 2 * t));
+        if (out.length) {
+          const q = out[out.length - 1];
+          total += Math.hypot(x - q.x, y - q.y);
+        }
+        out.push({ x, y, p: pr, d: total });
+      }
+    }
+    const last = pts[n - 1];
+    const q = out[out.length - 1];
+    total += Math.hypot(last.x - q.x, last.y - q.y);
+    out.push({ x: last.x, y: last.y, p: last.p == null ? 0.6 : last.p, d: total });
+    return out;
+  }
+
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  const ease = {
+    outCubic: t => 1 - Math.pow(1 - t, 3),
+    inOutCubic: t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+    outQuint: t => 1 - Math.pow(1 - t, 5),
+    inOutSine: t => -(Math.cos(Math.PI * t) - 1) / 2,
+  };
+
+  global.InkUtil = { clamp, lerp, smoothstep, TAU, mulberry32, makeNoise2D, catmullRom, hexToRgb, ease };
+})(window);
+
+</script>
+<script>
+/* ---- js/gl.js ---- */
+(function (global) {
+  'use strict';
+
+  const VS_FULL = '#version 300 es\nin vec2 aPos; out vec2 vUv;\nvoid main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.0,1.0); }';
+
+  class Program {
+    constructor(gl, vsSrc, fsSrc, label) {
+      this.gl = gl;
+      this.label = label || 'program';
+      const vs = this._compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = this._compile(gl.FRAGMENT_SHADER, fsSrc);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+      gl.bindAttribLocation(prog, 0, 'aPos');
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error('[' + this.label + '] link: ' + gl.getProgramInfoLog(prog));
+      }
+      gl.deleteShader(vs); gl.deleteShader(fs);
+      this.prog = prog;
+      this.u = {};
+      const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) {
+        const info = gl.getActiveUniform(prog, i);
+        const name = info.name.replace(/\[0\]$/, '');
+        this.u[name] = { loc: gl.getUniformLocation(prog, info.name), type: info.type, size: info.size };
+      }
+    }
+    _compile(type, src) {
+      const gl = this.gl;
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(s);
+        const numbered = src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n');
+        console.error(numbered);
+        throw new Error('[' + this.label + '] ' + (type === gl.VERTEX_SHADER ? 'vs' : 'fs') + ': ' + log);
+      }
+      return s;
+    }
+    use() { this.gl.useProgram(this.prog); return this; }
+    // float / vec uniforms by arity
+    f(name, a, b, c, d) {
+      const u = this.u[name]; if (!u) return this;
+      const gl = this.gl, l = u.loc;
+      switch (u.type) {
+        case gl.FLOAT: gl.uniform1f(l, a); break;
+        case gl.FLOAT_VEC2: gl.uniform2f(l, a, b); break;
+        case gl.FLOAT_VEC3: gl.uniform3f(l, a, b, c); break;
+        case gl.FLOAT_VEC4: gl.uniform4f(l, a, b, c, d); break;
+        default: gl.uniform1f(l, a);
+      }
+      return this;
+    }
+    i(name, v) { const u = this.u[name]; if (u) this.gl.uniform1i(u.loc, v); return this; }
+    t(name, unit, tex) {
+      const u = this.u[name]; if (!u) return this;
+      const gl = this.gl;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(u.loc, unit);
+      return this;
+    }
+  }
+
+  function tex2D(gl, w, h, o) {
+    o = o || {};
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, o.internal || gl.RGBA8, w, h, 0, o.format || gl.RGBA, o.type || gl.UNSIGNED_BYTE, o.data || null);
+    const f = o.filter || gl.LINEAR;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+    const wr = o.wrap || gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
+    return t;
+  }
+
+  function fbo(gl, textures) {
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    const bufs = [];
+    for (let i = 0; i < textures.length; i++) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, textures[i], 0);
+      bufs.push(gl.COLOR_ATTACHMENT0 + i);
+    }
+    if (bufs.length > 1) gl.drawBuffers(bufs);
+    const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    if (st !== gl.FRAMEBUFFER_COMPLETE) throw new Error('FBO incomplete: 0x' + st.toString(16));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return f;
+  }
+
+  global.InkGL = { Program, tex2D, fbo, VS_FULL };
+})(window);
+
+</script>
+<script>
+/* ---- js/shaders.js ---- */
+(function (global) {
+  'use strict';
+
+  const NOISE = String.raw`
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  float a = hash12(i), b = hash12(i+vec2(1.0,0.0)), c = hash12(i+vec2(0.0,1.0)), d = hash12(i+vec2(1.0,1.0));
+  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+}`;
+
+  const BILERP = String.raw`
+vec4 bilerp(sampler2D s, vec2 pos){
+  vec2 p = pos - 0.5; vec2 fl = floor(p); vec2 f = p - fl; ivec2 i = ivec2(fl);
+  ivec2 mx = textureSize(s, 0) - 1;
+  ivec2 i0 = clamp(i, ivec2(0), mx), i1 = clamp(i + 1, ivec2(0), mx);
+  vec4 a = texelFetch(s, ivec2(i0.x, i0.y), 0), b = texelFetch(s, ivec2(i1.x, i0.y), 0);
+  vec4 c = texelFetch(s, ivec2(i0.x, i1.y), 0), d = texelFetch(s, ivec2(i1.x, i1.y), 0);
+  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+}`;
+
+  const HEAD = '#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n';
+
+  const SH = {};
+
+  // ---------------------------------------------------------------- stamps
+  SH.vsStamp = String.raw`#version 300 es
+in vec2 aPos; uniform vec4 uBox; uniform vec2 uSize; out vec2 vP;
+void main(){ vP = mix(uBox.xy, uBox.zw, aPos); gl_Position = vec4(vP / uSize * 2.0 - 1.0, 0.0, 1.0); }`;
+
+  // o1 = (water, black, colR, colG) ; o2 = (colB, velEncX, velEncY, mask)   [MAX blended]
+  SH.fsStamp = HEAD + NOISE + String.raw`
+in vec2 vP;
+uniform vec2 uA, uB, uVel;
+uniform float uR, uLen, uS0, uCapStart, uCapEnd, uSoft, uDry, uSeed, uBristle, uWater, uBlack, uTone;
+uniform vec3 uColor;
+uniform sampler2D uPaper; uniform vec2 uSize;
+layout(location=0) out vec4 o1;
+layout(location=1) out vec4 o2;
+void main(){
+  vec2 ab = uB - uA;
+  vec2 dir = uLen > 1e-4 ? ab / uLen : vec2(1.0, 0.0);
+  vec2 nrm = vec2(-dir.y, dir.x);
+  vec2 pa = vP - uA;
+  float sL = dot(pa, dir), perp = dot(pa, nrm), d;
+  if (sL < 0.0) { if (uCapStart < 0.5) discard; d = length(pa); }
+  else if (sL > uLen) { if (uCapEnd < 0.5) discard; d = length(pa - ab); }
+  else d = abs(perp);
+  float rr = d / uR;
+  if (rr >= 1.0) discard;
+  float u = perp / uR;
+  float s = uS0 + clamp(sL, 0.0, uLen);
+  float edge = 1.0 - smoothstep(1.0 - uSoft, 1.0, rr);
+  float st = vnoise(vec2(u * uBristle + uSeed * 17.3, s * 0.014 + uSeed * 3.1));
+  st = 0.62 * st + 0.38 * vnoise(vec2(u * uBristle * 2.7 + uSeed * 5.9, s * 0.04));
+  vec4 pap = texture(uPaper, vP / uSize);
+  float dryMask = smoothstep(uDry - 0.08, uDry + 0.08, st);
+  float tooth = smoothstep(uDry * 0.6 - 0.25, uDry * 0.6 + 0.25, pap.g * 0.55 + pap.b * 0.45);
+  float dryW = clamp(uDry * 2.2, 0.0, 1.0);
+  float mk = mix(1.0, dryMask * tooth, dryW);
+  float tone = 1.0 + uTone * (st - 0.5) * 2.0;
+  float w = uWater * edge * mk;
+  float pig = edge * mk * tone;
+  o1 = vec4(w, uBlack * pig, uColor.r * pig, uColor.g * pig);
+  // fluid drag: confined to the swept rectangle so ink is never dragged across the brush tip
+  o2 = vec4(uColor.b * pig, uVel.x * edge + 0.5, uVel.y * edge + 0.5, edge);
+}`;
+  SH._HEAD = HEAD; SH._NOISE = NOISE; SH._BILERP = BILERP;
+  global.InkShaders = SH;
+})(window);
+
+</script>
+<script>
+/* ---- js/shaders-ink.js ---- */
+(function (global) {
+  'use strict';
+  const SH = global.InkShaders;
+  const HEAD = SH._HEAD, NOISE = SH._NOISE, BILERP = SH._BILERP;
+
+  // ---------------------------------------------------------------- capillary transport (sub-stepped)
+  // Nonlinear diffusion of mobile water m = max(w - theta(x), 0) with mobility g(m); pigment rides the
+  // water flux with an upwind concentration, so pigment cannot outrun the wet front and the front
+  // concentrates pigment as the film thins (tide lines).
+  SH.fsCapillary = HEAD + String.raw`
+uniform sampler2D uS1, uS2, uS3, uPaper;
+uniform vec2 uSize, uTexel;
+uniform float uTheta, uD0, uMref, uPcap;
+layout(location=0) out vec4 o1;
+layout(location=1) out vec4 o2;
+layout(location=2) out vec4 o3;
+float thetaAt(float ab){ return uTheta * (0.6 + 0.8 * (1.0 - ab)); }
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  ivec2 mx = ivec2(uSize) - 1;
+  vec2 uv = gl_FragCoord.xy * uTexel;
+  vec4 c1 = texelFetch(uS1, ip, 0), c2 = texelFetch(uS2, ip, 0), c3 = texelFetch(uS3, ip, 0);
+  float ab = texture(uPaper, uv).r;
+  float mc = max(c1.r - thetaAt(ab), 0.0);
+  ivec2 iL = max(ip - ivec2(1, 0), ivec2(0)), iR = min(ip + ivec2(1, 0), mx);
+  ivec2 iD = max(ip - ivec2(0, 1), ivec2(0)), iU = min(ip + ivec2(0, 1), mx);
+  vec4 l1 = texelFetch(uS1, iL, 0), r1 = texelFetch(uS1, iR, 0), d1 = texelFetch(uS1, iD, 0), u1 = texelFetch(uS1, iU, 0);
+  vec4 l2 = texelFetch(uS2, iL, 0), r2 = texelFetch(uS2, iR, 0), d2 = texelFetch(uS2, iD, 0), u2 = texelFetch(uS2, iU, 0);
+  float ml = max(l1.r - thetaAt(texture(uPaper, (vec2(iL) + 0.5) * uTexel).r), 0.0);
+  float mr = max(r1.r - thetaAt(texture(uPaper, (vec2(iR) + 0.5) * uTexel).r), 0.0);
+  float md = max(d1.r - thetaAt(texture(uPaper, (vec2(iD) + 0.5) * uTexel).r), 0.0);
+  float mu = max(u1.r - thetaAt(texture(uPaper, (vec2(iU) + 0.5) * uTexel).r), 0.0);
+  float Dc = uD0 * (0.75 + 0.5 * ab);
+  float Fl = Dc * min(max(mc, ml) / uMref, 1.0) * (mc - ml);
+  float Fr = Dc * min(max(mc, mr) / uMref, 1.0) * (mc - mr);
+  float Fd = Dc * min(max(mc, md) / uMref, 1.0) * (mc - md);
+  float Fu = Dc * min(max(mc, mu) / uMref, 1.0) * (mc - mu);
+  float outS = max(Fl, 0.0) + max(Fr, 0.0) + max(Fd, 0.0) + max(Fu, 0.0);
+  float e = 1e-3, cap = uPcap * 4.0;
+  float p = c1.g; vec3 pc = c2.rgb;
+  float ci = min(p / max(mc, e), cap);
+  vec3 cci = min(pc / max(mc, e), vec3(cap));
+  float cl = min(l1.g / max(ml, e), cap), cr = min(r1.g / max(mr, e), cap), cd = min(d1.g / max(md, e), cap), cu = min(u1.g / max(mu, e), cap);
+  vec3 ccl = min(l2.rgb / max(ml, e), vec3(cap)), ccr = min(r2.rgb / max(mr, e), vec3(cap));
+  vec3 ccd = min(d2.rgb / max(md, e), vec3(cap)), ccu = min(u2.rgb / max(mu, e), vec3(cap));
+  float fL = max(-Fl, 0.0), fR = max(-Fr, 0.0), fD = max(-Fd, 0.0), fU = max(-Fu, 0.0);
+  p += -ci * outS + cl * fL + cr * fR + cd * fD + cu * fU;
+  pc += -cci * outS + ccl * fL + ccr * fR + ccd * fD + ccu * fU;
+  float w = c1.r - (Fl + Fr + Fd + Fu);
+  o1 = vec4(max(w, 0.0), max(p, 0.0), c1.b, 0.0);
+  o2 = vec4(max(pc, vec3(0.0)), 0.0);
+  o3 = c3;
+}`;
+
+  // ---------------------------------------------------------------- main ink step
+  // velocity advection (gated by mobile water), brush deposit, evaporation, pigment fixation
+  SH.fsStep = HEAD + BILERP + String.raw`
+uniform sampler2D uS1, uS2, uS3, uV, uST1, uST2, uPaper;
+uniform vec2 uSize, uTexel;
+uniform float uTheta, uEvap0, uEvap1, uDepBase, uDepDry, uMdep, uVelGate, uWcap, uPcap, uColorDep, uDrag, uAdv, uAdvW;
+layout(location=0) out vec4 o1;   // water, mobile black, fixed black, -
+layout(location=1) out vec4 o2;   // mobile colour absorbance (r,g,b)
+layout(location=2) out vec4 o3;   // fixed colour absorbance (r,g,b)
+float thetaAt(float ab){ return uTheta * (0.6 + 0.8 * (1.0 - ab)); }
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec2 uv = gl_FragCoord.xy * uTexel;
+  vec4 c1 = texelFetch(uS1, ip, 0), c2 = texelFetch(uS2, ip, 0), c3 = texelFetch(uS3, ip, 0);
+  vec4 pap = texture(uPaper, uv);
+  float th = thetaAt(pap.r);
+  float m = max(c1.r - th, 0.0);
+  vec4 st1 = texelFetch(uST1, ip, 0), st2 = texelFetch(uST2, ip, 0);
+
+  // advection by the projected fluid velocity, gated by mobile water
+  vec2 vel = texelFetch(uV, ip, 0).xy;
+  vec2 sv = (st2.yz - 0.5) * 16.0;
+  vel = mix(vel, sv, clamp(st2.w * uDrag, 0.0, 1.0));
+  // gate on total water (not on m = w - theta): theta carries per-texel paper noise, which made the gate
+  // flip from texel to texel along soft stroke edges and striped the advected ink
+  vec2 vEff = vel * smoothstep(0.02, 0.02 + uVelGate, c1.r) * uAdv;
+  float w = c1.r + st1.r, p = c1.g + st1.g; vec3 pc = c2.rgb + vec3(st1.b, st1.a, st2.x);
+  if (dot(vEff, vEff) > 1e-8) {
+    // The brush deposit is carried by the same backtrace as the existing ink (advection is linear, so we
+    // sample old state + stamp at the source). Depositing after the advection would let ink from the previous
+    // frame be dragged across the tip and deposited on twice, once per frame of travel.
+    vec2 src = gl_FragCoord.xy - vEff;
+    vec4 a1 = bilerp(uS1, src), a2 = bilerp(uS2, src);
+    vec4 b1 = bilerp(uST1, src), b2 = bilerp(uST2, src);
+    w = mix(c1.r, a1.r, uAdvW) + b1.r; p = a1.g + b1.g; pc = a2.rgb + vec3(b1.b, b1.a, b2.x);
+  }
+  w = min(w, uWcap);
+  p = min(p, max(uPcap - c1.b, 0.0));
+  pc = min(pc, max(vec3(uPcap) - c3.rgb, vec3(0.0)));
+
+  // drying: constant loss plus a term proportional to the free water film
+  float mf = max(w - th, 0.0);
+  w = max(w - (uEvap0 + uEvap1 * mf), 0.0);
+  mf = max(w - th, 0.0);
+  float dry = 1.0 - smoothstep(0.0, uMdep, mf);
+  float rate = uDepBase + uDepDry * dry * dry;
+  float dep = 1.0 - exp(-rate), depC = 1.0 - exp(-rate * uColorDep);
+  float f = c1.b + p * dep; p *= 1.0 - dep;
+  vec3 fc = c3.rgb + pc * depC; pc *= 1.0 - depC;
+  o1 = vec4(w, max(p, 0.0), max(f, 0.0), 0.0);
+  o2 = vec4(max(pc, vec3(0.0)), 0.0);
+  o3 = vec4(max(fc, vec3(0.0)), 0.0);
+}`;
+
+  // ---------------------------------------------------------------- velocity field
+  SH.fsAdvectV = HEAD + BILERP + String.raw`
+uniform sampler2D uV; uniform vec2 uSize; uniform float uDamp; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec2 v = texelFetch(uV, ip, 0).xy;
+  vec2 nv = clamp(bilerp(uV, gl_FragCoord.xy - v).xy * uDamp, vec2(-8.0), vec2(8.0));
+  if (ip.x <= 0 || ip.y <= 0 || ip.x >= int(uSize.x) - 1 || ip.y >= int(uSize.y) - 1) nv = vec2(0.0);
+  o = vec4(nv, 0.0, 1.0);
+}`;
+
+  SH.fsCurl = HEAD + String.raw`
+uniform sampler2D uV; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  float L = texelFetch(uV, ip - ivec2(1, 0), 0).y, R = texelFetch(uV, ip + ivec2(1, 0), 0).y;
+  float D = texelFetch(uV, ip - ivec2(0, 1), 0).x, U = texelFetch(uV, ip + ivec2(0, 1), 0).x;
+  o = vec4(0.5 * ((R - L) - (U - D)), 0.0, 0.0, 1.0);
+}`;
+
+  SH.fsVort = HEAD + String.raw`
+uniform sampler2D uV, uC; uniform float uVort; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  float cL = abs(texelFetch(uC, ip - ivec2(1, 0), 0).x), cR = abs(texelFetch(uC, ip + ivec2(1, 0), 0).x);
+  float cD = abs(texelFetch(uC, ip - ivec2(0, 1), 0).x), cU = abs(texelFetch(uC, ip + ivec2(0, 1), 0).x);
+  vec2 g = 0.5 * vec2(cR - cL, cU - cD);
+  g /= (length(g) + 1e-5);
+  float c = texelFetch(uC, ip, 0).x;
+  vec2 v = texelFetch(uV, ip, 0).xy + uVort * vec2(g.y, -g.x) * c;
+  o = vec4(clamp(v, vec2(-8.0), vec2(8.0)), 0.0, 1.0);
+}`;
+
+  SH.fsDiv = HEAD + String.raw`
+uniform sampler2D uV; uniform vec2 uSize; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy); ivec2 mx = ivec2(uSize) - 1;
+  vec2 L = ip.x > 0 ? texelFetch(uV, ip - ivec2(1, 0), 0).xy : vec2(0.0);
+  vec2 R = ip.x < mx.x ? texelFetch(uV, ip + ivec2(1, 0), 0).xy : vec2(0.0);
+  vec2 D = ip.y > 0 ? texelFetch(uV, ip - ivec2(0, 1), 0).xy : vec2(0.0);
+  vec2 U = ip.y < mx.y ? texelFetch(uV, ip + ivec2(0, 1), 0).xy : vec2(0.0);
+  o = vec4(0.5 * (R.x - L.x + U.y - D.y), 0.0, 0.0, 1.0);
+}`;
+
+  SH.fsJacobi = HEAD + String.raw`
+uniform sampler2D uP, uDiv; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  float L = texelFetch(uP, ip - ivec2(1, 0), 0).x, R = texelFetch(uP, ip + ivec2(1, 0), 0).x;
+  float D = texelFetch(uP, ip - ivec2(0, 1), 0).x, U = texelFetch(uP, ip + ivec2(0, 1), 0).x;
+  float d = texelFetch(uDiv, ip, 0).x;
+  o = vec4((L + R + D + U - d) * 0.25, 0.0, 0.0, 1.0);
+}`;
+
+  SH.fsGradSub = HEAD + String.raw`
+uniform sampler2D uV, uP; uniform vec2 uSize; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  float L = texelFetch(uP, ip - ivec2(1, 0), 0).x, R = texelFetch(uP, ip + ivec2(1, 0), 0).x;
+  float D = texelFetch(uP, ip - ivec2(0, 1), 0).x, U = texelFetch(uP, ip + ivec2(0, 1), 0).x;
+  vec2 v = texelFetch(uV, ip, 0).xy - 0.5 * vec2(R - L, U - D);
+  // Collocated central-difference projection leaves a checkerboard null space that is amplified ~12.5% per
+  // pass; a five-point average annihilates that mode (and adds a little physical viscosity for the porous paper).
+  vec2 nb = texelFetch(uV, ip - ivec2(1, 0), 0).xy + texelFetch(uV, ip + ivec2(1, 0), 0).xy + texelFetch(uV, ip - ivec2(0, 1), 0).xy + texelFetch(uV, ip + ivec2(0, 1), 0).xy;
+  v = 0.5 * v + 0.125 * nb;
+  if (ip.x <= 0 || ip.y <= 0 || ip.x >= int(uSize.x) - 1 || ip.y >= int(uSize.y) - 1) v = vec2(0.0);
+  o = vec4(v, 0.0, 1.0);
+}`;
+
+  // local force blob (fish) - additive blend into velocity
+  SH.vsForce = String.raw`#version 300 es
+in vec2 aPos; uniform vec4 uBox; uniform vec2 uSize; out vec2 vP;
+void main(){ vP = mix(uBox.xy, uBox.zw, aPos); gl_Position = vec4(vP / uSize * 2.0 - 1.0, 0.0, 1.0); }`;
+  SH.fsForce = HEAD + String.raw`
+in vec2 vP; uniform vec2 uC; uniform float uR; uniform vec2 uF; out vec4 o;
+void main(){ vec2 d = (vP - uC) / uR; float g = exp(-dot(d, d) * 2.2); o = vec4(uF * g, 0.0, 0.0); }`;
+
+  // wind: gusting directional push plus curl-noise turbulence, only where the paper is wet
+  SH.fsWind = HEAD + NOISE + String.raw`
+uniform sampler2D uV, uS1, uPaper; uniform vec2 uSize, uTexel, uWindDir;
+uniform float uWindStr, uTime, uTheta; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec2 p = gl_FragCoord.xy;
+  float ab = texture(uPaper, p * uTexel).r;
+  float m = max(texelFetch(uS1, ip, 0).r - uTheta * (0.6 + 0.8 * (1.0 - ab)), 0.0);
+  float gate = smoothstep(0.0, 0.10, m);
+  vec2 q = p / uSize.y;
+  float gust = 0.3 + 0.7 * vnoise(q * 4.5 + vec2(uTime * 0.21, uTime * 0.13));
+  float h = 0.012;
+  vec2 nq = q * 5.5 + vec2(uTime * 0.07, -uTime * 0.05);
+  float nU = vnoise(nq + vec2(0.0, h)), nD = vnoise(nq - vec2(0.0, h));
+  float nR = vnoise(nq + vec2(h, 0.0)), nL = vnoise(nq - vec2(h, 0.0));
+  vec2 turb = vec2(nU - nD, -(nR - nL)) / (2.0 * h) * 0.035;
+  vec2 f = (uWindDir * gust + turb) * uWindStr * gate;
+  vec2 v = texelFetch(uV, ip, 0).xy + f;
+  o = vec4(clamp(v, vec2(-8.0), vec2(8.0)), 0.0, 1.0);
+}`;
+})(window);
+
+</script>
+<script>
+/* ---- js/shaders-render.js ---- */
+(function (global) {
+  'use strict';
+  const SH = global.InkShaders;
+  const HEAD = SH._HEAD, BILERP = SH._BILERP;
+
+  // ---------------------------------------------------------------- utility passes
+  SH.fsCopy3 = HEAD + BILERP + String.raw`
+uniform sampler2D uS1, uS2, uS3; uniform float uScale;
+layout(location=0) out vec4 o1; layout(location=1) out vec4 o2; layout(location=2) out vec4 o3;
+void main(){
+  vec2 pos = gl_FragCoord.xy * uScale;
+  o1 = bilerp(uS1, pos); o2 = bilerp(uS2, pos); o3 = bilerp(uS3, pos);
+}`;
+
+  SH.fsProbe = HEAD + String.raw`
+uniform sampler2D uS1; uniform vec2 uSize; uniform float uTheta; out vec4 o;
+void main(){
+  vec2 blk = uSize / 16.0;
+  vec2 base = floor(gl_FragCoord.xy - 0.5) * blk;
+  float mx = 0.0, sum = 0.0;
+  for (int j = 0; j < 6; j++) for (int i = 0; i < 6; i++) {
+    ivec2 q = ivec2(base + (vec2(float(i), float(j)) + 0.5) / 6.0 * blk);
+    float w = texelFetch(uS1, q, 0).r;
+    float m = max(w - uTheta, 0.0);
+    mx = max(mx, m); sum += m;
+  }
+  o = vec4(clamp(mx * 8.0, 0.0, 1.0), clamp(sum / 36.0 * 8.0, 0.0, 1.0), 0.0, 1.0);
+}`;
+
+  // ---------------------------------------------------------------- final composite
+  SH.fsRender = HEAD + BILERP + String.raw`
+in vec2 vUv; out vec4 frag;
+uniform sampler2D uS1, uS2, uS3, uPaper, uSeal, uV;
+uniform vec2 uPaperPx, uSimSize;
+uniform vec3 uPaperBase, uGoldCol;
+uniform float uTheta, uKBlack, uKColor, uWetDark, uFiberTone, uMottle, uGrainTone, uRelief, uGold, uSealOn, uWipe, uRollW, uTime, uSheen, uDebug;
+void main(){
+  vec2 uv = vUv;
+  vec4 pap = texture(uPaper, uv);
+  vec2 px = 1.0 / uPaperPx;
+  float hx = texture(uPaper, uv + vec2(px.x, 0.0)).g - texture(uPaper, uv - vec2(px.x, 0.0)).g;
+  float hy = texture(uPaper, uv + vec2(0.0, px.y)).g - texture(uPaper, uv - vec2(0.0, px.y)).g;
+  float relief = 1.0 + (hx + hy) * uRelief;
+  vec3 base = uPaperBase;
+  base *= 1.0 + (pap.g - 0.5) * uFiberTone + (pap.r - 0.5) * uMottle + (pap.b - 0.5) * uGrainTone;
+  base *= relief;
+
+  vec2 pos = uv * uSimSize;
+  vec4 s1 = bilerp(uS1, pos), s2 = bilerp(uS2, pos), s3 = bilerp(uS3, pos);
+  float black = s1.g + s1.b;
+  vec3 col = s2.rgb + s3.rgb;
+  float th = uTheta * (0.6 + 0.8 * (1.0 - pap.r));
+  float m = max(s1.r - th, 0.0);
+  float wet = smoothstep(0.0, 0.22, m);
+
+  float fiberMod = 0.80 + 0.40 * pap.g;
+  vec3 absorb = vec3(1.03, 1.0, 0.94) * black * uKBlack * fiberMod + col * uKColor * (0.62 + 0.76 * pap.b);
+  vec3 c = base * exp(-absorb);
+
+  // wet paper: a touch darker and cooler, with a faint sheen on the fibres
+  c *= 1.0 - uWetDark * wet;
+  c += vec3(0.9, 0.95, 1.0) * wet * uSheen * pow(pap.g, 3.0) * (0.6 + 0.4 * relief);
+
+  // gold leaf flecks
+  float g = pap.a * uGold;
+  float glint = 0.72 + 0.5 * pap.b + 0.25 * sin(uTime * 0.6 + pap.r * 40.0);
+  vec3 gold = uGoldCol * glint;
+  float cover = clamp(black * 1.2 + dot(col, vec3(0.5)), 0.0, 1.0);
+  c = mix(c, mix(gold, c, 0.45 * cover), g);
+
+  // seal paste
+  vec4 sl = texture(uSeal, uv);
+  c = mix(c, sl.rgb * (0.90 + 0.2 * pap.b), sl.a * uSealOn);
+
+  // scroll change-paper wipe
+  if (uWipe > 0.0) {
+    float fresh = smoothstep(uWipe - 0.0015, uWipe + 0.0015, uv.x);
+    c = mix(c, base, fresh);
+    float d = (uv.x - uWipe) / uRollW;
+    float sh = exp(-pow((d + 1.9) * 1.5, 2.0)) * 0.30 + exp(-pow((d - 1.5) * 1.6, 2.0)) * 0.20;
+    c *= 1.0 - sh * (1.0 - step(1.2, uWipe));
+    if (abs(d) < 1.0) {
+      float cyl = sqrt(max(1.0 - d * d, 0.0));
+      float lam = 0.50 + 0.50 * pow(max(0.0, cyl * 0.8 - d * 0.6), 1.4);
+      vec3 roll = vec3(0.93, 0.90, 0.83) * lam * (0.96 + 0.08 * pap.b);
+      roll *= 1.0 - 0.25 * smoothstep(0.75, 1.0, abs(d));
+      c = mix(c, roll, smoothstep(1.0, 0.92, abs(d)));
+    }
+  }
+  if (uDebug > 0.5) {
+    // physics view: wet = indigo, mobile pigment = vermilion, fixed pigment = ink grey
+    vec3 dbg = base * 0.92;
+    float mob = clamp(s1.g * 1.6, 0.0, 1.0);
+    float fix = clamp(s1.b * 1.6, 0.0, 1.0);
+    dbg = mix(dbg, vec3(0.16, 0.30, 0.52), wet * 0.55);
+    dbg = mix(dbg, vec3(0.20, 0.20, 0.20), fix * 0.85);
+    dbg = mix(dbg, vec3(0.82, 0.22, 0.16), mob * 0.9);
+    c = dbg;
+  } else if (uDebug > 1.5 && uDebug < 2.5) {
+    c = vec3(clamp(s1.r * 0.6, 0.0, 1.0)) * 0.5 + vec3(s1.g, 0.0, s1.b) * 0.5;
+  } else if (uDebug > 2.5) {
+    vec2 vv = texelFetch(uV, ivec2(pos), 0).xy;
+    c = vec3(0.5 + vv.x * 0.25, 0.5 + vv.y * 0.25, 0.5);
+  }
+  frag = vec4(c, 1.0);
+}`;
+})(window);
+
+</script>
+<script>
+/* ---- js/paper.js ---- */
+(function (global) {
+  'use strict';
+  const U = global.InkUtil;
+
+  // Paper presets. Physics: theta = bound-water capacity, D0 = capillary diffusivity,
+  // evap0/evap1 = drying per step (constant + proportional to the free film), mref = film thickness for full mobility,
+  // depBase/depDry = fixation rates, mdep = wetness below which pigment sets.
+  const PAPERS = {
+    sheng: {
+      key: 'sheng', name: '生宣', hint: '高洇染 · 墨韵淋漓',
+      base: [0.957, 0.936, 0.889], fiberTone: 0.055, mottle: 0.045, grainTone: 0.026, relief: 0.9, gold: 0, sheen: 0.05,
+      seed: 20261, fiber: 1.0, laid: 1.0,
+      theta: 0.030, D0: 0.185, evap0: 0.00025, evap1: 0.0028, mref: 0.30, depBase: 0.0025, depDry: 0.20, mdep: 0.030, colorDep: 1.25,
+    },
+    ban: {
+      key: 'ban', name: '半熟宣', hint: '均衡 · 骨肉停匀',
+      base: [0.963, 0.947, 0.906], fiberTone: 0.040, mottle: 0.030, grainTone: 0.020, relief: 0.7, gold: 0, sheen: 0.04,
+      seed: 77123, fiber: 0.7, laid: 0.8,
+      theta: 0.042, D0: 0.090, evap0: 0.0004, evap1: 0.0035, mref: 0.30, depBase: 0.0060, depDry: 0.30, mdep: 0.060, colorDep: 1.6,
+    },
+    sajin: {
+      key: 'sajin', name: '洒金笺', hint: '暖黄 · 微金箔',
+      base: [0.905, 0.812, 0.628], fiberTone: 0.045, mottle: 0.055, grainTone: 0.026, relief: 0.85, gold: 1, sheen: 0.04,
+      seed: 51047, fiber: 0.85, laid: 0.6,
+      theta: 0.048, D0: 0.065, evap0: 0.0004, evap1: 0.0040, mref: 0.30, depBase: 0.0075, depDry: 0.34, mdep: 0.070, colorDep: 1.8,
+    },
+  };
+  const GOLD_COL = [0.86, 0.66, 0.30];
+
+  // Procedural xuan paper. Returns RGBA bytes: R = absorbency, G = fibre/height, B = grain, A = gold leaf mask.
+  function generatePaper(type, wCss, hCss, density) {
+    const t0 = performance.now();
+    let W = Math.max(64, Math.round(wCss * density)), H = Math.max(64, Math.round(hCss * density));
+    const cap = 2400;
+    if (Math.max(W, H) > cap) { const s = cap / Math.max(W, H); W = Math.round(W * s); H = Math.round(H * s); }
+    const d = W / wCss;                       // effective texels per css px
+    const rnd = U.mulberry32(type.seed);
+    const noise = U.makeNoise2D(type.seed ^ 0x9e3779b9);
+
+    // ---- fibre / height layer (grey)
+    const fc = document.createElement('canvas'); fc.width = W; fc.height = H;
+    const g = fc.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, W, H);
+    // formation clouds
+    const nCloud = Math.round(W * H / 42000);
+    for (let i = 0; i < nCloud; i++) {
+      const x = rnd() * W, y = rnd() * H, r = (50 + rnd() * 220) * d;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      const light = rnd() < 0.5;
+      const al = 0.012 + rnd() * 0.03;
+      gr.addColorStop(0, light ? 'rgba(255,255,255,' + al + ')' : 'rgba(0,0,0,' + al + ')');
+      gr.addColorStop(1, light ? 'rgba(255,255,255,0)' : 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // laid lines: fine horizontal ribs from the bamboo screen mould + faint chain lines
+    if (type.laid > 0) {
+      const step = 5.2 * d;
+      g.lineWidth = Math.max(0.6, 0.7 * d);
+      for (let y = rnd() * step; y < H; y += step) {
+        const al = (0.016 + rnd() * 0.014) * type.laid;
+        g.strokeStyle = 'rgba(255,255,255,' + al + ')';
+        g.beginPath(); g.moveTo(0, y);
+        for (let x = 0; x <= W; x += 64 * d) g.lineTo(x, y + Math.sin(x * 0.013 + y) * 0.6 * d);
+        g.stroke();
+        g.strokeStyle = 'rgba(0,0,0,' + al * 0.6 + ')';
+        g.beginPath(); g.moveTo(0, y + step * 0.5);
+        for (let x = 0; x <= W; x += 64 * d) g.lineTo(x, y + step * 0.5 + Math.sin(x * 0.013 + y) * 0.6 * d);
+        g.stroke();
+      }
+      g.lineWidth = Math.max(0.8, 1.0 * d);
+      for (let x = rnd() * 90 * d; x < W; x += (82 + rnd() * 10) * d) {
+        g.strokeStyle = 'rgba(0,0,0,' + (0.018 * type.laid) + ')';
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (rnd() - 0.5) * 2 * d, H); g.stroke();
+      }
+    }
+    // fibres
+    g.lineCap = 'round';
+    const nFib = Math.round(W * H / 72 * type.fiber);
+    for (let i = 0; i < nFib; i++) {
+      const long = rnd() < 0.007;
+      const x = rnd() * W, y = rnd() * H;
+      const len = long ? (80 + rnd() * 220) * d : (7 + rnd() * rnd() * 62) * d;
+      const ang = rnd() * Math.PI;
+      const bend = (rnd() - 0.5) * len * 0.5;
+      const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+      const cx = (x + x2) / 2 - Math.sin(ang) * bend, cy = (y + y2) / 2 + Math.cos(ang) * bend;
+      const light = rnd() < 0.8;
+      const al = long ? 0.05 + rnd() * 0.08 : 0.012 + rnd() * 0.05;
+      g.strokeStyle = light ? 'rgba(255,255,255,' + al + ')' : 'rgba(0,0,0,' + al * 0.55 + ')';
+      g.lineWidth = (long ? 0.8 + rnd() * 0.9 : 0.3 + rnd() * 0.6) * d;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(cx, cy, x2, y2); g.stroke();
+    }
+    const fd = g.getImageData(0, 0, W, H).data;
+
+    // ---- gold leaf layer
+    let gd = null;
+    if (type.gold > 0) {
+      const gc = document.createElement('canvas'); gc.width = W; gc.height = H;
+      const q = gc.getContext('2d', { willReadFrequently: true });
+      const nFlake = Math.round(W * H / 5200);
+      for (let i = 0; i < nFlake; i++) {
+        const big = rnd() < 0.10;
+        const x = rnd() * W, y = rnd() * H;
+        const r = (big ? 5 + rnd() * 8 : 1.4 + rnd() * 3.6) * d;
+        const n = 5 + Math.floor(rnd() * 4);
+        const rot = rnd() * 6.283;
+        q.fillStyle = 'rgba(255,255,255,' + (0.72 + rnd() * 0.28) + ')';
+        q.beginPath();
+        for (let k = 0; k < n; k++) {
+          const a2 = rot + k / n * 6.283 + (rnd() - 0.5) * 0.5;
+          const rr = r * (0.55 + rnd() * 0.6);
+          const px = x + Math.cos(a2) * rr, py = y + Math.sin(a2) * rr * (0.6 + rnd() * 0.4);
+          if (k === 0) q.moveTo(px, py); else q.lineTo(px, py);
+        }
+        q.closePath(); q.fill();
+      }
+      const nDust = Math.round(W * H / 1500);
+      for (let i = 0; i < nDust; i++) {
+        q.fillStyle = 'rgba(255,255,255,' + (0.35 + rnd() * 0.5) + ')';
+        q.beginPath(); q.arc(rnd() * W, rnd() * H, (0.3 + rnd() * 0.9) * d, 0, 6.283); q.fill();
+      }
+      gd = q.getImageData(0, 0, W, H).data;
+    }
+
+    // ---- combine
+    const out = new Uint8Array(W * H * 4);
+    let seed = 0x2545f491;
+    const f1 = 1 / (2.3 * d), f2 = 1 / (7.0 * d), f3 = 1 / (23.0 * d), f4 = 1 / (85.0 * d);
+    let prevGrain = 0.5;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const fib = fd[i] / 255;
+        const n = 0.40 * noise(x * f1, y * f1) + 0.28 * noise(x * f2 + 31.7, y * f2 + 11.3)
+                + 0.20 * noise(x * f3 + 77.1, y * f3 + 53.9) + 0.12 * noise(x * f4 + 13.3, y * f4 + 91.7);
+        let ab = 0.5 + (n - 0.5) * 1.9 + (fib - 0.5) * 0.9;
+        ab = ab < 0 ? 0 : ab > 1 ? 1 : ab;
+        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+        const r1 = ((seed >>> 0) % 65536) / 65536;
+        const grain = 0.6 * r1 + 0.4 * prevGrain; prevGrain = r1;
+        out[i] = (ab * 255) | 0;
+        out[i + 1] = fd[i];
+        out[i + 2] = (grain * 255) | 0;
+        out[i + 3] = gd ? gd[i + 3] : 0;
+      }
+    }
+    return { data: out, W, H, density: d, ms: performance.now() - t0 };
+  }
+
+  global.InkPaper = { PAPERS, GOLD_COL, generatePaper };
+})(window);
+
+</script>
+<script>
+/* ---- js/sim.js ---- */
+(function (global) {
+  'use strict';
+  const { Program, tex2D, fbo, VS_FULL } = global.InkGL;
+  const SH = global.InkShaders;
+
+  const QUALITY = [
+    { scale: 1.00, jacobi: 20, cap: 2 },
+    { scale: 0.80, jacobi: 16, cap: 2 },
+    { scale: 0.64, jacobi: 12, cap: 2 },
+    { scale: 0.50, jacobi: 10, cap: 1 },
+    { scale: 0.40, jacobi: 8, cap: 1 },
+  ];
+  const ZERO4 = new Float32Array([0, 0, 0, 0]);
+  // stamp buffer #2 is cleared to (0, -1, -1, 0): colour B = 0, encoded velocity = -1 (decodes to 0 under MAX blending)
+  const NEG4 = new Float32Array([0, -1, -1, 0]);
+
+  class InkSim {
+    constructor(canvas) {
+      this.canvas = canvas;
+      const gl = canvas.getContext('webgl2', {
+        alpha: false, antialias: false, depth: false, stencil: false,
+        premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance',
+      });
+      if (!gl) throw new Error('NO_WEBGL2');
+      this.gl = gl;
+      const cbf = gl.getExtension('EXT_color_buffer_float');
+      const cbhf = gl.getExtension('EXT_color_buffer_half_float');
+      if (!cbf && !cbhf) throw new Error('NO_FLOAT_TARGET');
+      this.f32 = !!cbf;
+      this.fmtState = cbf ? { internal: gl.RGBA32F, type: gl.FLOAT } : { internal: gl.RGBA16F, type: gl.HALF_FLOAT };
+      this.fmt16 = { internal: gl.RGBA16F, type: gl.HALF_FLOAT };
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      this.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+
+      this.tri = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.tri);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      this.vaoTri = gl.createVertexArray();
+      gl.bindVertexArray(this.vaoTri);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      this.quad = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+      this.vaoQuad = gl.createVertexArray();
+      gl.bindVertexArray(this.vaoQuad);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+
+      const mk = (fs, label) => new Program(gl, VS_FULL, fs, label);
+      this.pStamp = new Program(gl, SH.vsStamp, SH.fsStamp, 'stamp');
+      this.pCap = mk(SH.fsCapillary, 'capillary');
+      this.pStep = mk(SH.fsStep, 'step');
+      this.pAdvectV = mk(SH.fsAdvectV, 'advectV');
+      this.pCurl = mk(SH.fsCurl, 'curl');
+      this.pVort = mk(SH.fsVort, 'vort');
+      this.pDiv = mk(SH.fsDiv, 'div');
+      this.pJacobi = mk(SH.fsJacobi, 'jacobi');
+      this.pGradSub = mk(SH.fsGradSub, 'gradSub');
+      this.pForce = new Program(gl, SH.vsForce, SH.fsForce, 'force');
+      this.pWind = mk(SH.fsWind, 'wind');
+      this.pCopy3 = mk(SH.fsCopy3, 'copy3');
+      this.pProbe = mk(SH.fsProbe, 'probe');
+      this.pRender = mk(SH.fsRender, 'render');
+
+      // tunables
+      this.params = {
+        kBlack: 3.3, kColor: 1.0, wetDark: 0.045, velDamp: 0.972, vort: 0.03, drag: 0.40, adv: 1.0, advW: 1.0, dragK: 1.8,
+        velGate: 0.20, wcap: 1.6, pcap: 2.2, simMax: 1536,
+      };
+      this.wind = { on: false, dx: 1, dy: 0, str: 0 };
+      this.time = 0;
+      this.stampQueue = [];
+      this.forces = [];
+      this.wipe = 0;
+      this.sealOn = 0;
+      this.paper = null; this.paperTex = null; this.paperPx = [1, 1];
+      this.level = 0;
+      this.undoStack = []; this.redoStack = []; this.maxSnap = 8;
+      this.snapPool = [];
+      this.simW = 0; this.simH = 0; this.sa = 0; this.va = 0;
+      this.cssW = 0; this.cssH = 0; this.dpr = 1;
+      this.probeFbo = null;
+      this._probeBuf = new Uint8Array(16 * 16 * 4);
+      this._buildProbe();
+    }
+
+    _buildProbe() {
+      const gl = this.gl;
+      const t = tex2D(gl, 16, 16, { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, filter: gl.NEAREST });
+      this.probeTex = t; this.probeFbo = fbo(gl, [t]);
+    }
+
+    _tex(w, h, fmt, filter) {
+      return tex2D(this.gl, w, h, { internal: fmt.internal, format: this.gl.RGBA, type: fmt.type, filter: filter || this.gl.NEAREST });
+    }
+    _mkState(w, h, fmt) {
+      const gl = this.gl;
+      const t1 = this._tex(w, h, fmt), t2 = this._tex(w, h, fmt), t3 = this._tex(w, h, fmt);
+      return { t1, t2, t3, fbo: fbo(gl, [t1, t2, t3]), w, h };
+    }
+    _mk1(w, h, fmt, filter) {
+      const gl = this.gl;
+      const t = this._tex(w, h, fmt, filter);
+      return { t, fbo: fbo(gl, [t]), w, h };
+    }
+    _freeState(s) {
+      const gl = this.gl;
+      gl.deleteTexture(s.t1); gl.deleteTexture(s.t2); gl.deleteTexture(s.t3); gl.deleteFramebuffer(s.fbo);
+    }
+    _free1(s) { const gl = this.gl; gl.deleteTexture(s.t); gl.deleteFramebuffer(s.fbo); }
+
+    _alloc(w, h, keep) {
+      const gl = this.gl;
+      const old = this.S;
+      this.S = [this._mkState(w, h, this.fmtState), this._mkState(w, h, this.fmtState)];
+      this.sa = 0;
+      if (keep && old) {
+        const src = old[this.sa];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.S[0].fbo);
+        gl.viewport(0, 0, w, h);
+        const p = this.pCopy3.use();
+        p.t('uS1', 0, src.t1).t('uS2', 1, src.t2).t('uS3', 2, src.t3).f('uScale', src.w / w);
+        gl.bindVertexArray(this.vaoTri); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        this._zeroState(this.S[1]);
+      } else {
+        this._zeroState(this.S[0]); this._zeroState(this.S[1]);
+      }
+      if (old) { this._freeState(old[0]); this._freeState(old[1]); }
+      if (this.V) { this._free1(this.V[0]); this._free1(this.V[1]); this._free1(this.curl); this._free1(this.div); this._free1(this.Pr[0]); this._free1(this.Pr[1]); }
+      if (this.ST) { gl.deleteTexture(this.ST.t1); gl.deleteTexture(this.ST.t2); gl.deleteFramebuffer(this.ST.fbo); }
+      this.V = [this._mk1(w, h, this.fmt16), this._mk1(w, h, this.fmt16)];
+      this.curl = this._mk1(w, h, this.fmt16); this.div = this._mk1(w, h, this.fmt16);
+      this.Pr = [this._mk1(w, h, this.fmt16), this._mk1(w, h, this.fmt16)];
+      const st1 = this._tex(w, h, this.fmt16), st2 = this._tex(w, h, this.fmt16);
+      this.ST = { t1: st1, t2: st2, fbo: fbo(gl, [st1, st2]) };
+      this.va = 0;
+      this._zeroVel();
+      this.simW = w; this.simH = h;
+      // history snapshots live at the simulation resolution: resample them so undo survives a resize / quality change
+      const resizeSnap = s => { const n = this._mkState(w, h, this.fmt16); this._copyState(s, n, s.w / w); n.meta = s.meta; this._freeState(s); return n; };
+      this.undoStack = this.undoStack.map(resizeSnap);
+      this.redoStack = this.redoStack.map(resizeSnap);
+      for (const s of this.snapPool) this._freeState(s);
+      this.snapPool.length = 0;
+      // snapshot memory budget (~260 MB)
+      const per = w * h * 3 * 8;
+      this.maxSnap = Math.max(3, Math.min(16, Math.floor(260e6 / per)));
+      while (this.snapPool.length + this.undoStack.length + this.redoStack.length > this.maxSnap) {
+        if (this.redoStack.length) this._freeSnap(this.redoStack.pop());
+        else if (this.undoStack.length) this._freeSnap(this.undoStack.shift());
+        else this._freeSnap(this.snapPool.pop());
+      }
+    }
+
+    _zeroState(s) {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, s.fbo);
+      for (let i = 0; i < 3; i++) gl.clearBufferfv(gl.COLOR, i, ZERO4);
+    }
+    _zeroVel() {
+      const gl = this.gl;
+      for (const v of [this.V[0], this.V[1], this.curl, this.div, this.Pr[0], this.Pr[1]]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, v.fbo); gl.clearBufferfv(gl.COLOR, 0, ZERO4);
+      }
+    }
+
+    // ------------------------------------------------------------------ sizing / paper
+    resize(cssW, cssH, dpr) {
+      const gl = this.gl;
+      this.cssW = cssW; this.cssH = cssH; this.dpr = dpr;
+      const cw = Math.max(2, Math.round(cssW * dpr)), ch = Math.max(2, Math.round(cssH * dpr));
+      if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
+      const q = QUALITY[this.level];
+      const base = Math.min(1, this.params.simMax / Math.max(cw, ch));
+      const w = Math.max(48, Math.round(cw * base * q.scale)), h = Math.max(48, Math.round(ch * base * q.scale));
+      if (w !== this.simW || h !== this.simH) this._alloc(w, h, true);
+    }
+    setQuality(level) {
+      level = Math.max(0, Math.min(QUALITY.length - 1, level));
+      if (level === this.level) return;
+      this.level = level;
+      this.resize(this.cssW, this.cssH, this.dpr);
+    }
+    setPaper(type, cssW, cssH, density) {
+      const gl = this.gl;
+      const gen = global.InkPaper.generatePaper(type, cssW, cssH, density || 1.5);
+      if (this.paperTex) gl.deleteTexture(this.paperTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      this.paperTex = tex2D(gl, gen.W, gen.H, { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: gen.data, filter: gl.LINEAR });
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      this.paperPx = [gen.W, gen.H];
+      this.paper = type;
+      return gen;
+    }
+    setSealTexture(source) {
+      const gl = this.gl;
+      const w = this.canvas.width, h = this.canvas.height;
+      if (!this.sealTex || this.sealW !== w || this.sealH !== h) {
+        if (this.sealTex) gl.deleteTexture(this.sealTex);
+        this.sealTex = tex2D(gl, w, h, { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, filter: gl.LINEAR });
+        this.sealW = w; this.sealH = h;
+      }
+      if (source) {
+        gl.bindTexture(gl.TEXTURE_2D, this.sealTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      }
+    }
+    clear() { this._zeroState(this.S[this.sa]); this._zeroState(this.S[1 - this.sa]); this._zeroVel(); }
+
+    // ------------------------------------------------------------------ inputs
+    addStamp(s) { this.stampQueue.push(s); }
+    addForce(x, y, r, fx, fy) { this.forces.push({ x, y, r, fx, fy }); }
+
+    // Render queued brush segments into the stamp buffer with MAX blending.
+    _renderStamps() {
+      const gl = this.gl, W = this.simW, H = this.simH;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.ST.fbo);
+      gl.viewport(0, 0, W, H);
+      gl.disable(gl.BLEND);
+      gl.clearBufferfv(gl.COLOR, 0, ZERO4);
+      gl.clearBufferfv(gl.COLOR, 1, NEG4);
+      if (this.stampQueue.length) {
+        gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
+        const p = this.pStamp.use();
+        p.f('uSize', W, H).t('uPaper', 0, this.paperTex);
+        gl.bindVertexArray(this.vaoQuad);
+        for (const s of this.stampQueue) {
+          const r = s.r + 1.5;
+          const x0 = Math.min(s.ax, s.bx) - r, x1 = Math.max(s.ax, s.bx) + r;
+          const y0 = Math.min(s.ay, s.by) - r, y1 = Math.max(s.ay, s.by) + r;
+          if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) continue;
+          p.f('uBox', x0, y0, x1, y1).f('uA', s.ax, s.ay).f('uB', s.bx, s.by).f('uVel', s.vx, s.vy);
+          p.f('uR', s.r).f('uLen', s.len).f('uS0', s.s0).f('uCapStart', s.capStart ? 1 : 0).f('uCapEnd', s.capEnd ? 1 : 0);
+          p.f('uSoft', s.soft).f('uDry', s.dry).f('uSeed', s.seed).f('uBristle', s.bristle).f('uWater', s.water).f('uBlack', s.black).f('uTone', s.tone || 0);
+          p.f('uColor', s.cr, s.cg, s.cb);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+        this.stampQueue.length = 0;
+      }
+      gl.bindVertexArray(this.vaoTri);
+    }
+
+    // ------------------------------------------------------------------ simulation step
+    step() {
+      const gl = this.gl, W = this.simW, H = this.simH, P = this.params, paper = this.paper;
+      this.time += 1 / 60;
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE);
+      // 1) brush stamps -> stamp buffer (MAX blended)
+      this._renderStamps();
+      gl.viewport(0, 0, W, H);
+      // 2) velocity: forces, wind, advection, vorticity, projection
+      let a = this.va, b = 1 - a;
+      if (this.forces.length) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.V[a].fbo);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+        const p = this.pForce.use(); p.f('uSize', W, H);
+        gl.bindVertexArray(this.vaoQuad);
+        for (const f of this.forces) {
+          const r = f.r * 2.2;
+          p.f('uBox', f.x - r, f.y - r, f.x + r, f.y + r).f('uC', f.x, f.y).f('uR', f.r).f('uF', f.fx, f.fy);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        gl.disable(gl.BLEND);
+        this.forces.length = 0;
+      }
+      gl.bindVertexArray(this.vaoTri);
+      if (this.wind.on && this.wind.str > 0) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.V[b].fbo);
+        const p = this.pWind.use();
+        p.t('uV', 0, this.V[a].t).t('uS1', 1, this.S[this.sa].t1).t('uPaper', 2, this.paperTex);
+        p.f('uSize', W, H).f('uTexel', 1 / W, 1 / H).f('uWindDir', this.wind.dx, this.wind.dy).f('uWindStr', this.wind.str).f('uTime', this.time).f('uTheta', paper.theta);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        a = b; b = 1 - a;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.V[b].fbo);
+      let p = this.pAdvectV.use();
+      p.t('uV', 0, this.V[a].t).f('uSize', W, H).f('uDamp', P.velDamp);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      a = b; b = 1 - a;
+      if (P.vort > 0) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.curl.fbo);
+        p = this.pCurl.use(); p.t('uV', 0, this.V[a].t);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.V[b].fbo);
+        p = this.pVort.use(); p.t('uV', 0, this.V[a].t).t('uC', 1, this.curl.t).f('uVort', P.vort);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        a = b; b = 1 - a;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.div.fbo);
+      p = this.pDiv.use(); p.t('uV', 0, this.V[a].t).f('uSize', W, H);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.Pr[b].fbo); gl.clearBufferfv(gl.COLOR, 0, ZERO4);
+      p = this.pJacobi.use();
+      const iters = QUALITY[this.level].jacobi;
+      for (let i = 0; i < iters; i++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.Pr[b].fbo);
+        p.t('uP', 0, this.Pr[a].t).t('uDiv', 1, this.div.t);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        const t = a; a = b; b = t;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.V[b].fbo);
+      p = this.pGradSub.use(); p.t('uV', 0, this.V[a].t).t('uP', 1, this.Pr[a].t).f('uSize', W, H);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      a = b; b = 1 - a;
+      this.va = a;
+
+      // 3) ink: capillary sub-steps, then advection / deposit / drying / fixation
+      const capN = QUALITY[this.level].cap;
+      if (capN > 0) {
+        p = this.pCap.use();
+        p.f('uSize', W, H).f('uTexel', 1 / W, 1 / H).f('uTheta', paper.theta).f('uD0', paper.D0).f('uMref', paper.mref).f('uPcap', P.pcap);
+        for (let i = 0; i < capN; i++) {
+          const sa = this.sa, sb = 1 - sa;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.S[sb].fbo);
+          p.t('uS1', 0, this.S[sa].t1).t('uS2', 1, this.S[sa].t2).t('uS3', 2, this.S[sa].t3).t('uPaper', 3, this.paperTex);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          this.sa = sb;
+        }
+      }
+      const sa = this.sa, sb = 1 - sa;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.S[sb].fbo);
+      p = this.pStep.use();
+      p.t('uS1', 0, this.S[sa].t1).t('uS2', 1, this.S[sa].t2).t('uS3', 2, this.S[sa].t3).t('uV', 3, this.V[a].t)
+        .t('uST1', 4, this.ST.t1).t('uST2', 5, this.ST.t2).t('uPaper', 6, this.paperTex);
+      p.f('uSize', W, H).f('uTexel', 1 / W, 1 / H);
+      p.f('uTheta', paper.theta).f('uEvap0', paper.evap0).f('uEvap1', paper.evap1).f('uDepBase', paper.depBase).f('uDepDry', paper.depDry).f('uMdep', paper.mdep);
+      p.f('uVelGate', P.velGate).f('uWcap', P.wcap).f('uPcap', P.pcap).f('uColorDep', paper.colorDep).f('uDrag', P.drag).f('uAdv', P.adv).f('uAdvW', P.advW);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.sa = sb;
+    }
+
+    // ------------------------------------------------------------------ render
+    render(target, opts) {
+      const gl = this.gl, P = this.params, paper = this.paper;
+      opts = opts || {};
+      const w = target ? target.w : this.canvas.width, h = target ? target.h : this.canvas.height;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.BLEND);
+      const s = this.S[this.sa];
+      const p = this.pRender.use();
+      p.t('uS1', 0, s.t1).t('uS2', 1, s.t2).t('uS3', 2, s.t3).t('uPaper', 3, this.paperTex).t('uSeal', 4, this.sealTex || this.paperTex).t('uV', 5, this.V[this.va].t);
+      p.f('uPaperPx', this.paperPx[0], this.paperPx[1]).f('uSimSize', this.simW, this.simH);
+      p.f('uPaperBase', paper.base[0], paper.base[1], paper.base[2]).f('uGoldCol', 0.86, 0.66, 0.30);
+      p.f('uTheta', paper.theta).f('uKBlack', P.kBlack).f('uKColor', P.kColor).f('uWetDark', P.wetDark);
+      p.f('uFiberTone', paper.fiberTone).f('uMottle', paper.mottle).f('uGrainTone', paper.grainTone).f('uRelief', paper.relief);
+      p.f('uGold', paper.gold).f('uSheen', paper.sheen);
+      p.f('uSealOn', opts.seal === false ? 0 : this.sealOn).f('uWipe', opts.wipe === undefined ? this.wipe : opts.wipe);
+      p.f('uRollW', 26 / this.cssW).f('uTime', this.time).f('uDebug', opts.debug || 0);
+      gl.bindVertexArray(this.vaoTri);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // Render the composite into an RGBA8 target and read it back (bottom-up rows).
+    renderToPixels(w, h, opts) {
+      const gl = this.gl;
+      const t = tex2D(gl, w, h, { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, filter: gl.LINEAR });
+      const f = fbo(gl, [t]);
+      this.render({ fbo: f, w, h }, opts);
+      const buf = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(f); gl.deleteTexture(t);
+      return buf;
+    }
+
+    // 16x16 wetness map: returns Float32Array of max mobile water per cell (0..1 => m in 0..0.125)
+    probeWet() {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.probeFbo);
+      gl.viewport(0, 0, 16, 16);
+      const p = this.pProbe.use();
+      p.t('uS1', 0, this.S[this.sa].t1).f('uSize', this.simW, this.simH).f('uTheta', this.paper.theta);
+      gl.bindVertexArray(this.vaoTri);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.readPixels(0, 0, 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, this._probeBuf);
+      const out = new Float32Array(256);
+      let max = 0;
+      for (let i = 0; i < 256; i++) { const v = this._probeBuf[i * 4] / 255; out[i] = v; if (v > max) max = v; }
+      out.max = max;
+      return out;
+    }
+
+    // ------------------------------------------------------------------ undo / redo
+    _newSnap() {
+      if (this.snapPool.length) return this.snapPool.pop();
+      return this._mkState(this.simW, this.simH, this.fmt16);
+    }
+    _freeSnap(s) { this._freeState(s); }
+    _copyState(src, dst, scale) {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+      gl.viewport(0, 0, dst.w, dst.h);
+      gl.disable(gl.BLEND);
+      const p = this.pCopy3.use();
+      p.t('uS1', 0, src.t1).t('uS2', 1, src.t2).t('uS3', 2, src.t3).f('uScale', scale || 1);
+      gl.bindVertexArray(this.vaoTri);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    _trim() {
+      while (this.undoStack.length + this.redoStack.length > this.maxSnap) {
+        if (this.redoStack.length) this._freeSnap(this.redoStack.pop());
+        else this._freeSnap(this.undoStack.shift());
+      }
+    }
+    // Save the current state as an undo point. meta is returned by undo().
+    pushUndo(meta) {
+      for (const s of this.redoStack) this.snapPool.push(s);
+      this.redoStack.length = 0;
+      const snap = this._newSnap();
+      this._copyState(this.S[this.sa], snap, 1);
+      snap.meta = meta || {};
+      this.undoStack.push(snap);
+      this._trim();
+    }
+    discardLastUndo() {
+      const s = this.undoStack.pop();
+      if (s) this.snapPool.push(s);
+    }
+    canUndo() { return this.undoStack.length > 0; }
+    canRedo() { return this.redoStack.length > 0; }
+    // metaNow describes the state being left behind (it travels with the redo snapshot)
+    undo(metaNow) {
+      if (!this.undoStack.length) return null;
+      const snap = this.undoStack.pop();
+      const cur = this._newSnap();
+      this._copyState(this.S[this.sa], cur, 1);
+      cur.meta = metaNow || {};
+      this.redoStack.push(cur);
+      this._copyState(snap, this.S[this.sa], 1);
+      this._zeroVel();
+      const meta = snap.meta; snap.meta = null;
+      this.snapPool.push(snap);
+      return meta || {};
+    }
+    redo(metaNow) {
+      if (!this.redoStack.length) return null;
+      const snap = this.redoStack.pop();
+      const cur = this._newSnap();
+      this._copyState(this.S[this.sa], cur, 1);
+      cur.meta = metaNow || {};
+      this.undoStack.push(cur);
+      this._copyState(snap, this.S[this.sa], 1);
+      this._zeroVel();
+      const meta = snap.meta || {};
+      this.snapPool.push(snap);
+      return meta;
+    }
+  }
+
+  global.InkSim = InkSim;
+  global.InkSimQuality = QUALITY;
+})(window);
+
+</script>
+<script>
+/* ---- js/fallback.js ---- */
+(function (global) {
+  'use strict';
+
+  // Degraded mode for machines without WebGL2 float render targets: static ink on a 2D canvas.
+  // Same interface as InkSim for the parts the app uses; no fluid, no wetness.
+  class Ink2DFallback {
+    constructor(canvas) {
+      this.canvas = canvas; this.ctx = canvas.getContext('2d');
+      this.is2D = true; this.renderer = 'Canvas2D fallback';
+      this.stampQueue = []; this.forces = []; this.params = {}; this.wind = { on: false, dx: 1, dy: 0, str: 0 };
+      this.time = 0; this.wipe = 0; this.sealOn = 1; this.level = 0;
+      this.simW = 1; this.simH = 1; this.cssW = 1; this.cssH = 1; this.dpr = 1;
+      this.undoStack = []; this.redoStack = []; this.maxSnap = 6; this.paper = null; this.paperTex = null;
+      this.paperPx = [1, 1];
+    }
+    resize(cssW, cssH, dpr) {
+      this.cssW = cssW; this.cssH = cssH; this.dpr = dpr;
+      const w = Math.max(2, Math.round(cssW * dpr)), h = Math.max(2, Math.round(cssH * dpr));
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        const old = this.canvas.width > 2 ? this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height) : null;
+        const ow = this.canvas.width, oh = this.canvas.height;
+        this.canvas.width = w; this.canvas.height = h;
+        if (old) { const t = document.createElement('canvas'); t.width = ow; t.height = oh; t.getContext('2d').putImageData(old, 0, 0); this.ctx.drawImage(t, 0, 0, w, h); }
+      }
+      this.simW = w; this.simH = h;
+    }
+    setQuality() {}
+    setPaper(type) {
+      this.paper = type;
+      const g = this.ctx, w = this.canvas.width, h = this.canvas.height;
+      g.save(); g.globalCompositeOperation = 'destination-over';
+      g.fillStyle = 'rgb(' + type.base.map(v => Math.round(v * 255)).join(',') + ')';
+      g.fillRect(0, 0, w, h);
+      g.restore();
+    }
+    setSealTexture(source) {
+      if (!source) return;
+      if (!this.overlay) {
+        const o = this.overlay = document.createElement('canvas');
+        o.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none';
+        this.canvas.parentNode.insertBefore(o, this.canvas.nextSibling);
+      }
+      const o = this.overlay;
+      if (o.width !== source.width || o.height !== source.height) { o.width = source.width; o.height = source.height; }
+      const g = o.getContext('2d');
+      g.clearRect(0, 0, o.width, o.height); g.drawImage(source, 0, 0);
+    }
+    clear() { this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.setPaper(this.paper); }
+    addStamp(s) { this.stampQueue.push(s); }
+    addForce() {}
+    step() {
+      const g = this.ctx, d = this.dpr;
+      for (const s of this.stampQueue) {
+        const dens = s.black * 3.3 + (s.cr + s.cg + s.cb) * 0.5;
+        if (dens <= 0.002) continue;
+        g.save();
+        g.lineCap = 'round'; g.lineWidth = s.r * 2 / d;
+        const a = Math.min(0.92, 1 - Math.exp(-dens * 0.9));
+        if (s.cr + s.cg + s.cb > 0.001) {
+          const m = Math.max(s.cr, s.cg, s.cb) || 1;
+          g.strokeStyle = 'rgba(' + [Math.round(255 * Math.exp(-s.cr / m * 1.6)), Math.round(255 * Math.exp(-s.cg / m * 1.6)), Math.round(255 * Math.exp(-s.cb / m * 1.6))].join(',') + ',' + a + ')';
+        } else g.strokeStyle = 'rgba(28,27,26,' + a + ')';
+        g.beginPath(); g.moveTo(s.ax / d, (this.simH - s.ay) / d); g.lineTo(s.bx / d, (this.simH - s.by) / d); g.stroke();
+        g.restore();
+      }
+      this.stampQueue.length = 0; this.forces.length = 0; this.time += 1 / 60;
+    }
+    render() {}
+    renderToPixels(w, h) {
+      const t = document.createElement('canvas'); t.width = w; t.height = h;
+      const g = t.getContext('2d');
+      g.fillStyle = 'rgb(' + this.paper.base.map(v => Math.round(v * 255)).join(',') + ')'; g.fillRect(0, 0, w, h);
+      g.drawImage(this.canvas, 0, 0, w, h);
+      const src = g.getImageData(0, 0, w, h).data, out = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++) out.set(src.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+      return out;
+    }
+    probeWet() { const a = new Float32Array(256); a.max = 0; return a; }
+    _snap() { const c = document.createElement('canvas'); c.width = this.canvas.width; c.height = this.canvas.height; c.getContext('2d').drawImage(this.canvas, 0, 0); return c; }
+    pushUndo(meta) { this.redoStack.length = 0; this.undoStack.push({ c: this._snap(), meta: meta || {} }); if (this.undoStack.length > this.maxSnap) this.undoStack.shift(); }
+    discardLastUndo() { this.undoStack.pop(); }
+    canUndo() { return this.undoStack.length > 0; }
+    canRedo() { return this.redoStack.length > 0; }
+    _restore(c) { this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.ctx.drawImage(c, 0, 0); }
+    undo(metaNow) { const s = this.undoStack.pop(); if (!s) return null; this.redoStack.push({ c: this._snap(), meta: metaNow || {} }); this._restore(s.c); return s.meta; }
+    redo(metaNow) { const s = this.redoStack.pop(); if (!s) return null; this.undoStack.push({ c: this._snap(), meta: metaNow || {} }); this._restore(s.c); return s.meta; }
+  }
+
+  global.Ink2DFallback = Ink2DFallback;
+})(window);
+
+</script>
+<script>
+/* ---- js/brush.js ---- */
+(function (global) {
+  'use strict';
+  const U = global.InkUtil;
+  const { clamp, lerp, smoothstep } = U;
+
+  // Mineral pigments as absorbance vectors (per unit density), Beer-Lambert mixing.
+  const PIGMENTS = {
+    ink:  { key: 'ink',  name: '墨',   hex: '#1c1b1a', absorb: [0, 0, 0] },
+    qing: { key: 'qing', name: '石青', hex: '#2f5f9c', absorb: [1.83, 1.02, 0.48] },
+    lv:   { key: 'lv',   name: '石绿', hex: '#4c967a', absorb: [1.20, 0.54, 0.76] },
+    zhu:  { key: 'zhu',  name: '朱砂', hex: '#c63a2c', absorb: [0.22, 1.51, 1.90] },
+    teng: { key: 'teng', name: '藤黄', hex: '#e0ae3a', absorb: [0.07, 0.33, 1.71] },
+    zhe:  { key: 'zhe',  name: '赭石', hex: '#98623f', absorb: [0.51, 1.02, 1.51] },
+  };
+
+  // radius: css px at pressure 0.5; covMin: minimum contact deposit (dry brushes keep depositing);
+  // tone: how much the bristle streaks modulate pigment load.
+  const TOOLS = {
+    wolf:  { key: 'wolf',  name: '狼毫兼毫', sub: '通用', radius: 12, water: 0.42, conc: 0.62, dry: 0.00, soft: 0.26, bristle: 5.0, tone: 0.20, speedThin: 1.0, speedDry: 0.50, splatter: 0, loadCap: 15000, loadStart: 1.0, covMin: 0.05, covMax: 1.4, dwellRate: 1.1 },
+    big:   { key: 'big',   name: '泼墨斗笔', sub: '泼墨', radius: 40, water: 0.95, conc: 0.40, dry: 0.00, soft: 0.46, bristle: 2.2, tone: 0.10, speedThin: 0.45, speedDry: 0.12, splatter: 1, loadCap: 42000, loadStart: 1.0, covMin: 0.30, covMax: 1.4, dwellRate: 1.6 },
+    dry:   { key: 'dry',   name: '枯笔飞白', sub: '飞白', radius: 17, water: 0.12, conc: 0.95, dry: 0.40, soft: 0.10, bristle: 9.0, tone: 0.35, speedThin: 0.6, speedDry: 0.25, splatter: 0, loadCap: 13000, loadStart: 0.74, covMin: 0.75, covMax: 0.85, dwellRate: 0.35 },
+    water: { key: 'water', name: '清水冲染', sub: '清水', radius: 26, water: 1.00, conc: 0.00, dry: 0.00, soft: 0.56, bristle: 2.0, tone: 0.0, speedThin: 0.3, speedDry: 0.0, splatter: 0, loadCap: 1e9, loadStart: 1.0, covMin: 0.40, covMax: 1.4, dwellRate: 3.6 },
+  };
+
+  // slider (0..100) -> pigment density
+  const concFromSlider = v => 0.06 + 1.24 * Math.pow(v / 100, 1.6);
+  const sliderFromConc = c => clamp(100 * Math.pow(clamp((c - 0.06) / 1.24, 0, 1), 1 / 1.6), 0, 100);
+  const INK_LEVELS = [
+    { name: '焦', conc: 1.25 }, { name: '浓', conc: 0.90 }, { name: '重', conc: 0.60 },
+    { name: '淡', conc: 0.30 }, { name: '清', conc: 0.10 },
+  ];
+
+  class Brush {
+    constructor(sim) {
+      this.sim = sim;
+      this.tool = TOOLS.wolf;
+      this.sizeMul = 1; this.conc = this.tool.conc; this.water = this.tool.water; this.pigment = PIGMENTS.ink;
+      this.down = false; this.cfg = null;
+      this.tip = { x: 0, y: 0 }; this.pressure = 0.5;
+      this.speed = 0; this.r = 12; this.load = 1; this.s = 0; this.dwell = 0; this.seed = 0; this.dryEff = 0;
+      this.queue = []; this.pendingEnd = false; this.lastDir = { x: 1, y: 0 }; this.lastCov = 1;
+      this.onDwell = null; this.strokeLen = 0;
+    }
+    setTool(key) {
+      this.tool = TOOLS[key];
+      this.conc = this.tool.conc; this.water = this.tool.water;
+    }
+    // cfg: optional per-stroke overrides (used by the demo)
+    begin(x, y, pressure, cfg) {
+      const t = this.tool;
+      this.cfg = Object.assign({
+        radius: t.radius, water: this.water, conc: this.conc, dry: t.dry, soft: t.soft, bristle: t.bristle, tone: t.tone,
+        speedThin: t.speedThin, speedDry: t.speedDry, splatter: t.splatter, loadCap: t.loadCap, covMin: t.covMin, covMax: t.covMax, dwellRate: t.dwellRate,
+        pigment: this.pigment, sizeMul: this.sizeMul, load: t.loadStart, covFixed: 0,
+      }, cfg || {});
+      this.down = true; this.pendingEnd = false;
+      this.tip.x = x; this.tip.y = y; this.pressure = pressure == null ? 0.5 : pressure;
+      this.speed = 0; this.dwell = 0; this.s = 0; this.queue.length = 0; this.strokeLen = 0;
+      this.r = this.cfg.radius * this.cfg.sizeMul * (0.3 + 1.4 * this.pressure);
+      this.load = this.cfg.load; this.dryEff = this.cfg.dry;
+      this.seed = Math.random() * 100;
+      this._first = true;
+    }
+    move(x, y, pressure) {
+      if (!this.down || this.pendingEnd || !isFinite(x) || !isFinite(y)) return;
+      if (pressure != null) this.pressure = pressure;
+      this.queue.push({ x, y });
+    }
+    end() { if (this.down) this.pendingEnd = true; }
+    cancel() { this.down = false; this.queue.length = 0; this.pendingEnd = false; }
+
+    // Advance brush dynamics by dt seconds and emit stamp segments for this frame.
+    frame(dt) {
+      if (!this.down) return;
+      const c = this.cfg, q = this.queue;
+      let L = 0, px = this.tip.x, py = this.tip.y;
+      for (let i = 0; i < q.length; i++) { L += Math.hypot(q[i].x - px, q[i].y - py); px = q[i].x; py = q[i].y; }
+      const inst = L / Math.max(dt, 1e-3);
+      this.speed = lerp(this.speed, inst, 1 - Math.exp(-dt * 14));
+      if (!isFinite(this.speed)) this.speed = 0;
+      if (L < 0.8 * Math.max(dt * 60, 0.2)) this.dwell += dt; else this.dwell = Math.max(0, this.dwell - dt * 3);
+
+      const thin = 1 - 0.42 * smoothstep(150, 2600, this.speed) * c.speedThin;
+      const spread = 1 + 0.6 * smoothstep(0.04, 1.3, this.dwell);
+      const rT = c.radius * c.sizeMul * (0.3 + 1.4 * this.pressure) * thin * spread;
+      this.r = lerp(this.r, rT, 1 - Math.exp(-dt * 18));
+      this.dryEff = clamp(c.dry + (1 - this.load) * 0.55 + smoothstep(600, 2800, this.speed) * c.speedDry, 0, 1.05);
+
+      const cov = c.covFixed > 0 ? c.covFixed : clamp(24 * this.r / Math.max(this.speed, 1), c.covMin, c.covMax);
+      for (let i = 0; i < q.length; i++) {
+        const pt = q[i];
+        const d = Math.hypot(pt.x - this.tip.x, pt.y - this.tip.y);
+        if (d < 0.35) continue;
+        this._emit(this.tip.x, this.tip.y, pt.x, pt.y, cov, this._first, false, false);
+        this.lastDir.x = (pt.x - this.tip.x) / d; this.lastDir.y = (pt.y - this.tip.y) / d;
+        this.lastCov = cov;
+        this.tip.x = pt.x; this.tip.y = pt.y; this.s += d; this.strokeLen += d;
+        this._first = false;
+        this.load = Math.max(0, this.load - d * 2 * this.r / c.loadCap);
+        if (c.splatter && this.speed > 420 && Math.random() < this.speed / 2600) this._splatter(this.lastDir.x, this.lastDir.y);
+      }
+      q.length = 0;
+
+      if (this.pendingEnd) {
+        const d = this.lastDir, e = 0.02;
+        this._emit(this.tip.x - d.x * e, this.tip.y - d.y * e, this.tip.x, this.tip.y, this.lastCov * 0.6, false, true, false);
+        this.down = false; this.pendingEnd = false;
+        return;
+      }
+      // dwell: ink keeps bleeding out of the belly while the brush rests on the paper
+      if (L < 0.35 && this.dwell > 0.05) {
+        const k = Math.min(dt, 0.05) * c.dwellRate;
+        this._emit(this.tip.x, this.tip.y, this.tip.x, this.tip.y, k, true, true, true, c.dry * 0.5);
+        if (this.onDwell) this.onDwell(this.dwell);
+      }
+    }
+
+    _splatter(dx, dy) {
+      const n = 1 + (Math.random() * 3 | 0);
+      for (let i = 0; i < n; i++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const off = side * this.r * (0.9 + Math.random() * 2.2);
+        const fwd = (Math.random() * 1.6 - 0.3) * this.r;
+        const x = this.tip.x - dy * off + dx * fwd, y = this.tip.y + dx * off + dy * fwd;
+        const rr = this.r * (0.05 + 0.2 * Math.random() * Math.random());
+        this._emit(x, y, x, y, 0.9 + Math.random() * 0.6, true, true, true, 0, rr);
+      }
+    }
+
+    _emit(x0, y0, x1, y1, cov, capStart, capEnd, dot, dryOverride, radiusOverride) {
+      const sim = this.sim, c = this.cfg;
+      const sc = sim.simW / Math.max(sim.cssW, 1);
+      const rCss = radiusOverride || this.r;
+      const r = Math.max(rCss * sc, 0.6);
+      const ax = x0 * sc, ay = sim.simH - y0 * sc, bx = x1 * sc, by = sim.simH - y1 * sc;
+      const len = Math.hypot(bx - ax, by - ay);
+      const loadF = 0.35 + 0.65 * this.load;
+      const pig = c.pigment;
+      const amt = (pig.key === 'ink' ? 0 : c.conc) * cov * (0.5 + 0.5 * this.load);
+      let vx = 0, vy = 0;
+      if (!dot && this.speed > 1) {
+        const k = clamp(this.speed * sc / 60 * 0.12, 0, sim.params.dragK || 1.8);
+        vx = this.lastDir.x * k; vy = -this.lastDir.y * k;
+      }
+      sim.addStamp({
+        ax, ay, bx, by, r, len, s0: this.s * sc, capStart: !!capStart, capEnd: !!capEnd,
+        soft: dot && radiusOverride ? 0.5 : c.soft, dry: dryOverride != null ? dryOverride : this.dryEff,
+        seed: this.seed, bristle: c.bristle, tone: c.tone,
+        water: c.water * cov * loadF,
+        black: pig.key === 'ink' ? c.conc * cov * (0.5 + 0.5 * this.load) : 0,
+        cr: pig.absorb[0] * amt, cg: pig.absorb[1] * amt, cb: pig.absorb[2] * amt,
+        vx, vy,
+      });
+    }
+  }
+
+  global.InkBrush = { Brush, TOOLS, PIGMENTS, INK_LEVELS, concFromSlider, sliderFromConc };
+})(window);
+
+</script>
+<script>
+/* ---- js/seal.js ---- */
+(function (global) {
+  'use strict';
+  const U = global.InkUtil;
+  const { clamp, smoothstep } = U;
+
+  const SEAL_FONT = '"LiSu","STLiti","Baoli SC","Kaiti SC","STKaiti","KaiTi","STZhongsong","Songti SC","SimSun",serif';
+  const SEAL_RED = [188, 42, 30];
+
+  // Cell layout in a unit square (y down). Traditional reading order: right column top->bottom, then left.
+  function layout(n) {
+    if (n <= 1) return { aspect: 1, cells: [{ x: 0, y: 0, w: 1, h: 1 }] };
+    if (n === 2) return { aspect: 0.74, cells: [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }] };
+    if (n === 3) return { aspect: 1, cells: [{ x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }, { x: 0, y: 0, w: 0.5, h: 1 }] };
+    return { aspect: 1, cells: [{ x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }, { x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }] };
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+
+  // text: 1-4 chars; style: 'yang' (red characters, 朱文) | 'yin' (carved white characters, 白文)
+  // Returns { canvas, aspect } - canvas is transparent with the red impression.
+  function renderSeal(text, style, size, seed, wear) {
+    text = (text || '墨韵').replace(/\s+/g, '').slice(0, 4);
+    if (!text) text = '墨韵';
+    size = size || 320; wear = wear == null ? 0.45 : wear;
+    const rnd = U.mulberry32((seed | 0) * 2654435761 + text.length * 97 + (style === 'yin' ? 13 : 7));
+    const L = layout(text.length);
+    const W = Math.round(size * L.aspect), H = size;
+    const src = document.createElement('canvas'); src.width = W; src.height = H;
+    const g = src.getContext('2d', { willReadFrequently: true });
+    const red = 'rgb(' + SEAL_RED.join(',') + ')';
+    const pad = H * 0.055;
+    g.fillStyle = red; g.strokeStyle = red;
+    if (style === 'yin') {
+      roundRect(g, pad, pad, W - pad * 2, H - pad * 2, H * 0.035); g.fill();
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = '#000'; g.strokeStyle = '#000';
+    } else {
+      g.lineWidth = H * 0.052;
+      roundRect(g, pad + g.lineWidth / 2, pad + g.lineWidth / 2, W - pad * 2 - g.lineWidth, H - pad * 2 - g.lineWidth, H * 0.03); g.stroke();
+    }
+    const chars = Array.from(text);
+    const inner = style === 'yin' ? pad + H * 0.035 : pad + H * 0.075;
+    for (let i = 0; i < chars.length; i++) {
+      const c = L.cells[i];
+      const cx = inner + (c.x + c.w / 2) * (W - inner * 2), cy = inner + (c.y + c.h / 2) * (H - inner * 2);
+      const cw = c.w * (W - inner * 2), ch = c.h * (H - inner * 2);
+      let fs = Math.min(cw, ch) * (style === 'yin' ? 0.92 : 0.98);
+      g.font = '900 ' + fs + 'px ' + SEAL_FONT;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      const m = g.measureText(chars[i]);
+      const yOff = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      if (style === 'yin') {
+        g.lineWidth = fs * 0.035; g.lineJoin = 'round';
+        g.strokeText(chars[i], cx, cy + yOff); g.fillText(chars[i], cx, cy + yOff);
+      } else {
+        g.lineWidth = fs * 0.045; g.lineJoin = 'round';
+        g.strokeText(chars[i], cx, cy + yOff); g.fillText(chars[i], cx, cy + yOff);
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+    // chipped corners and edge nicks (刀刻残破)
+    g.globalCompositeOperation = 'destination-out';
+    const nChips = 2 + Math.floor(rnd() * 3);
+    for (let i = 0; i < nChips; i++) {
+      const corner = Math.floor(rnd() * 4);
+      const cx = (corner % 2) ? W - pad : pad, cy = (corner > 1) ? H - pad : pad;
+      const r = H * (0.02 + rnd() * 0.05) * (0.4 + wear);
+      g.beginPath();
+      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, rr = r * (0.5 + rnd() * 0.7); const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr; if (k) g.lineTo(px, py); else g.moveTo(px, py); }
+      g.closePath(); g.fill();
+    }
+    const nNicks = Math.floor(4 + rnd() * 8 * wear * 2);
+    for (let i = 0; i < nNicks; i++) {
+      const side = Math.floor(rnd() * 4), t = rnd();
+      const x = side === 0 ? pad : side === 1 ? W - pad : pad + t * (W - pad * 2);
+      const y = side === 2 ? pad : side === 3 ? H - pad : pad + t * (H - pad * 2);
+      const r = H * (0.006 + rnd() * 0.018);
+      g.beginPath(); g.ellipse(x, y, r * (0.6 + rnd()), r * (0.5 + rnd() * 0.8), rnd() * 3.14, 0, 6.283); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+
+    // per-pixel: wobbly carved edges, erosion, paste grain
+    const sd = g.getImageData(0, 0, W, H);
+    const out = g.createImageData(W, H);
+    const n1 = U.makeNoise2D(1000 + (seed | 0)), n2 = U.makeNoise2D(2000 + (seed | 0)), n3 = U.makeNoise2D(3000 + (seed | 0));
+    const amp = H * 0.0075;
+    const d = sd.data, o = out.data;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = (n1(x * 0.09, y * 0.09) - 0.5) * 2 * amp, dy = (n2(x * 0.09 + 40, y * 0.09 + 17) - 0.5) * 2 * amp;
+        const sx = clamp(Math.round(x + dx), 0, W - 1), sy = clamp(Math.round(y + dy), 0, H - 1);
+        const si = (sy * W + sx) * 4, oi = (y * W + x) * 4;
+        let a = d[si + 3];
+        if (a === 0) continue;
+        const edge = Math.min(x, y, W - 1 - x, H - 1 - y) / H;
+        const er = n3(x * 0.055, y * 0.055) * 0.65 + n1(x * 0.21, y * 0.21) * 0.35;
+        const thr = wear * (0.50 - Math.min(edge, 0.12) * 1.6);
+        let k = smoothstep(thr - 0.05, thr + 0.07, er);
+        const grain = n2(x * 0.6, y * 0.6);
+        k *= 0.80 + 0.20 * grain;
+        if (n3(x * 1.7 + 9, y * 1.7 + 3) > 0.965) k = 0;
+        const shade = 0.90 + 0.16 * n1(x * 0.03 + 5, y * 0.03 + 11);
+        o[oi] = clamp(SEAL_RED[0] * shade, 0, 255); o[oi + 1] = clamp(SEAL_RED[1] * shade, 0, 255); o[oi + 2] = clamp(SEAL_RED[2] * shade, 0, 255);
+        o[oi + 3] = a * k;
+      }
+    }
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    cv.getContext('2d').putImageData(out, 0, 0);
+    return { canvas: cv, aspect: L.aspect, text };
+  }
+
+  global.InkSeal = { renderSeal, layout, SEAL_RED, SEAL_FONT };
+})(window);
+
+</script>
+<script>
+/* ---- js/fish.js ---- */
+(function (global) {
+  'use strict';
+  const U = global.InkUtil;
+  const { clamp, lerp, TAU } = U;
+
+  // Two ink-style goldfish swimming on the paper; their tails stir wet ink through the velocity field.
+  class FishLayer {
+    constructor(canvas, sim) {
+      this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim;
+      this.fish = []; this.count = 0; this.dpr = 1; this.bounds = { x0: 0, y0: 0, x1: 1, y1: 1 };
+      this.onChange = null;
+    }
+    resize(cssW, cssH, dpr) {
+      this.dpr = dpr;
+      this.canvas.width = Math.round(cssW * dpr); this.canvas.height = Math.round(cssH * dpr);
+      this.w = cssW; this.h = cssH;
+    }
+    setBounds(x0, y0, x1, y1) { this.bounds = { x0, y0, x1, y1 }; }
+    setCount(n) {
+      this.count = n;
+      while (this.fish.length < n) {
+        const b = this.bounds;
+        const f = {
+          x: lerp(b.x0, b.x1, 0.25 + Math.random() * 0.5), y: lerp(b.y0, b.y1, 0.25 + Math.random() * 0.5),
+          a: Math.random() * TAU, v: 40, phase: Math.random() * 6, size: 0.9 + Math.random() * 0.35,
+          tx: 0, ty: 0, timer: 0, fade: 0, leaving: false, turn: 0, wob: Math.random() * 10,
+        };
+        this._pick(f, null);
+        this.fish.push(f);
+      }
+      for (let i = 0; i < this.fish.length; i++) this.fish[i].leaving = i >= n;
+    }
+    _pick(f, wet) {
+      const b = this.bounds;
+      let tx = lerp(b.x0 + 40, b.x1 - 40, Math.random()), ty = lerp(b.y0 + 40, b.y1 - 40, Math.random());
+      if (wet && wet.max > 0.12 && Math.random() < 0.8) {
+        // swim to the wettest region: 游鱼惊墨
+        let best = -1, bi = 0;
+        for (let i = 0; i < 256; i++) { const v = wet[i] * (0.6 + Math.random() * 0.8); if (v > best) { best = v; bi = i; } }
+        const cx = (bi % 16 + 0.5) / 16, cy = (bi / 16 | 0) + 0.5;
+        tx = lerp(b.x0, b.x1, cx); ty = lerp(b.y1, b.y0, cy / 16);
+      }
+      f.tx = tx; f.ty = ty; f.timer = 2.5 + Math.random() * 4;
+    }
+    update(dt, wet) {
+      const b = this.bounds;
+      for (const f of this.fish) {
+        f.fade = clamp(f.fade + (f.leaving ? -dt * 1.4 : dt * 1.2), 0, 1);
+        f.timer -= dt;
+        const dx = f.tx - f.x, dy = f.ty - f.y, dist = Math.hypot(dx, dy);
+        if (f.timer <= 0 || dist < 30) this._pick(f, wet);
+        let want = Math.atan2(dy, dx);
+        // keep away from the edges
+        const m = 70;
+        if (f.x < b.x0 + m || f.x > b.x1 - m || f.y < b.y0 + m || f.y > b.y1 - m) {
+          want = Math.atan2((b.y0 + b.y1) / 2 - f.y, (b.x0 + b.x1) / 2 - f.x);
+        }
+        let da = want - f.a;
+        while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+        const maxTurn = 1.9 * dt;
+        const turn = clamp(da, -maxTurn, maxTurn);
+        f.a += turn; f.turn = lerp(f.turn, turn / Math.max(dt, 1e-3), 0.1);
+        const targetV = (36 + 22 * Math.abs(Math.sin(f.wob * 0.3))) * (1 - 0.35 * Math.min(1, Math.abs(da)));
+        f.v = lerp(f.v, targetV, 1 - Math.exp(-dt * 2));
+        f.x += Math.cos(f.a) * f.v * dt; f.y += Math.sin(f.a) * f.v * dt;
+        f.phase += dt * (4.2 + f.v * 0.05);
+      }
+      if (this.fish.some(f => f.leaving && f.fade <= 0)) this.fish = this.fish.filter(f => !(f.leaving && f.fade <= 0));
+    }
+    // push the fluid: tail flick (lateral + backward), body (forward)
+    stir() {
+      const sim = this.sim;
+      if (!sim) return;
+      const sc = sim.simW / Math.max(sim.cssW, 1);
+      for (const f of this.fish) {
+        if (f.fade < 0.3) continue;
+        const L = 34 * f.size, c = Math.cos(f.a), s = Math.sin(f.a);
+        const tail = Math.sin(f.phase);
+        const bx = f.x - c * L * 0.95, by = f.y - s * L * 0.95;
+        const lat = tail * 1.25;
+        sim.addForce(bx * sc, sim.simH - by * sc, 15 * f.size * sc, (-s * lat - c * 0.35) * f.fade, (c * lat - s * 0.35) * f.fade * -1);
+        sim.addForce(f.x * sc, sim.simH - f.y * sc, 12 * f.size * sc, c * 0.22 * f.fade, -s * 0.22 * f.fade);
+      }
+    }
+    draw() {
+      const g = this.ctx, d = this.dpr;
+      g.setTransform(d, 0, 0, d, 0, 0);
+      g.clearRect(0, 0, this.w, this.h);
+      for (const f of this.fish) {
+        if (f.fade <= 0) continue;
+        g.save();
+        g.translate(f.x, f.y); g.rotate(f.a);
+        const k = f.size * (0.55 + 0.45 * f.fade);
+        g.scale(k, k);
+        g.globalAlpha = f.fade;
+        this._fish(g, f);
+        g.restore();
+      }
+    }
+    _fish(g, f) {
+      const L = 34;
+      const sway = Math.sin(f.phase) * 0.5 + clamp(f.turn * 0.25, -0.4, 0.4);
+      const beat = Math.sin(f.phase);
+      // tail fin: translucent lobes + brush-like rays
+      const tx = -L * 0.42, ty = 0;
+      g.save(); g.translate(tx, ty); g.rotate(sway);
+      g.lineCap = 'round';
+      for (let i = -4; i <= 4; i++) {
+        const t = i / 4;
+        const len = L * (0.78 + 0.22 * Math.cos(t * 1.4)) * (1 - 0.18 * Math.abs(t));
+        const ex = -len, ey = t * L * 0.50 + beat * L * 0.05 * (1 + Math.abs(t));
+        g.strokeStyle = 'rgba(' + (214 - 30 * Math.abs(t)) + ',' + (70 + 40 * (1 - Math.abs(t))) + ',' + (38 + 20 * (1 - Math.abs(t))) + ',' + (0.50 - 0.26 * Math.abs(t)) + ')';
+        g.lineWidth = L * (0.085 - 0.035 * Math.abs(t));
+        g.beginPath(); g.moveTo(0, t * L * 0.03);
+        g.quadraticCurveTo(-len * 0.5, t * L * 0.16 - beat * L * 0.04, ex, ey);
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(226,96,52,0.20)';
+      g.beginPath(); g.moveTo(0, 0);
+      g.bezierCurveTo(-L * 0.35, -L * 0.42, -L * 0.8, -L * 0.62 + beat * 3, -L * 0.98, -L * 0.36 + beat * 4);
+      g.bezierCurveTo(-L * 0.82, -L * 0.1, -L * 0.78, L * 0.1, -L * 0.98, L * 0.36 + beat * 4);
+      g.bezierCurveTo(-L * 0.8, L * 0.62 + beat * 3, -L * 0.35, L * 0.42, 0, 0);
+      g.fill();
+      g.restore();
+      // pectoral fins
+      for (const sgn of [-1, 1]) {
+        g.save(); g.translate(L * 0.14, sgn * L * 0.17); g.rotate(sgn * (0.75 + 0.18 * Math.sin(f.phase * 0.5 + sgn)));
+        g.fillStyle = 'rgba(222,92,48,0.42)';
+        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-L * 0.12, sgn * L * 0.22, -L * 0.34, sgn * L * 0.20); g.quadraticCurveTo(-L * 0.18, sgn * L * 0.06, 0, 0); g.fill();
+        g.restore();
+      }
+      // body
+      const grad = g.createLinearGradient(L * 0.5, 0, -L * 0.45, 0);
+      grad.addColorStop(0, 'rgba(240,150,70,0.95)'); grad.addColorStop(0.45, 'rgba(222,84,44,0.95)'); grad.addColorStop(1, 'rgba(196,52,34,0.92)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(L * 0.52, 0);
+      g.bezierCurveTo(L * 0.46, -L * 0.17, L * 0.22, -L * 0.25, 0, -L * 0.23);
+      g.bezierCurveTo(-L * 0.2, -L * 0.21, -L * 0.34, -L * 0.09, -L * 0.46, -L * 0.035);
+      g.lineTo(-L * 0.46, L * 0.035);
+      g.bezierCurveTo(-L * 0.34, L * 0.09, -L * 0.2, L * 0.21, 0, L * 0.23);
+      g.bezierCurveTo(L * 0.22, L * 0.25, L * 0.46, L * 0.17, L * 0.52, 0);
+      g.fill();
+      // ink markings: dark saddle patch and a spine stroke
+      g.fillStyle = 'rgba(32,26,24,0.50)';
+      g.beginPath(); g.ellipse(L * 0.02, L * 0.02, L * 0.17, L * 0.085, 0.25, 0, 6.283); g.fill();
+      g.strokeStyle = 'rgba(30,24,22,0.34)'; g.lineWidth = L * 0.035;
+      g.beginPath(); g.moveTo(L * 0.30, 0); g.quadraticCurveTo(0, -L * 0.02, -L * 0.40, 0); g.stroke();
+      // outline
+      g.strokeStyle = 'rgba(40,28,24,0.30)'; g.lineWidth = L * 0.022;
+      g.beginPath(); g.moveTo(L * 0.52, 0);
+      g.bezierCurveTo(L * 0.46, -L * 0.17, L * 0.22, -L * 0.25, 0, -L * 0.23);
+      g.bezierCurveTo(-L * 0.2, -L * 0.21, -L * 0.34, -L * 0.09, -L * 0.46, -L * 0.035);
+      g.stroke();
+      // eyes
+      g.fillStyle = 'rgba(24,20,18,0.85)';
+      g.beginPath(); g.arc(L * 0.36, -L * 0.115, L * 0.032, 0, 6.283); g.arc(L * 0.36, L * 0.115, L * 0.032, 0, 6.283); g.fill();
+    }
+    active() { return this.fish.length > 0; }
+  }
+
+  global.InkFish = { FishLayer };
+})(window);
+
+</script>
+<script>
+/* ---- js/audio.js ---- */
+(function (global) {
+  'use strict';
+
+  // All sound is synthesised with WebAudio: brush rustle, seal thud, water plip, a guqin-like pluck.
+  class InkAudio {
+    constructor() { this.ctx = null; this.enabled = true; this.master = null; this.rustle = null; }
+    ensure() {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return true; }
+      const AC = global.AudioContext || global.webkitAudioContext;
+      if (!AC) return false;
+      try {
+        const ctx = this.ctx = new AC();
+        this.master = ctx.createGain(); this.master.gain.value = this.enabled ? 0.7 : 0;
+        this.master.connect(ctx.destination);
+        const len = ctx.sampleRate * 2;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = 0.6 * last + 0.4 * w; d[i] = last * 1.6; }
+        this.noise = buf;
+        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.5;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+        const g = ctx.createGain(); g.gain.value = 0;
+        src.connect(bp); bp.connect(lp); lp.connect(g); g.connect(this.master);
+        src.start();
+        this.rustle = g;
+        return true;
+      } catch (e) { this.ctx = null; return false; }
+    }
+    setEnabled(on) {
+      this.enabled = on;
+      if (this.master) this.master.gain.setTargetAtTime(on ? 0.7 : 0, this.ctx.currentTime, 0.03);
+    }
+    setBrush(speed, wet) {
+      if (!this.rustle) return;
+      const v = isFinite(speed) ? Math.min(1, Math.max(0, speed) / 2600) : 0;
+      this.rustle.gain.setTargetAtTime(v * v * 0.085, this.ctx.currentTime, 0.05);
+    }
+    stamp() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.14);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.3);
+      const n = ctx.createBufferSource(); n.buffer = this.noise;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100;
+      const ng = ctx.createGain(); ng.gain.setValueAtTime(0.5, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      n.connect(f); f.connect(ng); ng.connect(this.master); n.start(t, Math.random()); n.stop(t + 0.09);
+    }
+    drop() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      for (let i = 0; i < 2; i++) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), tt = t + i * 0.085;
+        o.type = 'sine'; o.frequency.setValueAtTime(520 + i * 260, tt); o.frequency.exponentialRampToValueAtTime(1250 + i * 300, tt + 0.06);
+        g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.11 - i * 0.05, tt + 0.01); g.gain.exponentialRampToValueAtTime(0.001, tt + 0.16);
+        o.connect(g); g.connect(this.master); o.start(tt); o.stop(tt + 0.2);
+      }
+    }
+    pluck(freq, vol) {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const parts = [[1, 1], [2, 0.42], [3.01, 0.2], [4.2, 0.08]];
+      for (const [mul, amp] of parts) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(freq * mul * 1.012, t); o.frequency.exponentialRampToValueAtTime(freq * mul, t + 0.12);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((vol || 0.16) * amp, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 2.2 / Math.sqrt(mul));
+        o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 2.4);
+      }
+    }
+    tick() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.04);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.09);
+    }
+  }
+
+  global.InkAudio = { InkAudio };
+})(window);
+
+</script>
+<script>
+/* ---- js/demo.js ---- */
+(function (global) {
+  'use strict';
+  const U = global.InkUtil;
+  const { clamp, lerp, catmullRom } = U;
+
+  // Brush presets for the virtual brush (all values are overridden per stroke, so user settings do not leak in).
+  const BASE = { speedThin: 0, speedDry: 0, splatter: 0, loadCap: 1e9, load: 1, dry: 0, covMin: 0.05, covMax: 1.4, dwellRate: 1.1, sizeMul: 1, covFixed: 1 };
+  const BIG = o => Object.assign({}, BASE, { radius: 20, water: 1.0, conc: 0.05, soft: 0.5, bristle: 2.2, tone: 0.08, dwellRate: 1.4 }, o);
+  const WOLF = o => Object.assign({}, BASE, { radius: 5.5, water: 0.4, conc: 0.3, soft: 0.26, bristle: 5, tone: 0.2 }, o);
+  const DRY = o => Object.assign({}, BASE, { radius: 4.8, water: 0.12, conc: 0.3, dry: 0.32, soft: 0.1, bristle: 9, tone: 0.3, covFixed: 0.85 }, o);
+  const WATER = o => Object.assign({}, BASE, { radius: 34, water: 1.0, conc: 0, soft: 0.6, bristle: 2, tone: 0, dwellRate: 3.2 }, o);
+  const FINE = o => Object.assign({}, BASE, { radius: 2, water: 0.2, conc: 0.5, soft: 0.3, bristle: 4, tone: 0.1 }, o);
+  const INK = global.InkBrush ? global.InkBrush.PIGMENTS.ink : { key: 'ink', absorb: [0, 0, 0] };
+
+  const P = (x, y, p) => ({ x, y, p: p == null ? 0.5 : p });
+  const S = (pts, cfg, o) => Object.assign({ pts, cfg, speed: 700, pause: 0.07, dwell: [0, 0], label: null }, o || {});
+
+  // A craggy ridge through control points: Catmull-Rom plus two octaves of noise.
+  function craggy(noise, ctrl, amp) {
+    return catmullRom(ctrl.map(p => P(p[0], p[1], 0.5)), 7).map(p => {
+      const n = (noise(p.x * 0.011, 3.3) - 0.5) + 0.5 * (noise(p.x * 0.037, 9.1) - 0.5);
+      return [p.x, p.y + n * amp * 2];
+    });
+  }
+  // point at parameter t (0..1) along a dense polyline
+  function at(pts, t) { const f = clamp(t, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), k = f - i; return [lerp(pts[i][0], pts[i + 1][0], k), lerp(pts[i][1], pts[i + 1][1], k)]; }
+
+  // A mountain: contour along the ridge, washes that fade downward, texture strokes along the fall line, moss dots.
+  function mountain(out, rnd, noise, ctrl, o) {
+    const ridge = craggy(noise, ctrl, o.amp == null ? 9 : o.amp);
+    let yTop = 1e9, yBot = -1e9, cx = 0;
+    for (const p of ridge) { yTop = Math.min(yTop, p[1]); yBot = Math.max(yBot, p[1]); cx += p[0]; }
+    cx /= ridge.length;
+    const height = p => clamp(1 - (p[1] - yTop) / Math.max(1, yBot - yTop), 0, 1);
+    // contour in chunks, heavier where the ridge is high
+    const chunks = o.chunks || 3, per = Math.ceil(ridge.length / chunks);
+    for (let c = 0; c < chunks; c++) {
+      const seg = ridge.slice(c * per, Math.min(ridge.length, (c + 1) * per + 1));
+      if (seg.length < 2) continue;
+      const pts = seg.filter((_, i) => i % 2 === 0 || i === seg.length - 1).map(p => [p[0], p[1], 0.34 + 0.5 * height(p) * (o.weight || 1)]);
+      out.push(S(pts, o.contour, { speed: o.cspeed || 560, pause: 0.05, dwell: c === 0 ? [0.08, 0] : [0, 0], label: c === 0 ? o.label : null }));
+    }
+    // washes: start under the ridge, lean toward the centre, fade out
+    const nW = o.washes || 0;
+    for (let i = 0; i < nW; i++) {
+      const t = (i + 0.5 + (rnd() - 0.5) * 0.7) / nW, p = at(ridge, t);
+      const lean = clamp((cx - p[0]) / 420, -0.55, 0.55) + (rnd() - 0.5) * 0.3;
+      const len = (o.washLen || 150) * (0.55 + 0.75 * height(p)) * (0.75 + rnd() * 0.5);
+      const x1 = p[0] + Math.sin(lean) * len * 0.5, y1 = p[1] + 8 + Math.cos(lean) * len * 0.5;
+      const x2 = p[0] + Math.sin(lean * 0.6) * len, y2 = p[1] + 8 + Math.cos(lean * 0.6) * len;
+      out.push(S([[p[0], p[1] + 8, .78], [x1, y1, .56], [x2, y2, .14]], o.wash, { speed: 430, pause: 0.035 }));
+    }
+    // texture strokes (披麻皴): short dry strokes following the fall line
+    const nT = o.tex || 0;
+    for (let i = 0; i < nT; i++) {
+      const t = (i + rnd()) / nT, p = at(ridge, t);
+      const lean = clamp((cx - p[0]) / 380, -0.6, 0.6) + (rnd() - 0.5) * 0.45;
+      const len = (o.texLen || 90) * (0.35 + 0.9 * height(p)) * (0.6 + rnd() * 0.8);
+      const off = 4 + rnd() * (o.texSpread || 26);
+      const sx = p[0] + (rnd() - 0.5) * 14, sy = p[1] + off;
+      const bend = (rnd() - 0.5) * len * 0.22;
+      const mx = sx + Math.sin(lean) * len * 0.5 - Math.cos(lean) * bend, my = sy + Math.cos(lean) * len * 0.5 + Math.sin(lean) * bend;
+      const ex = sx + Math.sin(lean) * len, ey = sy + Math.cos(lean) * len;
+      out.push(S([[sx, sy, .66], [mx, my, .46], [ex, ey, .18]], o.texture, { speed: 620, pause: 0.02 }));
+    }
+    // moss dots along the ridge
+    const nD = o.dots || 0;
+    for (let i = 0; i < nD; i++) {
+      const p = at(ridge, (i + rnd() * 0.8) / nD);
+      const x = p[0] + (rnd() - 0.5) * 10, y = p[1] + (rnd() - 0.3) * 10;
+      out.push(S([[x, y, .55], [x + (rnd() - 0.5) * 5, y + 3 + rnd() * 3, .5]], o.dot, { speed: 300, pause: 0.015, dwell: [0.07, 0.03] }));
+    }
+    return ridge;
+  }
+
+  // ------------------------------------------------------------------ 气韵山水
+  function landscape() {
+    const out = [];
+    const rnd = U.mulberry32(8848);
+    const noise = U.makeNoise2D(7331);
+    const add = s => out.push(s);
+
+    // 远山 — pale wet ridges that bleed downward into mist
+    mountain(out, rnd, noise, [[150, 432], [250, 366], [340, 306], [430, 262], [520, 304], [600, 348], [690, 326], [790, 354], [900, 402], [1010, 434]],
+      { amp: 7, chunks: 2, weight: 0.8, contour: BIG({ radius: 15, conc: 0.085 }), washes: 9, washLen: 120, wash: BIG({ radius: 21, conc: 0.036 }), label: '远山 · 淡墨润染' });
+    mountain(out, rnd, noise, [[640, 334], [740, 274], [830, 220], [920, 254], [1010, 304], [1120, 334], [1260, 354]],
+      { amp: 6, chunks: 2, weight: 0.8, contour: BIG({ radius: 13, conc: 0.06 }), washes: 6, washLen: 100, wash: BIG({ radius: 19, conc: 0.028 }) });
+
+    // 主峰 — contour, texture strokes, wash, moss dots
+    mountain(out, rnd, noise, [[700, 652], [745, 585], [800, 528], [838, 452], [884, 385], [908, 305], [936, 236], [966, 272], [1002, 302], [1042, 372], [1086, 332], [1132, 362], [1172, 432], [1232, 502], [1302, 584], [1360, 640]],
+      { amp: 10, chunks: 4, weight: 1, contour: WOLF({ radius: 5.2, conc: 0.30, water: 0.36 }), washes: 13, washLen: 210, wash: BIG({ radius: 23, conc: 0.085 }),
+        tex: 16, texLen: 130, texSpread: 46, texture: DRY({ radius: 4.4, conc: 0.13, dry: 0.30 }), dots: 16, dot: WOLF({ radius: 3.1, conc: 0.55, water: 0.3 }), label: '主峰 · 勾皴点染' });
+    // inner ridges give the peak its spine
+    add(S([[936, 244, .62], [916, 322, .56], [882, 402, .5], [850, 482, .44], [802, 562, .36], [762, 624, .24]], WOLF({ radius: 5, conc: 0.22 }), { speed: 600, pause: 0.05 }));
+    add(S([[1086, 338, .5], [1070, 412, .46], [1040, 482, .4], [1010, 562, .3], [992, 620, .2]], WOLF({ radius: 4.6, conc: 0.18 }), { speed: 600, pause: 0.05 }));
+
+    // 云气 — clear water pushes the wet ink outward
+    add(S([[520, 566, .8], [700, 546, .9], [900, 574, .8], [1100, 554, .6]], WATER({ radius: 38 }), { speed: 520, label: '云气 · 清水冲染', pause: 0.08 }));
+    add(S([[380, 606, .7], [600, 624, .8], [820, 604, .6]], WATER({ radius: 36 }), { speed: 520, pause: 0.08 }));
+    add(S([[900, 644, .6], [1150, 664, .7], [1350, 644, .5]], WATER({ radius: 34 }), { speed: 520, pause: 0.1 }));
+
+    // 中景坡岸与亭
+    add(S([[470, 668, .4], [560, 642, .6], [680, 630, .7], [800, 652, .5], [880, 678, .3]], WOLF({ radius: 5.5, conc: 0.3 }), { speed: 600, label: '亭台 · 坡岸', pause: 0.06 }));
+    add(S([[520, 662, .6], [680, 652, .7], [840, 672, .4]], BIG({ radius: 15, conc: 0.05 }), { speed: 460, pause: 0.05 }));
+    add(S([[560, 598, .3], [582, 588, .6], [600, 578, .82], [618, 588, .6], [640, 598, .3]], WOLF({ radius: 4.2, conc: 0.5, water: 0.3 }), { speed: 520, pause: 0.05 }));
+    add(S([[580, 600, .5], [580, 630, .5]], WOLF({ radius: 3, conc: 0.45, water: 0.3 }), { speed: 420, pause: 0.04 }));
+    add(S([[620, 600, .5], [620, 630, .5]], WOLF({ radius: 3, conc: 0.45, water: 0.3 }), { speed: 420, pause: 0.04 }));
+    add(S([[566, 633, .5], [634, 633, .5]], WOLF({ radius: 3, conc: 0.45, water: 0.3 }), { speed: 420, pause: 0.06 }));
+
+    // 近景坡石 — angular rocks with dry texture and a dark base wash
+    const rock = (ctrl, label) => {
+      const pts = ctrl.map(p => [p[0], p[1], 0.42 + 0.34 * (1 - (p[1] - 780) / 130)]);
+      add(S(pts, WOLF({ radius: 5.6, conc: 0.44, water: 0.28, dry: 0.22 }), { speed: 560, label: label || null, pause: 0.07, dwell: [0.08, 0] }));
+    };
+    rock([[90, 905], [150, 852], [215, 840], [262, 802], [318, 814], [352, 850], [400, 844]], '松石 · 焦墨枯笔');
+    rock([[400, 844], [440, 792], [500, 778], [548, 802], [600, 852], [668, 902]]);
+    const tex = [[170, 866, 226, 906], [236, 838, 268, 896], [292, 836, 330, 892], [430, 816, 470, 874], [486, 806, 520, 870], [540, 826, 588, 886], [130, 884, 190, 930], [330, 866, 380, 916], [590, 868, 640, 918], [268, 820, 300, 860]];
+    for (const c of tex) add(S([[c[0], c[1], .62], [c[2], c[3], .3]], DRY({ radius: 4.8, conc: 0.34, dry: 0.36 }), { speed: 520, pause: 0.025 }));
+    add(S([[130, 880, .6], [330, 900, .7], [560, 920, .5]], BIG({ radius: 17, conc: 0.12 }), { speed: 460, pause: 0.06 }));
+
+    // 松
+    const trunk = (pts, r, c) => add(S(pts, DRY({ radius: r, conc: c, dry: 0.28 }), { speed: 520, pause: 0.05, dwell: [0.08, 0] }));
+    const needles = (cx, cy, n, len, mid, c) => {
+      for (let i = 0; i < n; i++) {
+        const a = mid + (i / (n - 1) - 0.5) * 3.5 + (rnd() - 0.5) * 0.14;
+        const l = len * (0.78 + rnd() * 0.4);
+        const bend = (rnd() - 0.5) * l * 0.2;
+        const ex = cx + Math.cos(a) * l, ey = cy + Math.sin(a) * l;
+        add(S([[cx, cy, .5], [(cx + ex) / 2 - Math.sin(a) * bend, (cy + ey) / 2 + Math.cos(a) * bend, .46], [ex, ey, .22]],
+          FINE({ radius: 1.5, conc: c, water: 0.22 }), { speed: 1100, pause: 0.0 }));
+      }
+    };
+    trunk([[300, 806, .9], [286, 720, .74], [300, 640, .62], [282, 560, .52], [300, 492, .38]], 5.6, 0.5);
+    trunk([[290, 662, .5], [350, 622, .36], [402, 610, .24]], 3.2, 0.46);
+    trunk([[286, 582, .5], [232, 542, .36], [190, 530, .24]], 3.2, 0.46);
+    trunk([[296, 512, .42], [340, 472, .28]], 3, 0.46);
+    needles(402, 606, 10, 38, -1.25, 0.40); needles(348, 618, 8, 32, -1.5, 0.36);
+    needles(190, 528, 10, 36, -1.9, 0.40); needles(236, 540, 8, 30, -2.1, 0.36);
+    needles(340, 470, 9, 36, -1.3, 0.40); needles(300, 486, 9, 34, -1.6, 0.38);
+    trunk([[470, 800, .8], [480, 722, .64], [466, 652, .52], [480, 592, .34]], 4.6, 0.46);
+    trunk([[474, 680, .42], [430, 646, .28]], 2.8, 0.44);
+    trunk([[476, 640, .42], [524, 664, .26]], 2.8, 0.44);
+    needles(480, 588, 9, 34, -1.55, 0.38); needles(430, 644, 8, 28, -2.0, 0.36); needles(524, 662, 8, 28, -1.1, 0.36);
+
+    // 水纹
+    const water = (pts) => add(S(pts, DRY({ radius: 6, conc: 0.055, dry: 0.42 }), { speed: 560, pause: 0.05 }));
+    water([[880, 760, .4], [1050, 750, .5], [1250, 762, .3]]); water([[980, 822, .4], [1150, 814, .5], [1330, 824, .3]]); water([[760, 862, .3], [900, 856, .4], [1020, 864, .2]]);
+
+    // 扁舟
+    add(S([[1120, 792, .4], [1160, 806, .7], [1210, 804, .6], [1250, 790, .3]], WOLF({ radius: 4, conc: 0.5, water: 0.3 }), { speed: 480, label: '扁舟 · 飞鸟', pause: 0.05 }));
+    add(S([[1165, 800, .5], [1180, 782, .62], [1205, 800, .4]], WOLF({ radius: 3, conc: 0.42, water: 0.3 }), { speed: 420, pause: 0.04 }));
+    add(S([[1228, 782, .55], [1229, 784, .55]], WOLF({ radius: 3.2, conc: 0.55, water: 0.3 }), { speed: 200, pause: 0.04, dwell: [0.12, 0.04] }));
+    add(S([[1228, 787, .5], [1226, 799, .5]], FINE({ radius: 2.2, conc: 0.5 }), { speed: 300, pause: 0.03 }));
+    add(S([[1232, 781, .4], [1292, 760, .2]], FINE({ radius: 1.4, conc: 0.45 }), { speed: 700, pause: 0.06 }));
+
+    // 飞鸟
+    for (const b of [[1280, 170], [1332, 140], [1388, 186]]) {
+      add(S([[b[0] - 15, b[1] - 7, .3], [b[0], b[1], .6], [b[0] + 2, b[1] + 2, .5]], FINE({ radius: 1.9, conc: 0.5 }), { speed: 800, pause: 0.0 }));
+      add(S([[b[0] + 2, b[1] + 2, .5], [b[0] + 9, b[1] - 4, .5], [b[0] + 19, b[1] - 9, .3]], FINE({ radius: 1.9, conc: 0.5 }), { speed: 800, pause: 0.04 }));
+    }
+    return { strokes: out, seal: { x: 1452, y: 868, text: '墨韵', style: 'yang' } };
+  }
+
+  // ------------------------------------------------------------------ 墨竹
+  function bamboo() {
+    const out = [];
+    const rnd = U.mulberry32(4242);
+    const add = s => out.push(s);
+    const mid = (e, p, t) => [lerp(p[0], e[0], t), lerp(p[1], e[1], t)];
+    const leaf = (ax, ay, ang, len, c, speed) => {
+      const c0 = Math.cos(ang), s0 = Math.sin(ang), bend = (rnd() - 0.5) * len * 0.16;
+      const at2 = (t, p) => [ax + c0 * len * t - s0 * bend * Math.sin(t * 3.14), ay + s0 * len * t + c0 * bend * Math.sin(t * 3.14), p];
+      add(S([at2(0, .86), at2(0.2, .82), at2(0.62, .5), at2(1, .13)], WOLF({ radius: 4.2, conc: c, water: 0.3 + c * 0.2, soft: 0.22 }), { speed: speed || 1000, pause: 0.015 }));
+    };
+    const cluster = (x, y, n, c, base, spread) => {
+      const angs = n === 3 ? [1.95, 1.25, 0.6] : n === 4 ? [2.2, 1.62, 1.08, 0.52] : [2.3, 1.86, 1.42, 1.0, 0.56];
+      for (let i = 0; i < n; i++) leaf(x, y, base + (angs[i] - 1.4) * (spread || 1) + (rnd() - 0.5) * 0.1, 105 + rnd() * 60, c);
+    };
+    const stalk = (x0, y0, x1, y1, bend, n, r0, conc, o) => {
+      o = o || {};
+      const mx = (x0 + x1) / 2 + bend, my = (y0 + y1) / 2;
+      const pt = t => { const u = 1 - t; return [u * u * x0 + 2 * u * t * mx + t * t * x1, u * u * y0 + 2 * u * t * my + t * t * y1]; };
+      const nodes = [];
+      for (let i = 0; i <= n; i++) nodes.push(Math.pow(i / n, 0.88));
+      for (let i = 0; i < n; i++) {
+        const ta = nodes[i] + 0.006, tb = nodes[i + 1] - 0.008, tm = (ta + tb) / 2;
+        const r = r0 * (1 - 0.36 * tm);
+        add(S([[...pt(ta), .64], [...pt(lerp(ta, tb, 0.2)), .48], [...pt(lerp(ta, tb, 0.75)), .46], [...pt(tb), .60]],
+          WOLF({ radius: r, conc: conc * (0.92 + rnd() * 0.16), water: 0.34 }), { speed: o.speed || 540, pause: 0.03, dwell: [0.07, 0.03], label: i === 0 ? o.label : null }));
+        if (i > 0) {
+          const p = pt(nodes[i]), w = r * 1.15;
+          add(S([[p[0] - w, p[1] + 2, .5], [p[0] - w * 0.2, p[1] - 2, .62], [p[0] + w * 0.5, p[1] + 1, .55], [p[0] + w * 1.1, p[1] - 3, .35]],
+            WOLF({ radius: Math.max(2, r * 0.26), conc: Math.min(1.0, conc * 1.3), water: 0.25 }), { speed: 380, pause: 0.02 }));
+        }
+      }
+      return pt;
+    };
+
+    // 远竹 — pale
+    stalk(930, 1000, 1012, 232, 34, 6, 7, 0.20, { label: '远竹 · 淡墨' });
+    cluster(1004, 300, 4, 0.20, 1.3, 1.0); cluster(1020, 420, 3, 0.20, 1.5, 1.0); cluster(980, 520, 3, 0.18, 1.9, 0.9);
+
+    // 近竹 — dark, the main stalk with branches and leaves
+    const near = stalk(620, 992, 702, 86, -26, 7, 9, 0.72, { label: '近竹 · 浓墨写叶' });
+    const branch = (t, side, len, conc) => {
+      const p = near(t), a = side > 0 ? -0.62 : Math.PI + 0.62;
+      const q = [p[0] + Math.cos(a) * len * 0.5, p[1] + Math.sin(a) * len * 0.5 + 6], e = [p[0] + Math.cos(a) * len, p[1] + Math.sin(a) * len + 2];
+      add(S([[p[0], p[1], .6], [q[0], q[1], .5], [e[0], e[1], .3]], WOLF({ radius: 2.6, conc: conc, water: 0.3 }), { speed: 620, pause: 0.03 }));
+      return e;
+    };
+    let e = branch(0.60, 1, 150, 0.6); cluster(e[0], e[1], 4, 0.78, 1.25, 1.05); { const m = mid(e, near(0.60), 0.55); cluster(m[0], m[1], 3, 0.72, 1.0, 0.9); }
+    e = branch(0.47, -1, 130, 0.6); cluster(e[0], e[1], 3, 0.75, 1.75, 1.0);
+    e = branch(0.73, -1, 120, 0.6); cluster(e[0], e[1], 4, 0.78, 1.7, 1.0);
+    e = branch(0.84, 1, 110, 0.58); cluster(e[0], e[1], 3, 0.74, 1.2, 1.0);
+    e = branch(0.96, 1, 70, 0.55); cluster(e[0], e[1], 3, 0.70, 1.3, 1.1);
+    e = branch(0.97, -1, 64, 0.55); cluster(e[0], e[1], 3, 0.68, 1.8, 1.0);
+
+    // 侧竹 — medium tone
+    stalk(380, 1000, 352, 432, 18, 4, 6.5, 0.42, { label: '侧竹 · 湖石 · 兰草' });
+    cluster(356, 470, 4, 0.42, 1.6, 1.0); cluster(340, 600, 3, 0.40, 1.9, 0.9);
+
+    // 湖石
+    add(S([[140, 962, .5], [220, 882, .7], [330, 862, .8], [420, 902, .7], [500, 962, .4]], DRY({ radius: 7, conc: 0.55, dry: 0.34 }), { speed: 560, pause: 0.05 }));
+    add(S([[230, 900, .6], [300, 950, .3]], DRY({ radius: 6, conc: 0.48, dry: 0.4 }), { speed: 480, pause: 0.03 }));
+    add(S([[340, 890, .6], [400, 950, .3]], DRY({ radius: 6, conc: 0.48, dry: 0.4 }), { speed: 480, pause: 0.03 }));
+
+    // 兰草
+    const grass = (pts) => add(S(pts, WOLF({ radius: 2.4, conc: 0.55, water: 0.3, dry: 0.16 }), { speed: 760, pause: 0.03 }));
+    grass([[1060, 982, .6], [1090, 852, .5], [1170, 762, .34], [1252, 722, .12]]);
+    grass([[1060, 982, .6], [1032, 862, .5], [972, 792, .34], [892, 762, .12]]);
+    grass([[1060, 982, .6], [1112, 882, .46], [1202, 832, .3], [1294, 822, .1]]);
+    grass([[1060, 982, .55], [1060, 900, .4], [1100, 800, .2], [1140, 700, .08]]);
+    return { strokes: out, seal: { x: 1432, y: 880, text: '清欢', style: 'yin' } };
+  }
+
+  class DemoPlayer {
+    constructor(app) {
+      this.app = app; this.active = false; this.strokes = []; this.i = 0; this.phase = 'idle';
+      this.cur = null; this.d = 0; this.t = 0; this.speedMul = 1.35; this.kind = null; this.label = null;
+      this.x = 0; this.y = 0; this.onLabel = null; this.onEnd = null;
+    }
+    start(kind, speedMul) {
+      const spec = prepare(kind === 'bamboo' ? bamboo() : landscape());
+      this.kind = kind; this.spec = spec;
+      this.strokes = spec.strokes;
+      this.i = 0; this.active = true; this.phase = 'pause'; this.t = 0.35; this.cur = null; this.label = null;
+      if (speedMul) this.speedMul = speedMul;
+      this.app.beginDemoStroke();
+    }
+    stop() {
+      if (!this.active) return;
+      this.active = false; this.phase = 'idle';
+      this.app.endDemoStroke(false);
+      if (this.onEnd) this.onEnd(true);
+    }
+    get progress() { return this.strokes.length ? this.i / this.strokes.length : 0; }
+    _map(pt) { return this.app.demoMap(pt.x, pt.y); }
+    _begin() {
+      const s = this.strokes[this.i], m = this.app.demoScale();
+      const cfg = Object.assign({}, s.cfg, { radius: s.cfg.radius * m, pigment: INK });
+      const p0 = this._map(s.path[0]);
+      this.cur = { s, path: s.path, total: s.path[s.path.length - 1].d, k: 0, dwell: s.dwell[0] || 0, endDwell: s.dwell[1] || 0 };
+      this.app.demoBrushBegin(p0.x, p0.y, s.path[0].p, cfg);
+      this.x = p0.x; this.y = p0.y;
+      if (s.label && s.label !== this.label) { this.label = s.label; if (this.onLabel) this.onLabel(s.label); }
+      this.phase = 'draw'; this.d = 0;
+    }
+    update(dt) {
+      if (!this.active) return;
+      dt = Math.min(dt, 0.05) * this.speedMul;
+      if (this.phase === 'pause') {
+        this.t -= dt;
+        if (this.t <= 0) {
+          if (this.i >= this.strokes.length) { this.active = false; this.phase = 'idle'; this.app.endDemoStroke(true); if (this.onEnd) this.onEnd(false); return; }
+          this._begin();
+        }
+        return;
+      }
+      const c = this.cur, s = c.s;
+      if (c.dwell > 0) { c.dwell -= dt; if (c.dwell > 0) return; }
+      const u = c.total > 0 ? this.d / c.total : 1;
+      const prof = 0.32 + 0.68 * Math.pow(Math.sin(Math.PI * Math.min(1, u)), 0.6);
+      this.d = Math.min(c.total, this.d + s.speed * prof * dt);
+      const path = c.path;
+      while (c.k < path.length - 1 && path[c.k + 1].d <= this.d) c.k++;
+      const a = path[c.k], b = path[Math.min(c.k + 1, path.length - 1)];
+      const seg = b.d - a.d, t = seg > 1e-6 ? clamp((this.d - a.d) / seg, 0, 1) : 0;
+      const m = this._map({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
+      this.x = m.x; this.y = m.y;
+      this.app.demoBrushMove(m.x, m.y, lerp(a.p, b.p, t));
+      if (this.d >= c.total) {
+        if (c.endDwell > 0) { c.endDwell -= dt; if (c.endDwell > 0) return; }
+        this.app.demoBrushEnd();
+        this.i++; this.phase = 'pause'; this.t = s.pause;
+      }
+    }
+  }
+
+  function prepare(spec) {
+    for (const s of spec.strokes) s.path = catmullRom(s.pts.map(p => P(p[0], p[1], p[2])), 2);
+    return spec;
+  }
+
+  global.InkDemo = { DemoPlayer, landscape, bamboo, prepare };
+})(window);
+
+</script>
+<script>
+/* ---- js/export.js ---- */
+(function (global) {
+  'use strict';
+  const U = global.InkUtil;
+  const { clamp } = U;
+  const KAI = '"Kaiti SC","STKaiti","KaiTi","楷体","LiSu",serif';
+
+  function silk(g, x, y, w, h) {
+    g.fillStyle = '#d8d0bd'; g.fillRect(x, y, w, h);
+    const gr = g.createLinearGradient(x, y, x + w, y + h);
+    gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(60,44,24,0.08)');
+    g.fillStyle = gr; g.fillRect(x, y, w, h);
+    const cell = Math.max(26, Math.round(w / 26));
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    for (let j = 0, row = 0; y + j * cell < y + h + cell; j++, row++) {
+      for (let i = 0; i * cell < w + cell; i++) {
+        const cx = x + i * cell + (row % 2 ? cell / 2 : 0), cy = y + j * cell, r = cell * 0.16;
+        g.fillStyle = 'rgba(255,255,255,0.13)';
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 2 + Math.PI / 4;
+          g.beginPath(); g.ellipse(cx + Math.cos(a) * r, cy + Math.sin(a) * r, r * 0.62, r * 0.62, 0, 0, 6.283); g.fill();
+        }
+        g.fillStyle = 'rgba(110,88,56,0.10)';
+        g.beginPath(); g.arc(cx, cy, r * 0.34, 0, 6.283); g.fill();
+      }
+    }
+    g.restore();
+  }
+  function wood(g, x, y, w, h, horizontal) {
+    const gr = horizontal ? g.createLinearGradient(0, y, 0, y + h) : g.createLinearGradient(x, 0, x + w, 0);
+    gr.addColorStop(0, '#2a1d14'); gr.addColorStop(0.28, '#5c4230'); gr.addColorStop(0.55, '#3b2a1e'); gr.addColorStop(1, '#1e140e');
+    g.fillStyle = gr; g.fillRect(x, y, w, h);
+  }
+  function softShadow(g, x, y, w, h, blur, alpha) {
+    g.save();
+    g.shadowColor = 'rgba(30,20,10,' + alpha + ')'; g.shadowBlur = blur; g.shadowOffsetY = blur * 0.25;
+    g.fillStyle = 'rgba(0,0,0,0.001)';
+    g.fillRect(x, y, w, h);
+    g.restore();
+  }
+
+  function mountScroll(art) {
+    const W = art.width, H = art.height;
+    const side = Math.round(W * 0.085), top = Math.round(H * 0.21), bottom = Math.round(H * 0.085), rod = Math.round(H * 0.017);
+    const c = document.createElement('canvas'); c.width = W + side * 2; c.height = H + top + bottom + rod * 2;
+    const g = c.getContext('2d');
+    const bw = Math.round(W * 0.014);
+    silk(g, 0, 0, c.width, c.height);
+    // hanging cord
+    g.strokeStyle = '#6d5a44'; g.lineWidth = Math.max(2, rod * 0.22);
+    g.beginPath(); g.moveTo(c.width * 0.5 - W * 0.16, rod * 0.6); g.lineTo(c.width * 0.5, 0); g.lineTo(c.width * 0.5 + W * 0.16, rod * 0.6); g.stroke();
+    // inner border (隔水) and the painting
+    g.fillStyle = '#c6b99f'; g.fillRect(side - bw, top - bw, W + bw * 2, H + bw * 2);
+    g.strokeStyle = 'rgba(90,70,44,0.35)'; g.lineWidth = Math.max(1, W * 0.0012);
+    g.strokeRect(side - bw, top - bw, W + bw * 2, H + bw * 2);
+    softShadow(g, side, top, W, H, W * 0.012, 0.35);
+    g.drawImage(art, side, top);
+    // rods with knobs
+    wood(g, 0, 0, c.width, rod, true);
+    wood(g, 0, c.height - rod * 1.5, c.width, rod * 1.5, true);
+    const kn = Math.round(rod * 0.9);
+    for (const yy of [0, c.height - rod * 1.5]) {
+      wood(g, -kn * 0.01, yy + (yy ? 0 : 0), 0, 0, true);
+      g.fillStyle = '#2a1d14';
+      g.fillRect(0, yy + (yy ? rod * 0.2 : 0), kn * 0.5, yy ? rod * 1.1 : rod * 0.8);
+      g.fillRect(c.width - kn * 0.5, yy + (yy ? rod * 0.2 : 0), kn * 0.5, yy ? rod * 1.1 : rod * 0.8);
+    }
+    return c;
+  }
+
+  function mountFrame(art) {
+    const W = art.width, H = art.height, m = Math.min(W, H);
+    const mat = Math.round(m * 0.09), fr = Math.round(m * 0.05);
+    const c = document.createElement('canvas'); c.width = W + (mat + fr) * 2; c.height = H + (mat + fr) * 2;
+    const g = c.getContext('2d');
+    g.fillStyle = '#2c1f16'; g.fillRect(0, 0, c.width, c.height);
+    wood(g, 0, 0, c.width, fr, true); wood(g, 0, c.height - fr, c.width, fr, true);
+    wood(g, 0, 0, fr, c.height, false); wood(g, c.width - fr, 0, fr, c.height, false);
+    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = Math.max(1, m * 0.002); g.strokeRect(fr, fr, c.width - fr * 2, c.height - fr * 2);
+    g.fillStyle = '#f4f1ea'; g.fillRect(fr, fr, c.width - fr * 2, c.height - fr * 2);
+    const x = fr + mat, y = fr + mat;
+    g.strokeStyle = 'rgba(176,141,79,0.8)'; g.lineWidth = Math.max(1, m * 0.0016);
+    g.strokeRect(x - mat * 0.16, y - mat * 0.16, W + mat * 0.32, H + mat * 0.32);
+    softShadow(g, x, y, W, H, m * 0.01, 0.3);
+    g.drawImage(art, x, y);
+    return c;
+  }
+
+  function drawInscription(g, W, H, text, app) {
+    const fs = Math.round(H * 0.038);
+    g.save();
+    g.font = fs + 'px ' + KAI; g.textAlign = 'center'; g.textBaseline = 'top';
+    const x = W - W * 0.07;
+    let y = H * 0.065;
+    for (const ch of Array.from(text.replace(/\s+/g, ''))) {
+      if (ch === '|' || ch === '·') { y += fs * 0.55; continue; }
+      g.fillStyle = 'rgba(26,24,22,0.92)';
+      g.fillText(ch, x, y); y += fs * 1.14;
+    }
+    const seal = global.InkSeal.renderSeal(app.sealText || '墨韵', 'yin', 220, (app.sealSeed | 0) + 5, 0.4);
+    const sh = fs * 2.0, sw = sh * seal.aspect;
+    g.globalAlpha = 0.93; g.drawImage(seal.canvas, x - sw / 2, y + fs * 0.2, sw, sh);
+    g.restore();
+  }
+
+  // Build the finished image. opts: { mount: 'none'|'scroll'|'frame', inscription: string, maxLong: number }
+  function compose(app, opts) {
+    opts = opts || {};
+    const srcW = app.canvas.width, srcH = app.canvas.height, long = Math.max(srcW, srcH);
+    const target = opts.maxLong || clamp(long * 2, 2000, 4096);
+    const scale = target / long;
+    const W = Math.round(srcW * scale), H = Math.round(srcH * scale);
+    const paper = global.InkPaper.PAPERS[app.paperKey];
+    // re-generate the paper texture at export density so fibres stay crisp, then restore the on-screen one
+    if (!app.sim.is2D) app.sim.setPaper(paper, app.cssW, app.cssH, W / app.cssW);
+    const px = app.sim.renderToPixels(W, H, { seal: false, wipe: 0 });
+    if (!app.sim.is2D) app.sim.setPaper(paper, app.cssW, app.cssH);
+    app.needsRender = true;
+    const art = document.createElement('canvas'); art.width = W; art.height = H;
+    const g = art.getContext('2d');
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    g.putImageData(img, 0, 0);
+    if (app.fish.active() && app.fishCanvas.width) g.drawImage(app.fishCanvas, 0, 0, W, H);
+    for (const s of app.activeSeals()) {
+      g.save();
+      g.translate(s.x * scale, s.y * scale); g.rotate(s.rot); g.globalAlpha = 0.94;
+      g.drawImage(s.canvas, -s.w * scale / 2, -s.h * scale / 2, s.w * scale, s.h * scale);
+      g.restore();
+    }
+    if (opts.inscription) drawInscription(g, W, H, opts.inscription, app);
+    if (opts.mount === 'scroll') return mountScroll(art);
+    if (opts.mount === 'frame') return mountFrame(art);
+    return art;
+  }
+
+  function download(canvas, name) {
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }, 'image/png');
+  }
+
+  const GAN = '甲乙丙丁戊己庚辛壬癸', ZHI = '子丑寅卯辰巳午未申酉戌亥';
+  const MONTHS = ['孟春', '仲春', '季春', '孟夏', '仲夏', '季夏', '孟秋', '仲秋', '季秋', '孟冬', '仲冬', '季冬'];
+  function dateLine(d) {
+    d = d || new Date();
+    const y = d.getFullYear();
+    return GAN.charAt((y - 4) % 10) + ZHI.charAt((y - 4) % 12) + '年' + MONTHS[d.getMonth()];
+  }
+
+  global.InkExport = { compose, download, dateLine };
+})(window);
+
+</script>
+<script>
+/* ---- js/ui.js ---- */
+(function () {
+  'use strict';
+  const B = window.InkBrush;
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const UI = window.InkUI = { app: null, pop: null, exp: { mount: 'none', insc: true } };
+
+  // 后天八卦 ring (south at the top). bits are read inner -> outer.
+  const TRIGRAMS = [
+    { name: '离', dir: '南', bits: [1, 0, 1] }, { name: '坤', dir: '西南', bits: [0, 0, 0] },
+    { name: '兑', dir: '西', bits: [0, 1, 1] }, { name: '乾', dir: '西北', bits: [1, 1, 1] },
+    { name: '坎', dir: '北', bits: [0, 1, 0] }, { name: '艮', dir: '东北', bits: [1, 0, 0] },
+    { name: '震', dir: '东', bits: [0, 0, 1] }, { name: '巽', dir: '东南', bits: [1, 1, 0] },
+  ];
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+  function buildDial(svg) {
+    svg.setAttribute('viewBox', '-100 -100 200 200');
+    svg.appendChild(svgEl('circle', { r: 94, fill: 'none', stroke: 'rgba(31,28,26,.55)', 'stroke-width': 0.8 }));
+    svg.appendChild(svgEl('circle', { r: 76, fill: 'none', stroke: 'rgba(31,28,26,.16)', 'stroke-width': 0.6 }));
+    svg.appendChild(svgEl('circle', { r: 46, fill: 'none', stroke: 'rgba(31,28,26,.12)', 'stroke-width': 0.6 }));
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, t = TRIGRAMS[i];
+      const g = svgEl('g', { transform: 'rotate(' + (i * 45) + ')' });
+      for (let k = 0; k < 3; k++) {
+        const y = -(56 + k * 6.2);
+        if (t.bits[k]) g.appendChild(svgEl('line', { x1: -7.5, y1: y, x2: 7.5, y2: y, stroke: 'rgba(31,28,26,.72)', 'stroke-width': 2.1 }));
+        else {
+          g.appendChild(svgEl('line', { x1: -7.5, y1: y, x2: -1.8, y2: y, stroke: 'rgba(31,28,26,.72)', 'stroke-width': 2.1 }));
+          g.appendChild(svgEl('line', { x1: 1.8, y1: y, x2: 7.5, y2: y, stroke: 'rgba(31,28,26,.72)', 'stroke-width': 2.1 }));
+        }
+      }
+      svg.appendChild(g);
+      void a;
+    }
+    [['南', 0, -86], ['西', 86, 3], ['北', 0, 91], ['东', -86, 3]].forEach(([ch, x, y]) => {
+      const t = svgEl('text', { x, y, 'text-anchor': 'middle', 'font-size': 9.5, fill: 'rgba(31,28,26,.5)', 'font-family': 'inherit' });
+      t.textContent = ch; svg.appendChild(t);
+    });
+    const needle = svgEl('g', { id: 'windNeedle' });
+    needle.appendChild(svgEl('line', { x1: 0, y1: 12, x2: 0, y2: -38, stroke: '#c2372b', 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
+    needle.appendChild(svgEl('path', { d: 'M-4 -30L0 -41L4 -30', fill: 'none', stroke: '#c2372b', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    needle.appendChild(svgEl('circle', { r: 2.4, fill: '#c2372b' }));
+    svg.appendChild(needle);
+  }
+
+  UI.init = function (app) {
+    UI.app = app;
+    // brushes
+    document.querySelectorAll('#gBrush .brush').forEach(btn => btn.addEventListener('click', () => { app.audio.ensure(); app.audio.tick(); app.setTool(btn.dataset.tool); }));
+    // sliders
+    const bind = (id, fn) => $(id).addEventListener('input', e => fn(+e.target.value));
+    bind('sConc', v => app.setConc(v));
+    bind('sWater', v => app.setWater(v / 100));
+    bind('sSize', v => app.setSize(v / 100));
+    // ink levels
+    const lv = $('levels');
+    B.INK_LEVELS.forEach(l => {
+      const b = document.createElement('button');
+      b.textContent = l.name; b.dataset.name = l.name; b.title = l.name + '墨';
+      b.addEventListener('click', () => { app.audio.tick(); app.setConc(B.sliderFromConc(l.conc)); });
+      lv.appendChild(b);
+    });
+    // pigment dishes
+    const dishes = $('dishes');
+    Object.keys(B.PIGMENTS).forEach(k => {
+      const p = B.PIGMENTS[k];
+      const b = document.createElement('button');
+      b.className = 'dish'; b.dataset.pig = k; b.style.setProperty('--c', p.hex); b.title = p.name;
+      b.innerHTML = '<i></i><span>' + p.name + '</span>';
+      b.addEventListener('click', () => { app.audio.tick(); app.setPigment(k); });
+      dishes.appendChild(b);
+    });
+    // paper
+    document.querySelectorAll('#papers button').forEach(b => b.addEventListener('click', () => app.setPaper(b.dataset.paper)));
+    // slab footer
+    $('bSound').addEventListener('click', () => { app.audio.ensure(); app.audio.setEnabled(!app.audio.enabled); if (app.audio.enabled) app.audio.tick(); UI.refresh(app); });
+    $('bDebug').addEventListener('click', () => app.toggleDebug());
+    // rail
+    const act = {
+      undo: () => app.undo(), redo: () => app.redo(),
+      landscape: () => app.startDemo('landscape'), bamboo: () => app.startDemo('bamboo'),
+      wind: () => UI.openPop('wind'), fish: () => app.cycleFish(), seal: () => UI.openPop('seal'),
+      paper: () => app.newPaper(), export: () => UI.openPop('export'), immersive: () => app.toggleUI(),
+    };
+    document.querySelectorAll('#rail button').forEach(b => b.addEventListener('click', () => { app.audio.ensure(); app.audio.tick(); const f = act[b.dataset.act]; if (f) f(); }));
+    $('showUI').addEventListener('click', () => app.toggleUI());
+    document.addEventListener('pointerdown', e => {
+      if (UI.pop && !e.target.closest('.pop') && !e.target.closest('#rail')) UI.closePops();
+    });
+    // wind dial
+    const dial = $('windDial');
+    buildDial(dial);
+    const drag = e => {
+      const r = dial.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      if (Math.hypot(dx, dy) < 4) return;
+      app.setWind(true, Math.atan2(dx, -dy));
+    };
+    dial.addEventListener('pointerdown', e => { try { dial.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } dial._drag = true; drag(e); });
+    dial.addEventListener('pointermove', e => { if (dial._drag) drag(e); });
+    const end = () => { dial._drag = false; };
+    dial.addEventListener('pointerup', end); dial.addEventListener('pointercancel', end);
+    document.querySelectorAll('#windLevels button').forEach(b => b.addEventListener('click', () => { app.audio.tick(); app.setWind(true, null, +b.dataset.level); }));
+    $('windToggle').addEventListener('click', () => app.toggleWind());
+    // seal workshop
+    const st = $('sealText');
+    st.addEventListener('input', () => { app.sealText = st.value.replace(/\s+/g, '').slice(0, 4) || '墨韵'; app.refreshSeal(); });
+    st.addEventListener('keydown', e => { if (e.key === 'Enter') { st.blur(); UI.closePops(); app.enterSealMode(); } });
+    document.querySelectorAll('#sealStyles button').forEach(b => b.addEventListener('click', () => { app.audio.tick(); app.sealStyle = b.dataset.style; app.refreshSeal(); }));
+    let wearRaf = 0;
+    $('sealWear').addEventListener('input', e => { app.sealWear = +e.target.value / 100; cancelAnimationFrame(wearRaf); wearRaf = requestAnimationFrame(() => app.refreshSeal()); });
+    $('sealReroll').addEventListener('click', () => { app.audio.tick(); app.sealSeed = 1 + Math.floor(Math.random() * 9999); app.refreshSeal(); });
+    $('sealGo').addEventListener('click', () => { UI.closePops(); app.enterSealMode(); });
+    // export
+    document.querySelectorAll('#expMount button').forEach(b => b.addEventListener('click', () => { UI.exp.mount = b.dataset.mount; UI.syncExport(); UI.renderExport(); }));
+    $('expInsc').addEventListener('change', e => { UI.exp.insc = e.target.checked; UI.syncExport(); UI.renderExport(); });
+    let expRaf = 0;
+    $('expText').addEventListener('input', () => { cancelAnimationFrame(expRaf); expRaf = requestAnimationFrame(() => { UI.syncExport(); UI.renderExport(); }); });
+    $('expGo').addEventListener('click', () => {
+      const o = UI.expOpts();
+      const c = window.InkExport.compose(app, o);
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      window.InkExport.download(c, '墨韵-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.png');
+      app.toast('已导出 ' + c.width + ' × ' + c.height + ' PNG');
+    });
+    $('expText').value = '溪山清远 ' + window.InkExport.dateLine();
+    UI.sync(app); UI.refresh(app); UI.syncWind(app); UI.syncExport();
+    if (app.currentSeal) UI.showSeal(app.currentSeal);
+  };
+
+  UI.sync = function (app) {
+    const b = app.brush, tool = b.tool.key;
+    document.querySelectorAll('#gBrush .brush').forEach(el => el.classList.toggle('on', el.dataset.tool === tool));
+    const sc = $('sConc'), sw = $('sWater'), ss = $('sSize');
+    if (document.activeElement !== sc) sc.value = Math.round(B.sliderFromConc(b.conc));
+    if (document.activeElement !== sw) sw.value = Math.round(b.water * 100);
+    if (document.activeElement !== ss) ss.value = Math.round(b.sizeMul * 100);
+    [sc, sw, ss].forEach(el => el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%'));
+    let best = B.INK_LEVELS[0];
+    for (const l of B.INK_LEVELS) if (Math.abs(l.conc - b.conc) < Math.abs(best.conc - b.conc)) best = l;
+    $('oConc').textContent = tool === 'water' ? '清' : best.name;
+    $('oWater').textContent = b.water < 0.2 ? '枯' : b.water < 0.62 ? '润' : '湿';
+    $('oSize').textContent = b.sizeMul < 0.7 ? '细' : b.sizeMul < 1.35 ? '中' : b.sizeMul < 2.0 ? '粗' : '巨';
+    document.querySelectorAll('#levels button').forEach(el => el.classList.toggle('on', el.dataset.name === best.name && tool !== 'water'));
+    document.querySelectorAll('#dishes .dish').forEach(el => el.classList.toggle('on', el.dataset.pig === b.pigment.key));
+    document.querySelectorAll('#papers button').forEach(el => el.classList.toggle('on', el.dataset.paper === app.paperKey));
+    document.body.classList.toggle('is-water', tool === 'water');
+  };
+
+  UI.refresh = function (app) {
+    $('bUndo').disabled = !app.sim.canUndo(); $('bRedo').disabled = !app.sim.canRedo();
+    const f = $('bFish'); f.classList.toggle('on', app.fishCount > 0); f.querySelector('span').textContent = app.fishCount ? '游鱼×' + app.fishCount : '游鱼';
+    $('bWind').classList.toggle('on', app.wind.on);
+    $('bSeal').classList.toggle('on', app.mode === 'seal');
+    $('bLand').classList.toggle('on', app.demo.active && app.demo.kind === 'landscape');
+    $('bBamboo').classList.toggle('on', app.demo.active && app.demo.kind === 'bamboo');
+    $('bDebug').classList.toggle('on', app.debugView);
+    $('bSound').classList.toggle('on', app.audio.enabled);
+    const load = app.brush.down ? app.brush.load : app.brush.tool.loadStart;
+    $('loadBar').style.transform = 'scaleX(' + clamp(load, 0, 1).toFixed(3) + ')';
+  };
+
+  UI.syncWind = function (app) {
+    const w = app.wind, n = $('windNeedle');
+    if (!n) return;
+    const deg = ((w.angle * 180 / Math.PI) % 360 + 360) % 360;
+    n.setAttribute('transform', 'rotate(' + deg.toFixed(1) + ')');
+    const idx = Math.round(deg / 45) % 8, src = (idx + 4) % 8;
+    $('windLabel').textContent = TRIGRAMS[src].name + ' · ' + TRIGRAMS[src].dir + '风　墨向' + TRIGRAMS[idx].dir;
+    document.querySelectorAll('#windLevels button').forEach(b => b.classList.toggle('on', +b.dataset.level === w.level));
+    $('windToggle').textContent = w.on ? '停风' : '启风';
+    $('windToggle').classList.toggle('on', w.on);
+    $('bWind').classList.toggle('on', w.on);
+  };
+
+  UI.showSeal = function (seal) {
+    const cv = $('sealPrev'); if (!cv || !seal) return;
+    const d = Math.min(window.devicePixelRatio || 1, 2), box = 104;
+    cv.width = box * d; cv.height = box * d; cv.style.width = box + 'px'; cv.style.height = box + 'px';
+    const g = cv.getContext('2d');
+    g.fillStyle = '#f1ece0'; g.fillRect(0, 0, cv.width, cv.height);
+    const s = Math.min(cv.width * 0.8 / seal.canvas.width, cv.height * 0.8 / seal.canvas.height);
+    g.drawImage(seal.canvas, (cv.width - seal.canvas.width * s) / 2, (cv.height - seal.canvas.height * s) / 2, seal.canvas.width * s, seal.canvas.height * s);
+    const ghost = $('sealGhost');
+    if (ghost) { ghost.style.backgroundImage = 'url(' + seal.canvas.toDataURL('image/png') + ')'; }
+  };
+
+  UI.expOpts = function () {
+    return { mount: UI.exp.mount, inscription: UI.exp.insc ? ($('expText').value || '').trim() : '' };
+  };
+  UI.syncExport = function () {
+    document.querySelectorAll('#expMount button').forEach(b => b.classList.toggle('on', b.dataset.mount === UI.exp.mount));
+    $('expInsc').checked = UI.exp.insc;
+    $('expText').disabled = !UI.exp.insc;
+  };
+  UI.renderExport = function () {
+    const app = UI.app, cv = $('expPrev');
+    const c = window.InkExport.compose(app, Object.assign(UI.expOpts(), { maxLong: 1000 }));
+    const boxW = 218, boxH = 250;
+    const s = Math.min(boxW / c.width, boxH / c.height);
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(c.width * s * d); cv.height = Math.round(c.height * s * d);
+    cv.style.width = Math.round(c.width * s) + 'px'; cv.style.height = Math.round(c.height * s) + 'px';
+    const g = cv.getContext('2d');
+    g.fillStyle = '#e9e3d5'; g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(c, 0, 0, cv.width, cv.height);
+    const long = Math.max(app.canvas.width, app.canvas.height);
+    const target = clamp(long * 2, 2000, 4096);
+    $('expInfo').textContent = '成品约 ' + Math.round(app.canvas.width * target / long) + ' × ' + Math.round(app.canvas.height * target / long) + ' px';
+  };
+
+  UI.openPop = function (name) {
+    if (UI.pop === name) { UI.closePops(); return; }
+    UI.closePops();
+    const el = $('pop' + name.charAt(0).toUpperCase() + name.slice(1));
+    const btn = document.querySelector('#rail [data-act="' + name + '"]');
+    if (!el || !btn) return;
+    el.classList.add('open');
+    const r = btn.getBoundingClientRect(), pr = el.getBoundingClientRect();
+    const top = clamp(r.top + r.height / 2 - pr.height / 2, 12, Math.max(12, window.innerHeight - pr.height - 12));
+    el.style.top = top + 'px';
+    el.style.right = Math.max(12, window.innerWidth - r.left + 10) + 'px';
+    UI.pop = name;
+    if (name === 'seal' && UI.app.currentSeal) UI.showSeal(UI.app.currentSeal);
+    if (name === 'export') UI.renderExport();
+    if (name === 'wind') UI.syncWind(UI.app);
+  };
+  UI.closePops = function () {
+    document.querySelectorAll('.pop.open').forEach(el => el.classList.remove('open'));
+    UI.pop = null;
+  };
+})();
+
+</script>
+<script>
+/* ---- js/main.js ---- */
+(function () {
+  'use strict';
+  const U = window.InkUtil;
+  const { clamp, lerp, ease } = U;
+  const B = window.InkBrush;
+  const $ = id => document.getElementById(id);
+  const WIND_STR = [0.016, 0.036, 0.07];
+
+  const App = window.InkApp = {
+    sim: null, brush: null, fish: null, audio: null, demo: null, canvas: null, fishCanvas: null,
+    paperKey: 'sheng', mode: 'draw', debugView: false, uiHidden: false, fishCount: 0,
+    sealLog: [], sealCount: 0, sealCache: {}, currentSeal: null, sealStyle: 'yang', sealText: '墨韵', sealWear: 0.45, sealSeed: 7,
+    wind: { on: false, angle: 0.7, level: 1 },
+    pointer: { x: -999, y: -999, inside: false, down: false, vx: 0 },
+    acc: 0, frameNo: 0, wet: false, wetGrid: null, activeUntil: 0, needsRender: true,
+    perf: { ema: 0, bad: 0, locked: false },
+    wipe: null, manual: false, clock: 0, free: { x0: 0, y0: 0, x1: 1, y1: 1 }, _demo: { s: 1, ox: 0, oy: 0 },
+  };
+
+  const now = () => performance.now() / 1000;
+  const pressureOf = e => (e.pointerType === 'pen' ? clamp(e.pressure || 0.5, 0.05, 1) : 0.5);
+
+  // ------------------------------------------------------------------ boot
+  App.init = function () {
+    App.canvas = $('paper'); App.fishCanvas = $('fishLayer');
+    const qs = new URLSearchParams(location.search);
+    try {
+      App.sim = new window.InkSim(App.canvas);
+    } catch (err) {
+      console.warn('WebGL2 float pipeline unavailable, using the 2D fallback:', err);
+      App.sim = new window.Ink2DFallback(App.canvas);
+      App.fallbackReason = String((err && err.message) || err);
+    }
+    if (qs.get('q')) { App.sim.setQuality(+qs.get('q')); App.perf.locked = true; }
+    App.brush = new B.Brush(App.sim);
+    App.fish = new window.InkFish.FishLayer(App.fishCanvas, App.sim);
+    App.audio = new window.InkAudio.InkAudio();
+    App.demo = new window.InkDemo.DemoPlayer(App);
+    App.demo.onLabel = App.showCaption; App.demo.onEnd = App.onDemoEnd;
+    App.sealCanvas = document.createElement('canvas');
+    App.resize(true);
+    App.bindPointer(); App.bindKeys();
+    App.currentSeal = window.InkSeal.renderSeal(App.sealText, App.sealStyle, 320, App.sealSeed, App.sealWear);
+    if (window.InkUI) window.InkUI.init(App);
+    let rt = 0;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => App.resize(false), 160); });
+    App.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); App.toast('图形上下文丢失，请刷新页面'); });
+    App.last = performance.now();
+    requestAnimationFrame(App.loop);
+    const ld = $('loading'); if (ld) ld.classList.add('gone');
+    if (App.sim.is2D) App.toast('当前环境不支持 WebGL2 浮点渲染，已切换为静态墨迹模式');
+    App.clock = now();
+  };
+
+  App.resize = function (initial) {
+    const w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    App.cssW = w; App.cssH = h; App.dpr = dpr;
+    App.sim.resize(w, h, dpr);
+    const key = w + 'x' + h + '@' + dpr;
+    if (initial || App._paperKey !== key) {
+      App._paperKey = key;
+      App.sim.setPaper(window.InkPaper.PAPERS[App.paperKey], w, h);
+    }
+    App.fish.resize(w, h, dpr);
+    App.sealCanvas.width = App.canvas.width; App.sealCanvas.height = App.canvas.height;
+    App.redrawSeals();
+    App.updateBounds();
+    App.needsRender = true; App.wake(0.4);
+  };
+
+  App.updateBounds = function () {
+    const slab = $('slab'), rail = $('rail');
+    const w = App.cssW, h = App.cssH;
+    let x0 = 24, x1 = w - 24;
+    if (!App.uiHidden && slab && rail) {
+      const a = slab.getBoundingClientRect(), b = rail.getBoundingClientRect();
+      if (a.width) x0 = a.right + 18;
+      if (b.width) x1 = b.left - 18;
+    }
+    App.free = { x0, y0: 22, x1: Math.max(x0 + 80, x1), y1: h - 22 };
+    App.fish.setBounds(App.free.x0, App.free.y0, App.free.x1, App.free.y1);
+    if (App.demo.active) App.demoRect();
+  };
+
+  App.wake = function (sec) { App.activeUntil = Math.max(App.activeUntil, now() + sec); };
+
+  // ------------------------------------------------------------------ frame
+  App.tick = function (dt, t) {
+    const sim = App.sim, brush = App.brush;
+    App.frameNo++;
+    if (App.demo.active) App.demo.update(dt);
+    brush.frame(dt);
+    if (App.fish.active()) { App.fish.update(dt, App.wetGrid); App.fish.stir(); App.fish.draw(); }
+    if (brush.down || App.demo.active) App.activeUntil = Math.max(App.activeUntil, t + 1.0);
+
+    if (App.wipe) {
+      const wp = App.wipe;
+      wp.t += dt;
+      const k = clamp(wp.t / wp.dur, 0, 1);
+      sim.wipe = lerp(1.09, -0.14, ease.inOutCubic(k));
+      App.needsRender = true;
+      if (k >= 1) { App.wipe = null; sim.wipe = 0; sim.clear(); App.sealCount = 0; App.redrawSeals(); App.needsRender = true; App.wake(0.3); }
+    }
+
+    const active = t < App.activeUntil || App.wet || !!App.wipe;
+    App.acc += dt;
+    let steps = Math.floor(App.acc * 60 + 1e-4);
+    if (steps > 2) { steps = 2; App.acc = 0; } else App.acc -= steps / 60;
+    if (active) for (let i = 0; i < steps; i++) sim.step();
+    if (!active && App.frameNo % 120 === 0) App.needsRender = true;   // refresh now and then while idle
+    if (active || App.needsRender) { sim.render(null, { debug: App.debugView }); App.needsRender = false; }
+
+    // wetness probe doubles as a GPU sync point for the quality governor
+    if (active && !App.wipe && App.frameNo % 20 === 0) {
+      const t0 = performance.now();
+      App.wetGrid = sim.probeWet();
+      App.wet = App.wetGrid.max > 0.012;
+      App.govern((performance.now() - t0) / 20);
+    }
+    App.updateCursor(dt);
+    App.audio.setBrush(brush.down ? brush.speed : 0);
+    if (App.frameNo % 12 === 0 && window.InkUI) window.InkUI.refresh(App);
+  };
+
+  App.govern = function (ms) {
+    const p = App.perf;
+    if (p.locked || App.sim.is2D) return;
+    p.ema = p.ema ? p.ema * 0.6 + ms * 0.4 : ms;
+    if (p.ema > 21) p.bad++; else p.bad = 0;
+    if (p.bad >= 2 && App.sim.level < window.InkSimQuality.length - 1) {
+      App.sim.setQuality(App.sim.level + 1);
+      p.bad = 0; p.ema = 0; App.needsRender = true;
+    }
+  };
+
+  App.loop = function (ts) {
+    requestAnimationFrame(App.loop);
+    if (App.manual) { App.last = ts; return; }
+    const dt = clamp((ts - App.last) / 1000, 0.001, 0.1);
+    App.last = ts;
+    App.clock = ts / 1000;
+    App.tick(dt, App.clock);
+  };
+
+  // ------------------------------------------------------------------ input
+  App.bindPointer = function () {
+    const c = App.canvas;
+    c.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      App.audio.ensure();
+      App.pointer.x = e.clientX; App.pointer.y = e.clientY; App.pointer.inside = true;
+      if (App.demo.active) { App.demo.stop(); App.toast('示范已停止'); return; }
+      if (App.mode === 'seal') { App.stampSeal(e.clientX, e.clientY); return; }
+      try { c.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      App.pushUndo();
+      App.pointer.down = true;
+      App.brush.begin(e.clientX, e.clientY, pressureOf(e));
+      App.dismissHint();
+    });
+    c.addEventListener('pointermove', e => {
+      App.pointer.x = e.clientX; App.pointer.y = e.clientY; App.pointer.inside = true;
+      // App.pointer.down flips at once on pointerup, while brush.down only clears on the next frame
+      if (App.pointer.down && App.brush.down && App.mode === 'draw' && !App.demo.active) {
+        const list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+        if (list && list.length) for (const ev of list) App.brush.move(ev.clientX, ev.clientY, pressureOf(ev));
+        else App.brush.move(e.clientX, e.clientY, pressureOf(e));
+      }
+    });
+    const up = () => { if (App.pointer.down) { App.pointer.down = false; App.brush.end(); } };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    window.addEventListener('pointerup', up);
+    c.addEventListener('pointerleave', () => { App.pointer.inside = false; });
+    c.addEventListener('contextmenu', e => { e.preventDefault(); if (App.mode === 'seal') App.exitSealMode(); });
+  };
+
+  App.bindKeys = function () {
+    window.addEventListener('keydown', e => {
+      const tg = e.target;
+      if (tg && tg.tagName === 'INPUT' && tg.type === 'text') { if (e.key === 'Escape') tg.blur(); return; }
+      const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && k === 'z') { e.preventDefault(); if (e.shiftKey) App.redo(); else App.undo(); return; }
+      if (ctrl && k === 'y') { e.preventDefault(); App.redo(); return; }
+      if (ctrl || e.altKey) return;
+      const ui = window.InkUI;
+      if (k === 'escape') { if (App.demo.active) App.demo.stop(); if (App.mode === 'seal') App.exitSealMode(); if (ui) ui.closePops(); }
+      else if (k === '1') App.setTool('wolf');
+      else if (k === '2') App.setTool('big');
+      else if (k === '3') App.setTool('dry');
+      else if (k === '4') App.setTool('water');
+      else if (k === '[') App.setSize(App.brush.sizeMul - 0.12);
+      else if (k === ']') App.setSize(App.brush.sizeMul + 0.12);
+      else if (k === 'w') App.toggleWind();
+      else if (k === 'f') App.cycleFish();
+      else if (k === 's') { if (App.mode === 'seal') App.exitSealMode(); else App.enterSealMode(); }
+      else if (k === 'n') App.newPaper();
+      else if (k === 'e') { if (ui) ui.openPop('export'); }
+      else if (k === 'h') App.toggleUI();
+      else if (k === 'd') App.toggleDebug();
+    });
+  };
+
+  // ------------------------------------------------------------------ brush / ink settings
+  App.setTool = function (key) {
+    App.brush.setTool(key);
+    if (window.InkUI) window.InkUI.sync(App);
+  };
+  App.setPigment = function (key) {
+    App.brush.pigment = B.PIGMENTS[key];
+    if (App.brush.tool.key === 'water') App.brush.setTool('wolf');
+    if (window.InkUI) window.InkUI.sync(App);
+  };
+  App.setConc = function (slider) { App.brush.conc = B.concFromSlider(slider); if (window.InkUI) window.InkUI.sync(App); };
+  App.setWater = function (v) { App.brush.water = clamp(v, 0, 1); if (window.InkUI) window.InkUI.sync(App); };
+  App.setSize = function (mul) { App.brush.sizeMul = clamp(mul, 0.3, 2.6); if (window.InkUI) window.InkUI.sync(App); };
+  App.setPaper = function (key) {
+    if (key === App.paperKey) return;
+    App.paperKey = key;
+    App.sim.setPaper(window.InkPaper.PAPERS[key], App.cssW, App.cssH);
+    App.needsRender = true; App.wake(0.3);
+    App.audio.tick();
+    App.toast(window.InkPaper.PAPERS[key].name + ' · ' + window.InkPaper.PAPERS[key].hint);
+    if (window.InkUI) window.InkUI.sync(App);
+  };
+
+  // ------------------------------------------------------------------ history / paper
+  App.pushUndo = function () {
+    App.sim.pushUndo({ seals: App.sealCount });
+    if (window.InkUI) window.InkUI.refresh(App);
+  };
+  App.undo = function () {
+    const m = App.sim.undo({ seals: App.sealCount });
+    if (!m) { App.toast('无可撤销'); return; }
+    App.sealCount = m.seals || 0;
+    App.redrawSeals(); App.needsRender = true; App.wake(1.5);
+    if (window.InkUI) window.InkUI.refresh(App);
+    App.audio.tick();
+  };
+  App.redo = function () {
+    const m = App.sim.redo({ seals: App.sealCount });
+    if (!m) { App.toast('无可重做'); return; }
+    if (m.seals != null) { App.sealCount = m.seals; App.redrawSeals(); }
+    App.needsRender = true; App.wake(1.5);
+    if (window.InkUI) window.InkUI.refresh(App);
+    App.audio.tick();
+  };
+  App.newPaper = function () {
+    if (App.wipe || App.demo.active) return;
+    App.pushUndo();
+    App.wipe = { t: 0, dur: 1.05 };
+    App.audio.pluck(196, 0.10);
+    App.toast('卷轴换纸');
+  };
+
+  // ------------------------------------------------------------------ wind / fish / debug / ui
+  App.setWind = function (on, angle, level) {
+    App.wind = { on: !!on, angle: angle == null ? App.wind.angle : angle, level: level == null ? App.wind.level : level };
+    const a = App.wind.angle;
+    App.sim.wind = { on: App.wind.on, dx: Math.sin(a), dy: Math.cos(a), str: WIND_STR[App.wind.level] };
+    App.wake(0.6);
+    if (window.InkUI) window.InkUI.syncWind(App);
+  };
+  App.toggleWind = function () {
+    App.setWind(!App.wind.on);
+    App.toast(App.wind.on ? '微风拂墨 · 已开启' : '风已停');
+  };
+  App.cycleFish = function () {
+    App.fishCount = (App.fishCount + 1) % 3;
+    App.fish.setCount(App.fishCount);
+    App.toast(['游鱼已归', '一尾游鱼入画 · 尾鳍搅动未干之墨', '双鱼戏墨'][App.fishCount]);
+    if (App.fishCount) App.audio.drop();
+    if (window.InkUI) window.InkUI.refresh(App);
+  };
+  App.toggleDebug = function () {
+    App.debugView = !App.debugView; App.needsRender = true;
+    App.toast(App.debugView ? '观墨：朱为未干之墨，靛为水痕，墨灰为已干' : '观墨已关');
+    if (window.InkUI) window.InkUI.refresh(App);
+  };
+  App.toggleUI = function () {
+    App.uiHidden = !App.uiHidden;
+    document.body.classList.toggle('immersive', App.uiHidden);
+    App.updateBounds();
+  };
+
+  // ------------------------------------------------------------------ demo
+  App.demoRect = function () {
+    const f = App.free, DW = 1600, DH = 1000;
+    const s = Math.min((f.x1 - f.x0) / DW, (f.y1 - f.y0) / DH) * 0.98;
+    App._demo = { s, ox: f.x0 + ((f.x1 - f.x0) - DW * s) / 2, oy: f.y0 + ((f.y1 - f.y0) - DH * s) / 2 };
+  };
+  App.demoMap = (x, y) => ({ x: App._demo.ox + x * App._demo.s, y: App._demo.oy + y * App._demo.s });
+  App.demoScale = () => App._demo.s;
+  App.beginDemoStroke = function () {};
+  App.demoBrushBegin = function (x, y, p, cfg) { App.brush.begin(x, y, p, cfg); };
+  App.demoBrushMove = function (x, y, p) { App.brush.move(x, y, p); };
+  App.demoBrushEnd = function () { App.brush.end(); };
+  App.startDemo = function (kind) {
+    if (App.demo.active) { App.demo.stop(); return; }
+    App.exitSealMode();
+    App.pushUndo();
+    App.mode = 'demo';
+    App.demoRect();
+    document.body.classList.add('demo-on');
+    App.dismissHint();
+    App.demo.start(kind);
+    App.audio.pluck(kind === 'bamboo' ? 220 : 146.8, 0.14);
+  };
+  App.endDemoStroke = function (finished) {
+    document.body.classList.remove('demo-on');
+    App.mode = 'draw';
+    if (finished) {
+      const sp = App.demo.spec.seal, m = App.demoMap(sp.x, sp.y);
+      setTimeout(() => { if (!App.demo.active) App.stampSeal(m.x, m.y, sp.text, sp.style); }, 650);
+    }
+  };
+  App.onDemoEnd = function (stopped) {
+    App.showCaption('');
+    if (!stopped) { App.audio.pluck(293.7, 0.12); App.toast('示范完成 · 可继续挥毫或清水冲染'); }
+  };
+
+  // ------------------------------------------------------------------ seal
+  App.refreshSeal = function () {
+    App.currentSeal = window.InkSeal.renderSeal(App.sealText, App.sealStyle, 320, App.sealSeed, App.sealWear);
+    if (window.InkUI) window.InkUI.showSeal(App.currentSeal);
+  };
+  App.enterSealMode = function () {
+    if (App.demo.active) App.demo.stop();
+    App.mode = 'seal';
+    document.body.classList.add('seal-mode');
+    App.toast('点击画布落印 · Esc 退出');
+    if (window.InkUI) window.InkUI.sync(App);
+  };
+  App.exitSealMode = function () {
+    if (App.mode !== 'seal') return;
+    App.mode = 'draw';
+    document.body.classList.remove('seal-mode');
+    if (window.InkUI) window.InkUI.sync(App);
+  };
+  App.sealSize = function () { return clamp(Math.min(App.cssW, App.cssH) * 0.118, 56, 128); };
+  App.stampSeal = function (x, y, text, style) {
+    let seal = App.currentSeal;
+    if (text) seal = App.cachedSeal(text, style || 'yang', App.sealSeed + 11);
+    if (!seal) return;
+    App.pushUndo();
+    const h = App.sealSize(), w = h * seal.aspect;
+    // the log is never truncated, so undo / redo can bring a stamped seal back
+    App.sealLog.push({ x, y, w, h, rot: (Math.random() - 0.5) * 0.06, canvas: seal.canvas, aspect: seal.aspect, text: seal.text });
+    App.sealCount = App.sealLog.length;
+    App.redrawSeals();
+    App.audio.stamp();
+    App.sealPress(x, y, w, h);
+    App.toast('钤印 · ' + seal.text);
+  };
+  App.activeSeals = function () { return App.sealLog.slice(0, App.sealCount); };
+  App.cachedSeal = function (text, style, seed) {
+    const key = [text, style, seed, App.sealWear].join('|');
+    if (!App.sealCache[key]) App.sealCache[key] = window.InkSeal.renderSeal(text, style, 320, seed, App.sealWear);
+    return App.sealCache[key];
+  };
+  App.redrawSeals = function () {
+    const c = App.sealCanvas, g = c.getContext('2d'), d = App.dpr;
+    g.clearRect(0, 0, c.width, c.height);
+    for (const s of App.activeSeals()) {
+      g.save();
+      g.translate(s.x * d, s.y * d); g.rotate(s.rot);
+      g.globalAlpha = 0.94;
+      if ('filter' in g) g.filter = 'blur(' + (0.35 * d).toFixed(2) + 'px)';
+      g.drawImage(s.canvas, -s.w * d / 2, -s.h * d / 2, s.w * d, s.h * d);
+      g.restore();
+    }
+    App.sim.setSealTexture(c);
+    App.sim.sealOn = 1;
+    App.needsRender = true;
+  };
+  App.sealPress = function (x, y, w, h) {
+    const el = $('sealBlock');
+    if (!el) return;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.width = (w + 10) + 'px'; el.style.height = (h + 10) + 'px';
+    el.classList.remove('press'); void el.offsetWidth; el.classList.add('press');
+  };
+
+  // ------------------------------------------------------------------ export
+  App.exportCanvas = function (opts) { return window.InkExport.compose(App, opts); };
+
+  // ------------------------------------------------------------------ chrome: cursor, caption, toast, hint
+  App.updateCursor = function (dt) {
+    const cur = $('cursor'), ghost = $('sealGhost'), ring = $('tipRing');
+    if (!cur) return;
+    const demo = App.demo.active;
+    const px = demo ? App.demo.x : App.pointer.x, py = demo ? App.demo.y : App.pointer.y;
+    const vx = (px - (App._cx == null ? px : App._cx)) / Math.max(dt, 1e-3);
+    App._cx = px; App._cy = py;
+    App.pointer.vx = lerp(App.pointer.vx, clamp(vx, -3000, 3000), 0.18);
+    const seal = App.mode === 'seal';
+    const show = !App.uiHidden && (demo || App.pointer.inside || App.pointer.down);
+    const drawing = demo ? App.demo.phase === 'draw' : App.pointer.down;
+    cur.style.opacity = show && !seal ? 1 : 0;
+    cur.style.transform = 'translate3d(' + (px - 10).toFixed(1) + 'px,' + (py - 110).toFixed(1) + 'px,0) rotate(' + (clamp(App.pointer.vx * 0.00009, -0.3, 0.3)).toFixed(3) + 'rad)';
+    cur.classList.toggle('down', drawing);
+    if (ring) {
+      const r = drawing ? App.brush.r : App.brush.tool.radius * App.brush.sizeMul;
+      ring.style.opacity = show && !seal && !demo ? 1 : 0;
+      ring.style.width = ring.style.height = (r * 2).toFixed(1) + 'px';
+      ring.style.transform = 'translate3d(' + (px - r).toFixed(1) + 'px,' + (py - r).toFixed(1) + 'px,0)';
+    }
+    if (ghost) {
+      ghost.style.opacity = show && seal ? 1 : 0;
+      if (seal && App.currentSeal) {
+        const h = App.sealSize(), w = h * App.currentSeal.aspect;
+        ghost.style.width = w.toFixed(1) + 'px'; ghost.style.height = h.toFixed(1) + 'px';
+        ghost.style.transform = 'translate3d(' + (px - w / 2).toFixed(1) + 'px,' + (py - h / 2).toFixed(1) + 'px,0)';
+      }
+    }
+  };
+  let capTimer = 0;
+  App.showCaption = function (text) {
+    const el = $('caption'); if (!el) return;
+    clearTimeout(capTimer);
+    if (!text) { el.classList.remove('show'); return; }
+    el.textContent = text; el.classList.add('show');
+    capTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  };
+  let toastTimer = 0;
+  App.toast = function (text) {
+    const el = $('toast'); if (!el) return;
+    el.textContent = text; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  };
+  App.dismissHint = function () {
+    const el = $('hint'); if (el) el.classList.add('gone');
+  };
+
+  // ------------------------------------------------------------------ debug / automation hooks
+  window.InkStudio = {
+    app: App,
+    ready: false,
+    setManual(on) { App.manual = !!on; },
+    advance(n, dt) { dt = dt || 1 / 60; for (let i = 0; i < n; i++) { App.clock += dt; App.tick(dt, App.clock); } },
+    sync() { const gl = App.sim.gl; if (gl) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } },
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { App.init(); window.InkStudio.ready = true; });
+  else { App.init(); window.InkStudio.ready = true; }
+})();
+
+</script>
+</body>
+</html>

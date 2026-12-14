@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>It's coming. — 纯前端复刻</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <span class="t1">It's coming.</span>
+    <span class="t2">MiniMax H3 预告片 · 纯前端复刻（Canvas / WebGL / Web Audio）</span>
+    <span class="t3" id="src-note"></span>
+  </header>
+
+  <main id="stage-wrap">
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <video id="ref" playsinline preload="auto"></video>
+      <div id="wipe" hidden><i></i></div>
+      <div id="hud" hidden></div>
+      <div id="tagL" class="tag" hidden>原片</div>
+      <div id="tagR" class="tag" hidden>复刻</div>
+    </div>
+  </main>
+
+  <footer id="bar">
+    <button id="b-play" class="ib" title="播放 / 暂停（空格）" aria-label="播放">
+      <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5.5v13l11-6.5z"/></svg>
+      <svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>
+    </button>
+    <button id="b-restart" class="ib" title="从头重播（R）" aria-label="从头重播">
+      <svg viewBox="0 0 24 24"><path d="M12 5V2.2L7.4 6.1 12 10V7.2a5 5 0 1 1-4.9 6h-2A7 7 0 1 0 12 5z"/></svg>
+    </button>
+    <div class="tc"><span id="tc-time">00:00.00</span><span id="tc-frame">F 0000</span></div>
+
+    <div id="seek" title="拖拽回看（←/→ 逐帧）">
+      <div id="seek-track"><div id="seek-fill"></div><div id="seek-ticks"></div><div id="seek-head"></div></div>
+      <div id="seek-tip" hidden></div>
+    </div>
+
+    <button id="b-prev" class="ib sm" title="上一帧（←）" aria-label="上一帧"><svg viewBox="0 0 24 24"><path d="M15.5 5.5v13L6 12zM17.5 5.5h1.6v13h-1.6z"/></svg></button>
+    <button id="b-next" class="ib sm" title="下一帧（→）" aria-label="下一帧"><svg viewBox="0 0 24 24"><path d="M8.5 5.5v13L18 12zM4.9 5.5h1.6v13H4.9z"/></svg></button>
+
+    <div class="vol">
+      <button id="b-mute" class="ib" title="静音 / 音量（M）" aria-label="静音">
+        <svg viewBox="0 0 24 24" class="i-vol"><path d="M4 9.5v5h3.6l4.6 4v-13l-4.6 4z"/><path d="M15 8.6a4.6 4.6 0 0 1 0 6.8l1.1 1.1a6.2 6.2 0 0 0 0-9z" /></svg>
+        <svg viewBox="0 0 24 24" class="i-mute"><path d="M4 9.5v5h3.6l4.6 4v-13l-4.6 4z"/><path d="M15.2 9.4l1.1-1.1 2 2 2-2 1.1 1.1-2 2 2 2-1.1 1.1-2-2-2 2-1.1-1.1 2-2z"/></svg>
+      </button>
+      <input id="vol" type="range" min="0" max="100" value="80" aria-label="音量">
+    </div>
+
+    <span class="sep"></span>
+    <button id="b-import" class="tb" title="导入本地原片（也可直接把视频文件拖进页面）">导入原片</button>
+    <div id="modes" class="seg" hidden>
+      <button data-m="wipe" class="on" title="左右卷帘同步比对">卷帘</button>
+      <button data-m="side" title="并排同步比对">并排</button>
+      <button data-m="stack" title="上下同步比对（复刻在上，原片在下）">上下</button>
+      <button data-m="ref" title="只看原片">原片</button>
+      <button data-m="mine" title="只看复刻">复刻</button>
+    </div>
+    <button id="b-refaudio" class="tb" hidden title="播放时使用原片声音">原片声音</button>
+    <button id="b-hud" class="tb" title="实时遥测角标（I）">遥测</button>
+    <button id="b-fs" class="ib" title="影院全屏（F）" aria-label="全屏">
+      <svg viewBox="0 0 24 24" class="i-fs"><path d="M4 4h6v1.8H5.8V10H4zM14 4h6v6h-1.8V5.8H14zM4 14h1.8v4.2H10V20H4zM18.2 14H20v6h-6v-1.8h4.2z"/></svg>
+      <svg viewBox="0 0 24 24" class="i-fs-x"><path d="M10 4v6H4V8.2h4.2V4zM14 4h1.8v4.2H20V10h-6zM4 14h6v6H8.2v-4.2H4zM14 14h6v1.8h-4.2V20H14z"/></svg>
+    </button>
+    <input id="file" type="file" accept="video/*" hidden>
+  </footer>
+
+  <div id="start">
+    <button id="start-btn" aria-label="播放">
+      <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+    </button>
+    <p>点击播放 · 空格 播放/暂停 · ←/→ 逐帧 · 可拖入原片同步比对</p>
+  </div>
+
+  <div id="drop" hidden><div>松开以导入原片并同步比对</div></div>
+  <div id="toast" hidden></div>
+</div>
+
+<script src="js/font-data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/scenes-gl.js"></script>
+<script src="js/scenes-2d.js"></script>
+<script src="js/scenes-ch2.js"></script>
+<script src="js/scenes-ch3.js"></script>
+<script src="js/scenes-ch4.js"></script>
+<script src="js/scenes-ch5.js"></script>
+<script src="js/scenes-ch6.js"></script>
+<script src="js/scenes-ch7.js"></script>
+<script src="js/scenes-ch8.js"></script>
+<script src="js/scenes-m1.js"></script>
+<script src="js/scenes-m2.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

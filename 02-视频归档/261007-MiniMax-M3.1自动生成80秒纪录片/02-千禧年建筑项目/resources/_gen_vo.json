@@ -1,0 +1,17 @@
+{
+  "requests": [
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n01", "text": "1999 年的中国,有很多栋这样的楼。当年它们被嫌土,而今天,它们就是怀旧的本身。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n02", "text": "那时没有人知道 2000 年长什么样,可他们已经动手盖了。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n03", "text": "房子长出飞碟的顶盖,天线收束成一枚针。直线,太像临时方案。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n04", "text": "圆角、退台、穹顶;不锈钢、镀膜玻璃、彩色釉面砖。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n05", "text": "那时候,一栋楼的幕墙值多少层腰,直接等于一个人对明天的把握。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n06", "text": "招牌爬到楼顶,比楼还高。它在替整座城市相信未来。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.90, "emotion": "neutral", "output_file": "n07", "text": "1999 年 12 月 31 日,程序里埋着一个所有人都算过的错误。全世界屏住呼吸,等它一起发生。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.88, "emotion": "neutral", "output_file": "n08", "text": "2000 年 1 月 1 日,零点。什么也没有发生。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n09", "text": "这批楼承诺的是明天,却用昨天能拿到的材料和技术建成。它们是一座用过去造出来的未来。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.90, "emotion": "neutral", "output_file": "n10", "text": "所以它们是忠实的。别的建筑从不承诺,只有它们认真地相信过。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n11", "text": "今天我们从光滑的玻璃幕墙上读到效率,从它们身上读到相信。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.94, "emotion": "neutral", "output_file": "n12", "text": "铬金属和圆角又回来了。不是我们怀旧成瘾,是我们又开始需要一个关于未来的、具体的形状。" },
+    { "voice_id": "Chinese (Mandarin)_Sincere_Adult", "speed": 0.88, "emotion": "neutral", "output_file": "n13", "text": "1999 年,全世界都怕明天不来。今天我们怕的是:明天来了,却和现在一模一样。" }
+  ]
+}

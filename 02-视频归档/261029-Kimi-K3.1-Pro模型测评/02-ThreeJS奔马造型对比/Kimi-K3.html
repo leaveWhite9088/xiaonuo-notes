@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>2D 奔马动画 · Three.js</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #211a11; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #ui {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(32, 24, 14, .55); backdrop-filter: blur(6px);
+    border-radius: 999px; padding: 6px 10px; user-select: none;
+    font: 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2e3c2;
+  }
+  #ui .tag { opacity: .65; margin-right: 4px; }
+  #ui button {
+    border: none; background: transparent; color: #f2e3c2; cursor: pointer;
+    padding: 5px 11px; border-radius: 999px; font: inherit; white-space: nowrap;
+  }
+  #ui button:hover { background: rgba(242, 227, 194, .15); }
+  #ui button.active { background: #f2e3c2; color: #3a2a17; }
+  #ui .hint { opacity: .45; margin-left: 4px; font-size: 12px; white-space: nowrap; }
+  #ui .tag { white-space: nowrap; }
+  @media (max-width: 640px) { #ui .hint { display: none; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="ui">
+  <span class="tag">2D 奔马</span>
+  <button id="playBtn">暂停</button>
+  <button class="speed" data-s="0.5">0.5×</button>
+  <button class="speed active" data-s="1">1×</button>
+  <button class="speed" data-s="1.5">1.5×</button>
+  <span class="hint">空格 暂停/继续 · R 重新开始</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---------- constants ----------
+  var WORLD_W = 178, WORLD_H = 100;        // fixed internal 16:9 world
+  var ASPECT = WORLD_W / WORLD_H;
+  var GROUND_Y = -25;                       // ground line: bottom quarter of the frame
+  var STRIDE = 0.92;                        // seconds per gallop cycle
+  var SCROLL_SPEED = 80;                    // ground scroll speed (world units / s)
+  var PERIOD = 240;                         // wrap period for parallax layers
+  var TAU = Math.PI * 2;
+  var D2R = Math.PI / 180;
+
+  // ---------- renderer / scene / camera ----------
+  var stage = document.getElementById('stage');
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf6ddaa);
+
+  var camera = new THREE.OrthographicCamera(-WORLD_W / 2, WORLD_W / 2, WORLD_H / 2, -WORLD_H / 2, 0.1, 2000);
+  camera.position.z = 500;
+
+  function resize() {
+    var ww = window.innerWidth, wh = window.innerHeight;
+    var w = ww, h = ww / ASPECT;
+    if (h > wh) { h = wh; w = wh * ASPECT; }
+    renderer.setSize(Math.round(w), Math.round(h));
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- small helpers ----------
+  function flat(geo, color, opacity) {
+    var mat = new THREE.MeshBasicMaterial({ color: color });
+    if (opacity !== undefined && opacity < 1) { mat.transparent = true; mat.opacity = opacity; }
+    return new THREE.Mesh(geo, mat);
+  }
+  function shapeMesh(shape, color, opacity) {
+    return flat(new THREE.ShapeGeometry(shape, 20), color, opacity);
+  }
+  function circle(r, color, opacity, seg) {
+    return flat(new THREE.CircleGeometry(r, seg || 28), color, opacity);
+  }
+
+  // ---------- sky (vertex-color gradient) ----------
+  (function buildSky() {
+    var geo = new THREE.PlaneGeometry(WORLD_W * 1.25, WORLD_H * 1.25, 1, 28);
+    var top = new THREE.Color(0xa8d3e8);
+    var mid = new THREE.Color(0xf9e3b4);
+    var low = new THREE.Color(0xffce7f);
+    var pos = geo.attributes.position;
+    var colors = new Float32Array(pos.count * 3);
+    var c = new THREE.Color();
+    for (var i = 0; i < pos.count; i++) {
+      var t = pos.getY(i) / (WORLD_H * 1.25) + 0.5; // 0 bottom -> 1 top
+      if (t < 0.42) c.copy(low).lerp(mid, t / 0.42);
+      else c.copy(mid).lerp(top, (t - 0.42) / 0.58);
+      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    var sky = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    sky.position.z = -120;
+    scene.add(sky);
+  })();
+
+  // ---------- sun ----------
+  var sunHalo = circle(15, 0xffe6a6, 0.35); sunHalo.position.set(56, 26, -110); scene.add(sunHalo);
+  var sun = circle(8.5, 0xfff3c8); sun.position.set(56, 26, -109); scene.add(sun);
+
+  // ---------- parallax scaffolding ----------
+  var scrollers = [];
+  function addScroller(items, factor) { scrollers.push({ items: items, factor: factor }); }
+  function updateScrollers(dist) {
+    for (var s = 0; s < scrollers.length; s++) {
+      var sc = scrollers[s];
+      for (var i = 0; i < sc.items.length; i++) {
+        var it = sc.items[i];
+        var x = (it.x - dist * sc.factor) % PERIOD;
+        if (x < 0) x += PERIOD;
+        it.obj.position.x = x - PERIOD / 2;
+      }
+    }
+  }
+
+  // ---------- clouds ----------
+  function makeCloud(scale) {
+    var g = new THREE.Group();
+    var blobs = [[0, 0, 5], [5, 0.8, 4], [-5, 0.6, 4.3], [1.6, 2, 3.6]];
+    for (var i = 0; i < blobs.length; i++) {
+      var b = blobs[i];
+      var m = circle(b[2], 0xfff7ea, 0.85);
+      m.position.set(b[0], b[1], 0);
+      g.add(m);
+    }
+    g.scale.set(scale, scale, 1);
+    return g;
+  }
+  (function () {
+    var defs = [{ x: 28, y: 33, s: 1.1 }, { x: 118, y: 27, s: 0.75 }, { x: 188, y: 38, s: 1.3 }];
+    var items = [];
+    defs.forEach(function (d) {
+      var c = makeCloud(d.s);
+      c.position.set(0, d.y, -95);
+      scene.add(c);
+      items.push({ obj: c, x: d.x });
+    });
+    addScroller(items, 0.06);
+  })();
+
+  // ---------- mountains (two rows, different speeds) ----------
+  function makeMountain(w, h, color) {
+    var s = new THREE.Shape();
+    s.moveTo(-w / 2, 0);
+    s.quadraticCurveTo(-w * 0.18, h * 1.02, 0, h);
+    s.quadraticCurveTo(w * 0.22, h * 0.92, w / 2, 0);
+    s.lineTo(-w / 2, 0);
+    return shapeMesh(s, color);
+  }
+  (function () {
+    var far = [{ x: 10, w: 130, h: 26 }, { x: 140, w: 105, h: 19 }];
+    var near = [{ x: 55, w: 95, h: 15 }, { x: 175, w: 115, h: 20 }];
+    var itemsFar = [], itemsNear = [];
+    far.forEach(function (d) {
+      var m = makeMountain(d.w, d.h, 0xbbaac7);
+      m.position.set(0, GROUND_Y, -90);
+      scene.add(m);
+      itemsFar.push({ obj: m, x: d.x });
+    });
+    near.forEach(function (d) {
+      var m = makeMountain(d.w, d.h, 0x8f7ca3);
+      m.position.set(0, GROUND_Y, -85);
+      scene.add(m);
+      itemsNear.push({ obj: m, x: d.x });
+    });
+    addScroller(itemsFar, 0.10);
+    addScroller(itemsNear, 0.18);
+  })();
+
+  // ---------- acacia trees ----------
+  function makeAcacia(scale) {
+    var g = new THREE.Group();
+    var trunk = new THREE.Shape();
+    trunk.moveTo(-0.8, 0); trunk.lineTo(-0.35, 9.5); trunk.lineTo(0.45, 9.5); trunk.lineTo(0.9, 0); trunk.closePath();
+    g.add(shapeMesh(trunk, 0x6b482c));
+    var br = new THREE.Shape();
+    br.moveTo(-0.2, 7); br.lineTo(-4.5, 10.2); br.lineTo(-4.1, 10.8); br.lineTo(0.1, 8.4); br.closePath();
+    g.add(shapeMesh(br, 0x6b482c));
+    var c1 = circle(10, 0x7d8f47); c1.scale.y = 0.34; c1.position.set(0, 11.5, 0); g.add(c1);
+    var c2 = circle(7, 0x8b9b52); c2.scale.y = 0.34; c2.position.set(-3.5, 12.6, 0.1); g.add(c2);
+    var c3 = circle(5, 0x748641); c3.scale.y = 0.34; c3.position.set(4.5, 12.2, 0.1); g.add(c3);
+    g.scale.set(scale, scale, 1);
+    return g;
+  }
+  (function () {
+    var defs = [{ x: 18, s: 1.15 }, { x: 82, s: 0.8 }, { x: 150, s: 1.35 }, { x: 214, s: 0.95 }];
+    var items = [];
+    defs.forEach(function (d) {
+      var t = makeAcacia(d.s);
+      t.position.set(0, GROUND_Y, -60);
+      scene.add(t);
+      items.push({ obj: t, x: d.x });
+    });
+    addScroller(items, 0.34);
+  })();
+
+  // ---------- bushes ----------
+  function makeBush(scale, color) {
+    var g = new THREE.Group();
+    var c1 = circle(4.5, color); c1.scale.y = 0.55; c1.position.set(-2.5, 2.2, 0); g.add(c1);
+    var c2 = circle(5.5, color); c2.scale.y = 0.6; c2.position.set(2, 2.6, 0.1); g.add(c2);
+    var c3 = circle(3.5, 0x93a257); c3.scale.y = 0.55; c3.position.set(0.5, 4.2, 0.2); g.add(c3);
+    g.scale.set(scale, scale, 1);
+    return g;
+  }
+  (function () {
+    var defs = [
+      { x: 44, s: 1, c: 0x8a9a50 }, { x: 76, s: 0.7, c: 0x7c8c48 },
+      { x: 118, s: 1.2, c: 0x8a9a50 }, { x: 168, s: 0.85, c: 0x7c8c48 },
+      { x: 205, s: 1.05, c: 0x8a9a50 }, { x: 236, s: 0.75, c: 0x7c8c48 }
+    ];
+    var items = [];
+    defs.forEach(function (d) {
+      var b = makeBush(d.s, d.c);
+      b.position.set(0, GROUND_Y, -40);
+      scene.add(b);
+      items.push({ obj: b, x: d.x });
+    });
+    addScroller(items, 0.6);
+  })();
+
+  // ---------- ground ----------
+  (function () {
+    var band = flat(new THREE.PlaneGeometry(WORLD_W * 1.3, 25), 0xd9ac5c);
+    band.position.set(0, GROUND_Y - 12.5, -20);
+    scene.add(band);
+    var topStrip = flat(new THREE.PlaneGeometry(WORLD_W * 1.3, 2), 0xe6c078);
+    topStrip.position.set(0, GROUND_Y - 1, -19);
+    scene.add(topStrip);
+    var botStrip = flat(new THREE.PlaneGeometry(WORLD_W * 1.3, 6), 0xc2964a);
+    botStrip.position.set(0, -47, -19);
+    scene.add(botStrip);
+  })();
+
+  // moving ground patches (full ground speed)
+  (function () {
+    var defs = [
+      { x: 10, y: -33, r: 9 }, { x: 35, y: -38, r: 6 }, { x: 58, y: -44, r: 12 },
+      { x: 84, y: -31, r: 7 }, { x: 105, y: -41, r: 10 }, { x: 128, y: -35, r: 6 },
+      { x: 152, y: -46, r: 11 }, { x: 176, y: -39, r: 8 }, { x: 200, y: -33, r: 6 }, { x: 224, y: -43, r: 9 }
+    ];
+    var items = [];
+    defs.forEach(function (d) {
+      var p = circle(d.r, 0xc89e50, 0.8);
+      p.scale.y = 0.25;
+      p.position.set(0, d.y, -15);
+      scene.add(p);
+      items.push({ obj: p, x: d.x });
+    });
+    addScroller(items, 1.0);
+  })();
+
+  // foreground grass blades, fast, kept near the bottom edge so they never cover the horse
+  function bladeShape(h, lean) {
+    var s = new THREE.Shape();
+    s.moveTo(-0.45, 0);
+    s.quadraticCurveTo(lean * 0.3 - 0.3, h * 0.6, lean, h);
+    s.quadraticCurveTo(lean * 0.5 + 0.5, h * 0.5, 0.45, 0);
+    s.closePath();
+    return s;
+  }
+  (function () {
+    var defs = [
+      { x: 5, h: 8, l: 2 }, { x: 32, h: 11, l: -3 }, { x: 60, h: 7, l: 3 },
+      { x: 88, h: 10, l: -2 }, { x: 116, h: 9, l: 2 }, { x: 145, h: 12, l: -3 },
+      { x: 172, h: 7, l: 2 }, { x: 205, h: 10, l: -2 }, { x: 230, h: 8, l: 3 }
+    ];
+    var items = [];
+    defs.forEach(function (d, i) {
+      var b = shapeMesh(bladeShape(d.h, d.l), i % 2 ? 0x6f7b3e : 0x7d8846);
+      b.position.set(0, -49, 30);
+      scene.add(b);
+      items.push({ obj: b, x: d.x });
+    });
+    addScroller(items, 1.5);
+  })();
+
+  // ============================================================
+  //  HORSE
+  // ============================================================
+  var C_BODY = 0xc98a4b;      // golden brown
+  var C_BELLY = 0xe0ac6c;     // lighter belly patch
+  var C_FAR_UP = 0xa9713b;    // far-side legs, darker
+  var C_FAR_LO = 0x8a5a2e;
+  var C_NEAR_LO = 0xa06a34;   // lower legs darker than body
+  var C_HOOF = 0x4e3421;
+  var C_MANE = 0x5a3a22;      // dark brown mane / tail
+
+  var horse = new THREE.Group();
+  horse.position.set(16, GROUND_Y, 0);
+  horse.scale.set(0.78, 0.78, 1);
+  scene.add(horse);
+
+  var bodyGroup = new THREE.Group();        // pivot near body center for pitch
+  bodyGroup.position.set(0, 34, 0);
+  horse.add(bodyGroup);
+  var rig = new THREE.Group();              // horse-local coords, ground at y=0
+  rig.position.set(0, -34, 0);
+  bodyGroup.add(rig);
+
+  // ----- leg shapes (drawn in joint-local space, extending downward) -----
+  function frontUpperShape() {
+    var s = new THREE.Shape();
+    s.moveTo(-3.2, 4);
+    s.bezierCurveTo(-3.7, -2, -2.9, -8, -2.1, -15.5);
+    s.lineTo(2.1, -15.5);
+    s.bezierCurveTo(2.7, -8, 3.3, -2, 3.1, 4);
+    s.quadraticCurveTo(0, 5.6, -3.2, 4);
+    return s;
+  }
+  function hindUpperShape() {
+    var s = new THREE.Shape();
+    s.moveTo(-5.2, 5);
+    s.bezierCurveTo(-8.2, -1, -7.4, -8.5, -2.4, -15.5);
+    s.lineTo(2.3, -15.5);
+    s.bezierCurveTo(4.3, -8.5, 5.4, -1, 5.0, 5);
+    s.quadraticCurveTo(0, 7, -5.2, 5);
+    return s;
+  }
+  function lowerShape() {
+    var s = new THREE.Shape();
+    s.moveTo(-1.7, 2.5);
+    s.bezierCurveTo(-1.6, -3, -1.3, -9, -1.15, -15.5);
+    s.lineTo(1.15, -15.5);
+    s.bezierCurveTo(1.35, -9, 1.6, -3, 1.7, 2.5);
+    s.quadraticCurveTo(0, 3.4, -1.7, 2.5);
+    return s;
+  }
+  function hoofShape() {
+    var s = new THREE.Shape();
+    s.moveTo(-1.25, 1.2);
+    s.lineTo(1.25, 1.2);
+    s.bezierCurveTo(1.7, -0.5, 1.9, -1.6, 1.8, -2.4);
+    s.lineTo(-1.6, -2.4);
+    s.bezierCurveTo(-1.7, -1.4, -1.5, -0.2, -1.25, 1.2);
+    return s;
+  }
+
+  function buildLeg(opt) {
+    var hip = new THREE.Group();
+    hip.position.set(opt.x, opt.y, opt.z);
+    hip.add(shapeMesh(opt.upper, opt.cUpper));
+    var knee = new THREE.Group();
+    knee.position.set(0, -15.5, 0);
+    hip.add(knee);
+    knee.add(shapeMesh(opt.lower, opt.cLower));
+    var ankle = new THREE.Group();
+    ankle.position.set(0, -15.5, 0);
+    knee.add(ankle);
+    ankle.add(shapeMesh(opt.hoof, C_HOOF));
+    rig.add(hip);
+    return { hip: hip, knee: knee, ankle: ankle, offset: opt.offset, keys: opt.keys, lp: 0, prev: 0 };
+  }
+
+  // ----- gait keyframes: [phase, degrees], stance ~0 -> 0.45, swing ~0.45 -> 1 -----
+  var FRONT_KEYS = {
+    hip:   [[0, 33], [0.12, 18], [0.28, -8], [0.40, -34], [0.45, -40], [0.58, -26], [0.72, 4], [0.85, 24], [0.93, 32]],
+    knee:  [[0, -4], [0.28, -2], [0.40, -14], [0.50, -55], [0.62, -80], [0.74, -55], [0.85, -18], [0.93, -6]],
+    ankle: [[0, -10], [0.20, -14], [0.40, -8], [0.55, 12], [0.75, 14], [0.90, -4]]
+  };
+  var HIND_KEYS = {
+    hip:   [[0, 24], [0.15, 4], [0.30, -20], [0.42, -38], [0.55, -30], [0.68, -4], [0.82, 16], [0.92, 23]],
+    knee:  [[0, 8], [0.30, 4], [0.42, 12], [0.55, 50], [0.66, 62], [0.78, 38], [0.90, 12]],
+    ankle: [[0, -8], [0.20, -12], [0.42, -6], [0.58, 20], [0.75, 16], [0.90, -2]]
+  };
+
+  function sampleKeys(keys, p) {
+    var n = keys.length;
+    var pp = p;
+    if (pp < keys[0][0]) pp += 1;
+    for (var i = 0; i < n; i++) {
+      var p1 = keys[i][0], v1 = keys[i][1];
+      var j = (i + 1) % n;
+      var p2 = keys[j][0], v2 = keys[j][1];
+      if (p2 <= p1) p2 += 1;
+      if (pp >= p1 && pp <= p2) {
+        var t = (pp - p1) / (p2 - p1);
+        var s = t * t * (3 - 2 * t);
+        return v1 + (v2 - v1) * s;
+      }
+    }
+    return keys[0][1];
+  }
+
+  // rotary gallop footfalls: far hind -> near hind -> far front -> near front
+  var legs = [];
+  legs.push(buildLeg({ x: -13.5, y: 33.5, z: -3, offset: 0.00, keys: HIND_KEYS,
+    upper: hindUpperShape(), lower: lowerShape(), hoof: hoofShape(), cUpper: C_FAR_UP, cLower: C_FAR_LO }));
+  legs.push(buildLeg({ x: 10.5, y: 33, z: -2.5, offset: 0.50, keys: FRONT_KEYS,
+    upper: frontUpperShape(), lower: lowerShape(), hoof: hoofShape(), cUpper: C_FAR_UP, cLower: C_FAR_LO }));
+
+  // ----- tail (3-segment chain, behind the torso) -----
+  function tailSegShape(len, w0, w1) {
+    var s = new THREE.Shape();
+    s.moveTo(0, w0 / 2);
+    s.quadraticCurveTo(-len * 0.5, w0 * 0.75, -len, w1 / 2);
+    s.lineTo(-len, -w1 / 2);
+    s.quadraticCurveTo(-len * 0.5, -w0 * 0.75, 0, -w0 / 2);
+    s.closePath();
+    return s;
+  }
+  var tailRoot = new THREE.Group();
+  tailRoot.position.set(-26, 41, -1);
+  rig.add(tailRoot);
+  tailRoot.add(shapeMesh(tailSegShape(12, 5, 3.4), C_MANE));
+  var tailMid = new THREE.Group();
+  tailMid.position.set(-12, 0, 0);
+  tailRoot.add(tailMid);
+  tailMid.add(shapeMesh(tailSegShape(11, 3.4, 2.3), C_MANE));
+  var tailTip = new THREE.Group();
+  tailTip.position.set(-11, 0, 0);
+  tailMid.add(tailTip);
+  tailTip.add(shapeMesh(tailSegShape(10, 2.3, 0.9), C_MANE));
+
+  // ----- torso -----
+  (function () {
+    var s = new THREE.Shape();
+    s.moveTo(9, 49);                                                    // withers
+    s.bezierCurveTo(-3, 51, -15, 50.5, -22, 46.5);                      // back to croup
+    s.bezierCurveTo(-28.5, 43, -30, 36.5, -27.5, 30.5);                 // rounded rump
+    s.bezierCurveTo(-25.5, 26.5, -20, 26.5, -14, 27.5);                 // rump underside
+    s.bezierCurveTo(-4, 26.5, 7, 27, 13, 30.5);                         // full belly
+    s.bezierCurveTo(18.5, 33.5, 21.5, 39.5, 20, 45);                    // chest
+    s.bezierCurveTo(17.5, 49.5, 13, 50.5, 9, 49);                       // shoulder top
+    var torso = shapeMesh(s, C_BODY);
+    torso.position.z = 0;
+    rig.add(torso);
+    var belly = circle(1, C_BELLY, 0.55);
+    belly.scale.set(15, 4.6, 1);
+    belly.position.set(-2, 32.5, 0.05);
+    rig.add(belly);
+  })();
+
+  // ----- neck + head -----
+  var neckGroup = new THREE.Group();
+  neckGroup.position.set(6, 36, 1);
+  rig.add(neckGroup);
+  (function () {
+    var s = new THREE.Shape();
+    s.moveTo(-3, -3);                                                   // base at withers
+    s.bezierCurveTo(-2, 4, 2, 9, 7, 14);                                // lower crest
+    s.bezierCurveTo(13, 20, 19, 24, 24, 25.5);                          // upper crest to poll
+    s.bezierCurveTo(29, 26.5, 34, 25, 37.5, 21);                        // forehead
+    s.bezierCurveTo(40.5, 17.5, 40.5, 14, 37.5, 12);                    // face to muzzle
+    s.bezierCurveTo(35, 10.5, 32, 10.5, 29.5, 11.5);                    // mouth
+    s.bezierCurveTo(27, 12.5, 25, 13.5, 22.5, 14);                      // jaw
+    s.bezierCurveTo(15, 12, 7, 5, 1, -2);                               // throat / neck underside
+    s.bezierCurveTo(-1, -3.5, -2, -4, -3, -3);
+    neckGroup.add(shapeMesh(s, C_BODY));
+
+    var ear1 = new THREE.Shape();
+    ear1.moveTo(22.5, 26); ear1.lineTo(24, 31.5); ear1.lineTo(26, 26.5); ear1.closePath();
+    var e1 = shapeMesh(ear1, C_BODY); e1.position.z = 0.2; neckGroup.add(e1);
+    var ear2 = new THREE.Shape();
+    ear2.moveTo(26, 26); ear2.lineTo(28, 30.5); ear2.lineTo(29.2, 25.5); ear2.closePath();
+    var e2 = shapeMesh(ear2, C_FAR_UP); e2.position.z = 0.15; neckGroup.add(e2);
+
+    var eye = circle(0.85, 0x40260f); eye.position.set(28, 19, 0.2); neckGroup.add(eye);
+    var nostril = circle(0.6, 0x40260f); nostril.position.set(36.5, 13.5, 0.2); neckGroup.add(nostril);
+    var muzzle = circle(1, 0xb57a40, 0.5); muzzle.scale.set(3, 2.2, 1);
+    muzzle.position.set(35, 13.5, 0.1); neckGroup.add(muzzle);
+  })();
+
+  // ----- mane: crest strip + soft strands that trail behind -----
+  function strandShape(len, w) {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.bezierCurveTo(-w * 1.1, -len * 0.25, -w * 1.5, -len * 0.65, -w * 0.5, -len);
+    s.bezierCurveTo(0.1, -len * 0.8, w * 0.55, -len * 0.4, w * 0.45, 0);
+    s.closePath();
+    return s;
+  }
+  (function () {
+    var strip = new THREE.Shape();
+    strip.moveTo(-2, 5.5);
+    strip.bezierCurveTo(4, 12, 10.5, 18, 16.5, 23);
+    strip.bezierCurveTo(15, 22.2, 14.8, 22, 14.5, 21.6);
+    strip.bezierCurveTo(9.5, 16.5, 3.5, 10.5, -1.2, 4);
+    strip.closePath();
+    var sm = shapeMesh(strip, C_MANE);
+    sm.position.z = 0.15;
+    neckGroup.add(sm);
+  })();
+  var maneStrands = [];
+  (function () {
+    var defs = [
+      { x: 1.5, y: 8, len: 7, w: 2.6, rot: -18 },
+      { x: 6, y: 13, len: 9.5, w: 3, rot: -26 },
+      { x: 10.5, y: 17.5, len: 10.5, w: 3.1, rot: -32 },
+      { x: 15, y: 21.3, len: 9, w: 2.8, rot: -38 },
+      { x: 19, y: 24, len: 6.5, w: 2.3, rot: -44 }
+    ];
+    defs.forEach(function (d, i) {
+      var g = new THREE.Group();
+      g.position.set(d.x, d.y, 0.3);
+      g.rotation.z = d.rot * D2R;
+      g.add(shapeMesh(strandShape(d.len, d.w), C_MANE));
+      neckGroup.add(g);
+      maneStrands.push({ g: g, base: d.rot, i: i });
+    });
+    var fore = new THREE.Group();
+    fore.position.set(23, 26, 0.3);
+    fore.rotation.z = 30 * D2R;
+    fore.add(shapeMesh(strandShape(5, 2), C_MANE));
+    neckGroup.add(fore);
+    maneStrands.push({ g: fore, base: 30, i: 5 });
+  })();
+
+  // ----- near legs (in front of torso) -----
+  legs.push(buildLeg({ x: -16.5, y: 33, z: 2, offset: 0.13, keys: HIND_KEYS,
+    upper: hindUpperShape(), lower: lowerShape(), hoof: hoofShape(), cUpper: C_BODY, cLower: C_NEAR_LO }));
+  legs.push(buildLeg({ x: 13, y: 32.5, z: 2, offset: 0.60, keys: FRONT_KEYS,
+    upper: frontUpperShape(), lower: lowerShape(), hoof: hoofShape(), cUpper: C_BODY, cLower: C_NEAR_LO }));
+
+  // ============================================================
+  //  DUST
+  // ============================================================
+  var dusts = [];
+  var dustGeo = new THREE.CircleGeometry(1, 10);
+  function spawnDust(x, y) {
+    for (var i = 0; i < 4; i++) {
+      var d = null;
+      for (var k = 0; k < dusts.length; k++) if (!dusts[k].active) { d = dusts[k]; break; }
+      if (!d) {
+        var m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: 0xe6d3a3, transparent: true, opacity: 0 }));
+        m.visible = false;
+        m.position.z = 5;
+        scene.add(m);
+        d = { m: m, active: false, age: 0, life: 1, vx: 0, vy: 0, r: 1 };
+        dusts.push(d);
+      }
+      d.active = true;
+      d.age = 0;
+      d.life = 0.45 + Math.random() * 0.35;
+      d.vx = -(16 + Math.random() * 16);
+      d.vy = 5 + Math.random() * 8;
+      d.r = 0.7 + Math.random() * 1.1;
+      d.m.visible = true;
+      d.m.position.set(x + (Math.random() - 0.5) * 2.5, y + Math.random() * 1.2, 5);
+      d.m.material.color.set(Math.random() < 0.3 ? 0x9aa554 : 0xe6d3a3);
+    }
+  }
+  function updateDust(dt) {
+    for (var i = 0; i < dusts.length; i++) {
+      var d = dusts[i];
+      if (!d.active) continue;
+      d.age += dt;
+      if (d.age >= d.life) { d.active = false; d.m.visible = false; continue; }
+      d.vy -= 22 * dt;
+      d.m.position.x += d.vx * dt;
+      d.m.position.y += d.vy * dt;
+      var k = d.age / d.life;
+      var s = d.r * (0.7 + 1.5 * k);
+      d.m.scale.set(s, s, 1);
+      d.m.material.opacity = 0.5 * (1 - k);
+    }
+  }
+
+  // ============================================================
+  //  ANIMATION
+  // ============================================================
+  var simTime = 0, scrollDist = 0, playing = true, speed = 1;
+
+  function update(dt) {
+    simTime += dt;
+    scrollDist += dt * SCROLL_SPEED;
+    var p = (simTime / STRIDE) % 1;
+
+    // body: single suspension per stride, lowest during hind stance
+    var bob = 1.7 * Math.sin(TAU * (p - 0.45));
+    var pitch = 2.2 * Math.sin(TAU * (p - 0.62));
+    bodyGroup.position.y = 34 + bob;
+    bodyGroup.rotation.z = pitch * D2R;
+
+    // neck / head compensation
+    neckGroup.rotation.z = (-pitch * 0.8 + 1.6 * Math.sin(TAU * (p - 0.72))) * D2R;
+
+    // legs
+    for (var i = 0; i < legs.length; i++) {
+      var leg = legs[i];
+      var lp = (p + leg.offset) % 1;
+      leg.lp = lp;
+      leg.hip.rotation.z = sampleKeys(leg.keys.hip, lp) * D2R;
+      leg.knee.rotation.z = sampleKeys(leg.keys.knee, lp) * D2R;
+      leg.ankle.rotation.z = sampleKeys(leg.keys.ankle, lp) * D2R;
+    }
+
+    // hoof touchdown -> dust
+    horse.updateMatrixWorld(true);
+    for (var j = 0; j < legs.length; j++) {
+      var lg = legs[j];
+      if (lg.prev > 0.9 && lg.lp < 0.1) {
+        var v = new THREE.Vector3();
+        lg.ankle.getWorldPosition(v);
+        spawnDust(v.x, GROUND_Y + 0.6);
+      }
+      lg.prev = lg.lp;
+    }
+
+    // mane strands: delayed sway, later strands lag more
+    for (var m = 0; m < maneStrands.length; m++) {
+      var st = maneStrands[m];
+      st.g.rotation.z = (st.base + (5 + st.i) * Math.sin(TAU * (p - 0.55) - st.i * 0.6)) * D2R;
+    }
+
+    // tail wave, lagging the body
+    tailRoot.rotation.z = (14 + 8 * Math.sin(TAU * (p - 0.55))) * D2R;
+    tailMid.rotation.z = (-6 + 8 * Math.sin(TAU * (p - 0.55) - 0.7)) * D2R;
+    tailTip.rotation.z = (-10 + 9 * Math.sin(TAU * (p - 0.55) - 1.4)) * D2R;
+
+    updateScrollers(scrollDist);
+    updateDust(dt);
+  }
+
+  // ---------- controls ----------
+  var playBtn = document.getElementById('playBtn');
+  function setPlaying(v) {
+    playing = v;
+    playBtn.textContent = playing ? '暂停' : '播放';
+  }
+  playBtn.addEventListener('click', function () { setPlaying(!playing); });
+  var speedBtns = document.querySelectorAll('.speed');
+  speedBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      speed = parseFloat(b.dataset.s);
+      speedBtns.forEach(function (x) { x.classList.toggle('active', x === b); });
+    });
+  });
+  function restart() {
+    simTime = 0;
+    scrollDist = 0;
+    legs.forEach(function (l) { l.prev = 0; l.lp = 0; });
+    dusts.forEach(function (d) { d.active = false; d.m.visible = false; });
+    setPlaying(true);
+    update(0);
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+    else if (e.code === 'KeyR') { restart(); }
+  });
+
+  // ---------- main loop (time-based, clamped delta so background tabs don't fast-forward) ----------
+  update(0);
+  var last = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    var dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.05) dt = 0.05;
+    if (playing) update(dt * speed);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+
+  // 播放器控制通道：postMessage 在 file:// 与 http:// 下均可跨 iframe 通信
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.kimiPlayer !== true) return;
+    if (d.command === 'speed' && d.value) {
+      var btn = document.querySelector('[data-s="' + d.value + '"]');
+      if (btn) btn.click();
+    }
+    if (d.command === 'ping') parent.postMessage({ kimiPlayer: true, source: 'horse-old', event: 'ready' }, '*');
+  });
+  parent.postMessage({ kimiPlayer: true, source: 'horse-old', event: 'ready' }, '*');
+})();
+</script>
+</body>
+</html>
