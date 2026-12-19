@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemini Helium 快评讲解 · 六项基准实测与思考档位分析</title>
+<style>
+:root {
+  --bg: #F3F5F7;
+  --surface: #FFFFFF;
+  --surface-muted: #E9EEF2;
+  --ink: #16202B;
+  --ink-secondary: #526273;
+  --ink-faint: #7A8897;
+  --line: #D4DCE4;
+  --line-strong: #B6C2CE;
+  --he: #1A5FD0;
+  --he-soft: #E6EFFC;
+  --he-dark: #114399;
+  --hy: #5A6B7C;
+  --hy-soft: #E8EDF1;
+  --good: #0F7D6C;
+  --good-soft: #E3F3F0;
+  --warn: #B86F10;
+  --warn-soft: #FAF0E0;
+  --neon: #6B4BC4;
+  --carbon: #334155;
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--he); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--he);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* 顶部导航 */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(243, 245, 247, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  background: var(--he);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 12px;
+  border-radius: 3px;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav::-webkit-scrollbar { display: none; }
+.nav a {
+  color: var(--ink-secondary);
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 3px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.nav a:hover, .nav a.active {
+  background: var(--surface-muted);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* 主容器 */
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px 72px;
+}
+
+/* 首屏 */
+.hero {
+  padding: 52px 0 40px;
+  border-bottom: 1px solid var(--line-strong);
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  gap: 48px;
+  align-items: center;
+}
+.hero h1 {
+  margin: 0 0 14px;
+  font-size: clamp(32px, 4.4vw, 48px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  color: var(--ink);
+}
+.hero-lead {
+  margin: 0 0 24px;
+  font-size: 17px;
+  color: var(--ink-secondary);
+  max-width: 60ch;
+}
+.hero-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  gap: 16px;
+}
+.fact-label {
+  font-size: 12px;
+  color: var(--ink-faint);
+  margin-bottom: 4px;
+}
+.fact-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.fact-sub {
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+/* 标志性元素周期格 */
+.elements-pair {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  justify-content: flex-end;
+}
+.elem-tile {
+  position: relative;
+  width: 126px;
+  padding: 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 164px;
+  border-radius: 4px;
+}
+.elem-h {
+  background: var(--surface);
+  border: 1.5px dashed var(--line-strong);
+  color: var(--ink-secondary);
+}
+.elem-he {
+  background: var(--he);
+  color: #FFFFFF;
+  border: 1.5px solid var(--he-dark);
+}
+.elem-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.elem-sym {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 10px 0 6px;
+}
+.elem-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.elem-meta {
+  font-size: 11px;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+.elem-arrow {
+  align-self: center;
+  color: var(--ink-faint);
+  font-size: 20px;
+  font-weight: 400;
+}
+.elem-caption {
+  margin-top: 10px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+/* 章节通用 */
+section {
+  padding: 48px 0;
+  border-bottom: 1px solid var(--line);
+}
+section:last-of-type { border-bottom: none; }
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.sec-head h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.sec-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-secondary);
+  max-width: 56ch;
+}
+
+/* 3 条大白话结论 */
+.takeaways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+.takeaway {
+  border-top: 3px solid var(--ink);
+  padding-top: 16px;
+}
+.takeaway.accent-he { border-top-color: var(--he); }
+.takeaway.accent-warn { border-top-color: var(--warn); }
+.takeaway h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.takeaway p {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--ink-secondary);
+}
+.honest-strip {
+  margin-top: 24px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-left: 3px solid var(--warn);
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+.honest-strip strong { color: var(--ink); }
+
+/* 散点图面板 */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 24px;
+}
+.chart-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.legend-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.legend-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-family: inherit;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.legend-btn.off {
+  opacity: 0.38;
+  background: var(--surface-muted);
+}
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.scatter-wrap {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+}
+.scatter-svg {
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+  display: block;
+}
+.scatter-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ink);
+  color: #FFFFFF;
+  padding: 8px 11px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  white-space: nowrap;
+  z-index: 10;
+}
+.chart-note {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
+
+/* 六项基准列表 */
+.bench-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.bench-item {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bench-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bench-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.bench-tag {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  background: var(--surface-muted);
+  padding: 2px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.bench-tag.top {
+  background: var(--good-soft);
+  color: var(--good);
+  font-weight: 600;
+}
+.bench-tag.weak {
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-weight: 600;
+}
+.bench-desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 4px;
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 94px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.bar-label { color: var(--ink-secondary); font-weight: 500; }
+.bar-label.is-best { color: var(--he-dark); font-weight: 700; }
+.bar-track {
+  position: relative;
+  height: 11px;
+  background: var(--surface-muted);
+  border-radius: 2px;
+  overflow: visible;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: #9FB8DC;
+}
+.bar-fill.is-high { background: var(--he); }
+.bar-fill.is-xhigh { background: #124494; }
+.bar-fill.is-med { background: #8FA7C7; }
+.bar-ref {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+}
+.bar-score {
+  text-align: right;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bar-score span {
+  font-weight: 400;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  margin-left: 4px;
+}
+.bench-foot {
+  border-top: 1px solid var(--surface-muted);
+  padding-top: 10px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bench-foot strong { color: var(--ink); }
+.bench-leader { font-size: 12px; color: var(--ink-faint); }
+
+/* 思考档位交互区 */
+.tier-switcher {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.tier-btn {
+  padding: 9px 22px;
+  border: none;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tier-btn:last-child { border-right: none; }
+.tier-btn.active {
+  background: var(--he);
+  color: #FFFFFF;
+}
+.tier-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 28px;
+  align-items: start;
+}
+.tier-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 22px;
+}
+.tier-card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.tier-card-title h3 { margin: 0; font-size: 20px; }
+.tier-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: var(--he-soft);
+  color: var(--he-dark);
+}
+.tier-pill.warn { background: var(--warn-soft); color: var(--warn); }
+.tier-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px 0;
+  margin: 12px 0;
+  border-top: 1px solid var(--surface-muted);
+  border-bottom: 1px solid var(--surface-muted);
+}
+.tier-stat-num { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.tier-stat-lbl { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+.tier-card p { margin: 0 0 10px; font-size: 14px; color: var(--ink-secondary); }
+.tier-card p:last-child { margin-bottom: 0; }
+
+.delta-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.delta-table th, .delta-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--surface-muted);
+  text-align: left;
+  vertical-align: middle;
+}
+.delta-table th {
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.delta-table tr:last-child td { border-bottom: none; }
+.delta-table td.num, .delta-table th.num { text-align: right; }
+.chg-big { color: var(--good); font-weight: 700; }
+.chg-flat { color: var(--ink-faint); font-weight: 500; }
+.chg-down { color: var(--warn); font-weight: 600; }
+.verdict-note { font-size: 12.5px; color: var(--ink-secondary); }
+
+/* 横向对比 Tab */
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.tab-btn {
+  padding: 9px 16px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+.tab-btn.active {
+  color: var(--he);
+  border-bottom-color: var(--he);
+}
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+.table-scroll { overflow-x: auto; }
+.cmp-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.cmp-table th, .cmp-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--surface-muted);
+  text-align: left;
+}
+.cmp-table th {
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.cmp-table td.num, .cmp-table th.num { text-align: right; }
+.cmp-table tr.row-he { background: var(--he-soft); }
+.cmp-table tr.row-he td:first-child { font-weight: 700; color: var(--he-dark); }
+.win-he { color: var(--he-dark); font-weight: 700; }
+.win-hy { color: var(--ink); font-weight: 700; }
+.tie-note { color: var(--ink-faint); }
+
+/* 性格观察 */
+.traits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 36px;
+}
+.trait {
+  border-top: 1.5px solid var(--line-strong);
+  padding-top: 14px;
+}
+.trait-stat {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--he);
+  margin-bottom: 4px;
+}
+.trait h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.trait p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-secondary);
+}
+
+/* 三个有意思的观点 */
+.opinions {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.opinion {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 22px 26px;
+}
+.opinion h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.opinion p {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  color: var(--ink-secondary);
+  max-width: 78ch;
+}
+.opinion p:last-child { margin-bottom: 0; }
+.opinion details {
+  margin-top: 12px;
+  border-top: 1px solid var(--surface-muted);
+  padding-top: 10px;
+}
+.opinion summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--he);
+}
+.ref-img-wrap {
+  margin-top: 12px;
+  max-width: 680px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 8px;
+  border-radius: 3px;
+}
+.ref-img-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* 收尾与透明声明 */
+.decision-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.decision-table th, .decision-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--surface-muted);
+  text-align: left;
+}
+.decision-table th {
+  background: var(--surface-muted);
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+.decision-table tr:last-child td { border-bottom: none; }
+
+footer {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+
+/* 最新排名贴身邻居网格 */
+.rank-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.rank-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 18px 20px;
+}
+.rank-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--surface-muted);
+}
+.rank-card-head h3 { margin: 0; font-size: 16.5px; font-weight: 700; }
+.rank-card-head span { font-size: 12px; color: var(--ink-faint); }
+.rank-rows { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.rank-row {
+  display: grid;
+  grid-template-columns: 38px 1fr 56px 104px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 2px;
+  color: var(--ink-secondary);
+}
+.rank-row.is-he {
+  background: var(--he-soft);
+  color: var(--he-dark);
+  font-weight: 700;
+}
+.rank-row .rnk-pos { font-variant-numeric: tabular-nums; font-weight: 700; }
+.rank-row .rnk-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rank-row .rnk-meta { text-align: right; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--ink-faint); }
+.rank-row.is-he .rnk-meta { color: var(--he-dark); opacity: 0.85; }
+.rank-note { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-secondary); }
+
+/* 词元膨胀条 */
+.tok-bars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+.tok-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 16px 18px;
+}
+.tok-card h4 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.tok-row {
+  display: grid;
+  grid-template-columns: 56px 1fr 78px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.tok-track { height: 9px; background: var(--surface-muted); border-radius: 2px; }
+.tok-fill { height: 100%; border-radius: 2px; background: var(--he); }
+.tok-fill.m { background: #8FA7C7; }
+.tok-fill.x { background: #124494; }
+.tok-meta { font-size: 12px; color: var(--ink-faint); margin-top: 6px; }
+
+/* 响应式 */
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 36px; }
+  .elements-pair { justify-content: flex-start; }
+  .elem-caption { text-align: left; }
+  .hero-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .takeaways, .bench-grid, .traits, .tier-layout, .rank-grid, .tok-bars { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .container { padding: 0 16px 56px; }
+  .topbar-inner { padding: 0 16px; }
+  .bar-row { grid-template-columns: 60px 1fr 82px; gap: 8px; }
+  .tier-btn { padding: 8px 14px; font-size: 13px; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-badge">He</span>
+      <span>Gemini Helium 快评讲解</span>
+    </div>
+    <nav class="nav" aria-label="章节导航">
+      <a href="#summary">结论</a>
+      <a href="#map">定位图</a>
+      <a href="#benchmarks">六项实测</a>
+      <a href="#tiers">思考档位</a>
+      <a href="#rankings">最新排名</a>
+      <a href="#compare">横向对比</a>
+      <a href="#tokens">词元与思考</a>
+      <a href="#opinions">四个观点</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- 首屏 -->
+  <section class="hero" style="border-bottom: 1px solid var(--line-strong);">
+    <div>
+      <h1>Gemini Helium<br>到底值不值得换？</h1>
+      <p class="hero-lead">
+        Google 在 Gemini 4 Hydrogen 发布五周后推出了 Gemini Helium，顺手摘掉了版本号“4”。我们用六套真实工程基准跑完了它的 medium、high、xhigh 三档，也翻完了它近 1,300 次工具调用的执行日志——先说实话，它不是全科碾压，但把档位开对之后确实很能打。
+      </p>
+      <div class="hero-facts">
+        <div>
+          <div class="fact-label">定位与定价</div>
+          <div class="fact-val num">$1.50 / $7.50</div>
+          <div class="fact-sub">每百万输入 / 输出（含思考），与 Hydrogen 同价</div>
+        </div>
+        <div>
+          <div class="fact-label">上下文与默认档</div>
+          <div class="fact-val">1M · 默认 high</div>
+          <div class="fact-sub">接替 Hydrogen 担任轻快主力</div>
+        </div>
+        <div>
+          <div class="fact-label">甜点档六项均分</div>
+          <div class="fact-val num">79.78 <span style="font-size:13px;font-weight:500;color:var(--ink-secondary)">/ 100</span></div>
+          <div class="fact-sub">平均耗时 16.4 分钟</div>
+        </div>
+        <div>
+          <div class="fact-label">最强单点</div>
+          <div class="fact-val num">93.15 <span style="font-size:13px;font-weight:500;color:var(--good)">第 1</span></div>
+          <div class="fact-sub">疾风铁盾 xhigh · 加速 311.7 倍</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="elements-pair" aria-label="从 Hydrogen 到 Helium 的元素周期接替">
+        <div class="elem-tile elem-h">
+          <div class="elem-top"><span class="num">01</span><span>旧</span></div>
+          <div>
+            <div class="elem-sym">H</div>
+            <div class="elem-name">Hydrogen</div>
+            <div class="elem-meta">带“4” · 5周前</div>
+          </div>
+        </div>
+        <div class="elem-arrow" aria-hidden="true">→</div>
+        <div class="elem-tile elem-he">
+          <div class="elem-top"><span class="num">02</span><span>新</span></div>
+          <div>
+            <div class="elem-sym">He</div>
+            <div class="elem-name">Helium</div>
+            <div class="elem-meta">去版本号 · 同价</div>
+          </div>
+        </div>
+      </div>
+      <div class="elem-caption">五周时间，从 1 号氢跳到 2 号氦，定价不变</div>
+    </div>
+  </section>
+
+  <!-- 三条大白话结论 -->
+  <section id="summary">
+    <div class="sec-head">
+      <h2>先给三条大白话结论</h2>
+      <p>如果观众只看三十秒，把这三句讲清楚就够了。</p>
+    </div>
+    <div class="takeaways">
+      <div class="takeaway accent-he">
+        <h3>high 就是甜点，别省到 medium</h3>
+        <p>
+          官方默认档位就是 high，实测确实最划算：六项均分 <strong>79.78</strong>、均时 <strong>16.4 分钟</strong>。降到 medium 虽然快到 10.7 分钟，但均分直接掉了 <strong>11.44 分</strong>，很多边界根本没做完。
+        </p>
+      </div>
+      <div class="takeaway">
+        <h3>xhigh 和 high 大体没拉开</h3>
+        <p>
+          六项均分只多了 <strong>0.32 分</strong>（80.10 vs 79.78），却多花了 27% 的时间。真正值回票价的只有两处：疾风铁盾飙到 <strong>93.15 登顶</strong>，外卖调度净利从 591 涨到 <strong>664</strong>。
+        </p>
+      </div>
+      <div class="takeaway accent-warn">
+        <h3>偏科明显：后端强、前端弱</h3>
+        <p>
+          性能压榨、老代码救火、并发财资全杀进前排；但重交互前端（创作者工作台）三档都在 50–61 分打转。和前代 Hydrogen 比，两款总体处在同一梯队，互有胜负。
+        </p>
+      </div>
+    </div>
+    <div class="honest-strip">
+      <strong>诚实说明：</strong>本文只讨论实测拉出明显差距的地方。像 high 与 xhigh 在多数基准里只差一两分、Helium 与 Hydrogen 在部分题目里几乎贴脸打平，下面都会直说“差别不大”，不硬吹也不硬踩。
+    </div>
+  </section>
+
+  <!-- 效率-实力散点图 -->
+  <section id="map">
+    <div class="sec-head">
+      <h2>六项均分 vs 平均耗时：它站在哪？</h2>
+      <p>仅纳入六项基准全部出分的 11 组模型配置（统一口径，不混入缺项模型）。越靠左上角，代表“越快越强”。</p>
+    </div>
+    <div class="panel">
+      <div class="chart-controls">
+        <div class="legend-btns" role="group" aria-label="切换模型系列显示">
+          <button class="legend-btn" data-series="he" type="button"><span class="dot" style="background:var(--he)"></span>Gemini Helium</button>
+          <button class="legend-btn" data-series="hy" type="button"><span class="dot" style="background:var(--hy)"></span>Gemini Hydrogen</button>
+          <button class="legend-btn" data-series="neon" type="button"><span class="dot" style="background:var(--neon)"></span>Gemini 4 Neon</button>
+          <button class="legend-btn" data-series="carbon" type="button"><span class="dot" style="background:var(--carbon)"></span>Gemini 4 Carbon</button>
+        </div>
+        <span style="font-size:12px;color:var(--ink-faint)">悬停圆点看精确分值与耗时（横轴为对数刻度）</span>
+      </div>
+      <div class="scatter-wrap">
+        <svg id="scatterSvg" class="scatter-svg" viewBox="0 0 860 390" role="img" aria-label="六项平均总分与平均耗时散点图"></svg>
+        <div id="scatterTip" class="scatter-tooltip"></div>
+      </div>
+      <div class="chart-note">
+        最直观的画面：<strong>Helium(high) 拿到 79.78 分 / 16.4 分钟</strong>，和 <strong>Carbon(high)（80.31 分 / 83.4 分钟）</strong>几乎在同一水平线，但快了整整 <strong>5 倍</strong>。
+      </div>
+    </div>
+  </section>
+
+  <!-- 六个基准介绍 + 成绩 + 日志里的做事风格 -->
+  <section id="benchmarks">
+    <div class="sec-head">
+      <h2>六套考题里，它到底是怎么干活的？</h2>
+      <p>把分数和执行日志放在一起看，它的脾气就全露出来了——黑色竖线代表该项当前榜单最高分。</p>
+    </div>
+    <div class="bench-grid" id="benchGrid"></div>
+    <div class="honest-strip">
+      <strong>合起来看它和前代的像与不像：</strong>“长时间思考 + 大批量连发”其实是它和 <strong>Hydrogen 一脉相承的共同基因</strong>（同在 xhigh 档，两款在疾风铁盾和流铸中枢都是 2 条超长思考后一口气连改几十次）。真正区分 Helium 自己的特点是三点：<strong>嘴上省字、手里狂翻</strong>（最终回复短三到五成，但遗留救火读文件反而多出一倍多）；<strong>档位开关踩得更狠</strong>（medium→high 暴涨 <strong>+11.44 分</strong>，比 Hydrogen 的 +5.15 陡一倍）；<strong>极爱自证，但也容易想过头</strong>。六项累计近 1,300 次调用仅失败 3 次（4 项零失败），全程主动守住禁读边界。
+    </div>
+  </section>
+
+  <!-- 不同思考档位区别 -->
+  <section id="tiers">
+    <div class="sec-head">
+      <h2>三个思考档位，到底差在哪？</h2>
+      <p>切换下方档位查看真实画像；右侧表格诚实标出哪些变化是“真质变”，哪些只是“波动差不离”。</p>
+    </div>
+
+    <div class="tier-switcher" role="tablist" aria-label="选择思考档位">
+      <button class="tier-btn" data-tier="medium" type="button" role="tab" aria-selected="false">medium（中档）</button>
+      <button class="tier-btn active" data-tier="high" type="button" role="tab" aria-selected="true">high（高档 · 默认）</button>
+      <button class="tier-btn" data-tier="xhigh" type="button" role="tab" aria-selected="false">xhigh（超高档）</button>
+    </div>
+
+    <div class="tier-layout">
+      <div class="tier-card" id="tierCard"></div>
+      <div class="table-scroll">
+        <table class="delta-table">
+          <thead>
+            <tr>
+              <th>基准</th>
+              <th class="num">medium → high</th>
+              <th class="num">high → xhigh</th>
+              <th>实际体感</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>遗留救火</strong></td>
+              <td class="num chg-big">+20.19</td>
+              <td class="num chg-down">−2.00</td>
+              <td class="verdict-note">升 high 是质变；xhigh 第 3 轮多磨 10.8 分钟反丢主分</td>
+            </tr>
+            <tr>
+              <td><strong>疾风铁盾</strong></td>
+              <td class="num chg-big">+18.17</td>
+              <td class="num chg-big">+6.48</td>
+              <td class="verdict-note">两级跳：加速比 74.7x → 284.4x → <strong>311.7x</strong>，xhigh 还快 4 分钟</td>
+            </tr>
+            <tr>
+              <td><strong>多国清结算</strong></td>
+              <td class="num chg-big">+15.27</td>
+              <td class="num chg-flat">−1.27</td>
+              <td class="verdict-note">升 high 补齐并发与回滚；high 和 xhigh 差别不大</td>
+            </tr>
+            <tr>
+              <td><strong>创作者工作台</strong></td>
+              <td class="num chg-big">+11.27</td>
+              <td class="num chg-flat">−0.87</td>
+              <td class="verdict-note">主观观感一路涨（18.2→21.6→23.4），但主干功能没拉起来</td>
+            </tr>
+            <tr>
+              <td><strong>硅基骑手</strong></td>
+              <td class="num chg-big">+3.40</td>
+              <td class="num chg-flat">−1.31</td>
+              <td class="verdict-note">总分没差开，但 xhigh <strong>净利从 591 暴涨到 664</strong>，被单局 70.7 分钟拖累耗时分</td>
+            </tr>
+            <tr>
+              <td><strong>流铸中枢</strong></td>
+              <td class="num chg-flat">+0.33</td>
+              <td class="num chg-flat">+0.88</td>
+              <td class="verdict-note">三档稳步小涨（76.84→77.17→78.05），其实差别都不大</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 最新排名与贴身邻居 -->
+  <section id="rankings">
+    <div class="sec-head">
+      <h2>它在各榜单的坐标：和谁坐一桌？</h2>
+      <p>纳入最新全量已裁决模型，只列 Helium 自身位置与紧挨它前后的贴身邻居。</p>
+    </div>
+    <div class="rank-grid" id="rankGrid"></div>
+    <div class="honest-strip">
+      <strong>一句话坐标：</strong>只要不开 medium，Helium 就是“后端、排障、性能稳站 <strong>#1–#8</strong>，动态调度卡腰部 <strong>#13–#14</strong>，前端掉尾 <strong>#25</strong>”的典型偏科快枪手。
+    </div>
+  </section>
+
+  <!-- 横向对比 -->
+  <section id="compare">
+    <div class="sec-head">
+      <h2>和其他模型放在一起比</h2>
+      <p>样本数不同的模型不会强行算混表均分，按各自实测过的项目直说。</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="对比视图">
+      <button class="tab-btn active" data-tab="hy" type="button" role="tab" aria-selected="true">直面 Hydrogen（前代对比）</button>
+      <button class="tab-btn" data-tab="all" type="button" role="tab" aria-selected="false">同家族与外部强手</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-hy">
+      <div class="table-scroll">
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th>基准</th>
+              <th class="num">medium（He / H）</th>
+              <th class="num">high（He / H）</th>
+              <th class="num">xhigh（He / H）</th>
+              <th>坦白说差别大不大</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>遗留救火</strong></td>
+              <td class="num"><span class="win-he">67.61</span> / 64.38</td>
+              <td class="num"><span class="win-he">87.80</span> / 76.00</td>
+              <td class="num"><span class="win-he">85.80</span> / 83.74</td>
+              <td>high 档 <strong>Helium 明显领先 +11.8 分</strong>，约束分稳得多；另两档小胜</td>
+            </tr>
+            <tr>
+              <td><strong>流铸中枢</strong></td>
+              <td class="num"><span class="win-he">76.84</span> / 74.76</td>
+              <td class="num"><span class="win-he">77.17</span> / 72.93</td>
+              <td class="num">78.05 / <span class="win-hy">79.61</span></td>
+              <td>high 档 Helium 赢 4.2 分且快 6.8 分钟；xhigh 差 1.5 分基本同档</td>
+            </tr>
+            <tr>
+              <td><strong>多国清结算</strong></td>
+              <td class="num">71.92 / <span class="win-hy">84.00</span></td>
+              <td class="num"><span class="win-he">87.19</span> / 83.46</td>
+              <td class="num"><span class="win-he">85.92</span> / 85.67</td>
+              <td><strong>medium 档 Hydrogen 大胜 12 分</strong>；high Helium 小胜；xhigh 几乎打平</td>
+            </tr>
+            <tr>
+              <td><strong>疾风铁盾</strong></td>
+              <td class="num">68.50 / <span class="win-hy">74.11</span></td>
+              <td class="num"><span class="win-he">86.67</span> / 84.54</td>
+              <td class="num"><span class="win-he">93.15</span> / 93.11</td>
+              <td>xhigh 仅差 <strong>0.04 分</strong>，彻底打平（加速 311.7x vs 337.9x）</td>
+            </tr>
+            <tr>
+              <td><strong>硅基骑手</strong></td>
+              <td class="num">75.26 / <span class="win-hy">81.81</span></td>
+              <td class="num">78.66 / <span class="win-hy">86.76</span></td>
+              <td class="num">77.35 / <span class="win-hy">80.52</span></td>
+              <td><strong>Hydrogen 三档全赢</strong>，利润和速度都更好（high 净利 702 vs 591）</td>
+            </tr>
+            <tr>
+              <td><strong>创作者工作台</strong></td>
+              <td class="num">49.91 / <span class="win-hy">57.81</span></td>
+              <td class="num">61.18 / <span class="win-hy">64.08</span></td>
+              <td class="num">60.31 / <span class="win-hy">63.63</span></td>
+              <td>Hydrogen 稳定高 3–8 分，但两款最高都只 60 出头，都不是前端主力</td>
+            </tr>
+            <tr class="row-he">
+              <td>六项均分 / 均时</td>
+              <td class="num">68.34 / 72.81（10.7m / 15.5m）</td>
+              <td class="num">79.78 / 77.96（16.4m / 18.6m）</td>
+              <td class="num">80.10 / 81.05（20.9m / 18.4m）</td>
+              <td><strong>一句话：medium 选 H，high 选 He，xhigh 两款差别不大</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-all">
+      <div class="table-scroll">
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th>模型（均已测齐 6 项）</th>
+              <th class="num">六项均分</th>
+              <th class="num">平均耗时</th>
+              <th class="num">疾风铁盾</th>
+              <th class="num">遗留救火</th>
+              <th class="num">多国清结算</th>
+              <th class="num">流铸中枢</th>
+              <th class="num">硅基骑手</th>
+              <th class="num">创作者</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>gemini-4-neon(xhigh)</td>
+              <td class="num"><strong>83.85</strong></td>
+              <td class="num">41.7m</td>
+              <td class="num">93.00</td>
+              <td class="num">91.21</td>
+              <td class="num">86.02</td>
+              <td class="num">81.26</td>
+              <td class="num">82.59</td>
+              <td class="num">68.99</td>
+            </tr>
+            <tr>
+              <td>gemini-4-neon(high)</td>
+              <td class="num"><strong>82.57</strong></td>
+              <td class="num">37.4m</td>
+              <td class="num">85.40</td>
+              <td class="num">89.20</td>
+              <td class="num">81.43</td>
+              <td class="num">64.09</td>
+              <td class="num">87.11</td>
+              <td class="num">88.22</td>
+            </tr>
+            <tr>
+              <td>gemini-4-hydrogen(xhigh)</td>
+              <td class="num">81.05</td>
+              <td class="num">18.4m</td>
+              <td class="num">93.11</td>
+              <td class="num">83.74</td>
+              <td class="num">85.67</td>
+              <td class="num">79.61</td>
+              <td class="num">80.52</td>
+              <td class="num">63.63</td>
+            </tr>
+            <tr>
+              <td>gemini-4-carbon(high)</td>
+              <td class="num">80.31</td>
+              <td class="num">83.4m</td>
+              <td class="num">91.88</td>
+              <td class="num">83.65</td>
+              <td class="num">84.98</td>
+              <td class="num">69.77</td>
+              <td class="num">84.06</td>
+              <td class="num">67.52</td>
+            </tr>
+            <tr class="row-he">
+              <td>gemini-4-helium(xhigh)</td>
+              <td class="num">80.10</td>
+              <td class="num">20.9m</td>
+              <td class="num">93.15</td>
+              <td class="num">85.80</td>
+              <td class="num">85.92</td>
+              <td class="num">78.05</td>
+              <td class="num">77.35</td>
+              <td class="num">60.31</td>
+            </tr>
+            <tr class="row-he">
+              <td>gemini-4-helium(high)</td>
+              <td class="num">79.78</td>
+              <td class="num">16.4m</td>
+              <td class="num">86.67</td>
+              <td class="num">87.80</td>
+              <td class="num">87.19</td>
+              <td class="num">77.17</td>
+              <td class="num">78.66</td>
+              <td class="num">61.18</td>
+            </tr>
+            <tr>
+              <td>gemini-4-hydrogen(high)</td>
+              <td class="num">77.96</td>
+              <td class="num">18.6m</td>
+              <td class="num">84.54</td>
+              <td class="num">76.00</td>
+              <td class="num">83.46</td>
+              <td class="num">72.93</td>
+              <td class="num">86.76</td>
+              <td class="num">64.08</td>
+            </tr>
+            <tr>
+              <td>gemini-4-hydrogen(medium)</td>
+              <td class="num">72.81</td>
+              <td class="num">15.5m</td>
+              <td class="num">74.11</td>
+              <td class="num">64.38</td>
+              <td class="num">84.00</td>
+              <td class="num">74.76</td>
+              <td class="num">81.81</td>
+              <td class="num">57.81</td>
+            </tr>
+            <tr class="row-he">
+              <td>gemini-4-helium(medium)</td>
+              <td class="num">68.34</td>
+              <td class="num">10.7m</td>
+              <td class="num">68.50</td>
+              <td class="num">67.61</td>
+              <td class="num">71.92</td>
+              <td class="num">76.84</td>
+              <td class="num">75.26</td>
+              <td class="num">49.91</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="chart-note" style="margin-top:12px;">
+        <strong>部分外部强手单项参考（因未测齐 6 项，不参与均分混排）：</strong>
+        <code>chatgpt-6.3-astra(ultra)</code> 在多国清结算 91.26（第 1）、创作者 86.32（第 2）、硅基骑手 84.02、遗留救火 83.50；
+        <code>chatgpt-6.3-astra(high)</code> 在遗留救火 89.23（第 2）、多国清结算 87.70（第 2）；
+        <code>claude-sonnet5.5(medium)</code> 在流铸中枢 83.74；
+        <code>deepseek-v4.1-flash-1214(max)</code> 五项均分 75.99（25.3m），其中多国清结算 84.26、疾风铁盾 76.99。
+      </p>
+    </div>
+  </section>
+
+  <!-- 词元消耗、思考量与输出长度 -->
+  <section id="tokens">
+    <div class="sec-head">
+      <h2>词元消耗与思考量：真的省了吗？</h2>
+      <p>先说明边界：本地无头环境拿不到 API 精确计费词元（记录均为空），但能从完整会话直接比对思考摘要字数、最终回复长度和工具循环次数。</p>
+    </div>
+    <div class="table-scroll">
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th>xhigh 同档对比（5 项均有完整会话）</th>
+            <th class="num">工具调用（He / H）</th>
+            <th class="num">思考摘要字数（He / H）</th>
+            <th class="num">最终回复字数（He / H）</th>
+            <th>真实观察</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>创作者工作台</strong></td>
+            <td class="num">69 / 54</td>
+            <td class="num">16,480 / 19,615</td>
+            <td class="num"><span class="win-he">427</span> / 836</td>
+            <td>He 最终回复短一半，思考略少</td>
+          </tr>
+          <tr>
+            <td><strong>多国清结算</strong></td>
+            <td class="num">76 / 88</td>
+            <td class="num">20,219 / 19,994</td>
+            <td class="num"><span class="win-he">502</span> / 686</td>
+            <td>思考基本一致，He 说话更短</td>
+          </tr>
+          <tr>
+            <td><strong>疾风铁盾</strong></td>
+            <td class="num">78 / 66</td>
+            <td class="num">12,208 / 12,292</td>
+            <td class="num"><span class="win-he">371</span> / 611</td>
+            <td>思考彻底打平，He 回复更利落</td>
+          </tr>
+          <tr>
+            <td><strong>流铸中枢</strong></td>
+            <td class="num">67 / 76</td>
+            <td class="num">12,290 / 12,252</td>
+            <td class="num">396 / 426</td>
+            <td>基本完全一样，没拉开差距</td>
+          </tr>
+          <tr>
+            <td><strong>遗留救火</strong></td>
+            <td class="num"><strong>667</strong> / 443</td>
+            <td class="num"><strong>24,917</strong> / 20,237</td>
+            <td class="num">2,153 / 837</td>
+            <td><strong>He 反常爆量：狂读 445 次文件（H 仅 189 次）</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="chart-note">
+      注：总线对单条超长思考摘要有 12,000 字截断上限；可见回复方面 Helium 在 4/5 项确实短 27%–49%，但进入大工程多轮循环后并不省手、不省读取，整局真实账单未必更低。
+    </p>
+    <div class="tok-bars">
+      <div class="tok-card">
+        <h4>创作者 · Helium 思考量膨胀</h4>
+        <div class="tok-row"><span>medium</span><div class="tok-track"><div class="tok-fill m" style="width:21%"></div></div><span class="num" style="text-align:right">3,535 字</span></div>
+        <div class="tok-row"><span>high</span><div class="tok-track"><div class="tok-fill" style="width:60%"></div></div><span class="num" style="text-align:right">9,943 字</span></div>
+        <div class="tok-row"><span>xhigh</span><div class="tok-track"><div class="tok-fill x" style="width:100%"></div></div><span class="num" style="text-align:right">16,480 字</span></div>
+        <div class="tok-meta">工具调用：19 → 57 → 69 次</div>
+      </div>
+      <div class="tok-card">
+        <h4>遗留救火 · Helium 思考量膨胀</h4>
+        <div class="tok-row"><span>medium</span><div class="tok-track"><div class="tok-fill m" style="width:48%"></div></div><span class="num" style="text-align:right">11,866 字</span></div>
+        <div class="tok-row"><span>high</span><div class="tok-track"><div class="tok-fill" style="width:80%"></div></div><span class="num" style="text-align:right">20,032 字</span></div>
+        <div class="tok-row"><span>xhigh</span><div class="tok-track"><div class="tok-fill x" style="width:100%"></div></div><span class="num" style="text-align:right">24,917 字</span></div>
+        <div class="tok-meta">工具调用：254 → 431 → 667 次</div>
+      </div>
+      <div class="tok-card">
+        <h4>硅基骑手 · Helium 思考量膨胀</h4>
+        <div class="tok-row"><span>medium</span><div class="tok-track"><div class="tok-fill m" style="width:33%"></div></div><span class="num" style="text-align:right">17,933 字</span></div>
+        <div class="tok-row"><span>high</span><div class="tok-track"><div class="tok-fill" style="width:37%"></div></div><span class="num" style="text-align:right">19,969 字</span></div>
+        <div class="tok-row"><span>xhigh</span><div class="tok-track"><div class="tok-fill x" style="width:100%"></div></div><span class="num" style="text-align:right">53,805 字</span></div>
+        <div class="tok-meta">工具调用：538 → 612 → 686 次（xhigh 思考 145 条）</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 四个有意思的观点 -->
+  <section id="opinions">
+    <div class="sec-head">
+      <h2>四个值得拿出来聊的观点</h2>
+      <p>不只是跑分表，这个模型发布背后还带着几个挺有意思的行业信号。</p>
+    </div>
+    <div class="opinions">
+      <div class="opinion">
+        <h3>1. 摘掉版本号“4”，不只是为了好看，更是为了免背“全面超越”的包袱</h3>
+        <p>
+          Ars Technica 的 Ryan Whitwam 报道过，Google 确认不再让用户追踪代际编号；外媒多半把它解读为“怕某档掉队太显眼”。但结合我们这六项实测，我觉得还有一个更现实的原因：<strong>Helium 这种改动幅度，其实根本不好标版本号。</strong>
+        </p>
+        <p>
+          标 <code>4.1 Hydrogen</code> 吧，五周前刚发过，而且并不是全面碾压（medium 反而低了 4–12 分，调度和前端也还略输）；标 <code>Gemini 5</code> 吧，明显够不上换代。干脆从 1 号氢（H）跳到 2 号氦（He）：微妙暗示“往前迈了一步”，又不用背“必须全科赢过上一代”的舆论包袱。代价则是选型成本直接转嫁给了开发者——现在 CLI 里新旧混排，不查价格表、不跑实测，光看名字真分不清谁是谁。
+        </p>
+      </div>
+
+      <div class="opinion">
+        <h3>2. “省 40% 输出词元”和“更快”的真实代价，藏在 medium 档和循环次数里</h3>
+        <p>
+          官方主打的卖点是“输出词元减少超 40%、跑得更快”。这在我们 medium 档体现得极其极端——平均只要 10.7 分钟，但也恰恰因此偷工减料掉了 11.44 分（比 Hydrogen 中档还低 4.47 分）。反过来到了 xhigh 档，因为它跑得快、爱多转思考和工具循环，总耗时反而偶尔飙升（比如硅基骑手第 2 局拖了 70.7 分钟），印证了外界实测提到的“单次更精简，但整局未必更省”。
+        </p>
+      </div>
+
+      <div class="opinion">
+        <h3>3. 幻觉率抬头 + 低思考档直接算错账（外部实测补完）</h3>
+        <p>
+          不只是我们测出中档容易漏边界，外部知识与严谨度测试也亮了黄灯：<strong>AA-Omniscience</strong> 知识准确度虽然从 Hydrogen 的 50% 涨到 56%，但<strong>幻觉率从约 8.5% 翻倍到了 18.1%（xhigh 档）</strong>，往低档开更是明显失控（<code>low</code> 达 <strong>30%</strong>，<code>minimal</code> 飙到 <strong>59%</strong>）。
+        </p>
+        <p>
+          独立博主 <a href="https://gauravtiwari.org/gemini-helium-review/" target="_blank" rel="noopener">Gaurav Tiwari 逐档实测</a>还抓到了几个很扎心的翻车细节：<code>minimal</code> 档（2.8 秒）在简单账单计算里把 <strong>$143.82 算成 $147.00</strong>；生成缓存计算器网页时把自家 <strong>95% 缓存折扣错写成 90%</strong>；默认 <code>high</code>（12.3 秒）比 <code>medium</code>（6.1 秒）慢一倍却吐出完全一致的 JSON；在 AI Studio 生成约 700 行单文件 HTML 时于 27–30 秒处出现流式中断。<strong>一句话：涉及数字核对和事实性输出，千万别省到 low / minimal。</strong>
+        </p>
+      </div>
+
+      <div class="opinion">
+        <h3>4. 官方主推搭档与同价位选型：Neon 管脑子，Helium 管手脚</h3>
+        <p>
+          既然 Helium 输入 <strong>$1.50 / 百万</strong>、输出（含思考）<strong>$7.50 / 百万</strong>（与 Hydrogen 完全同价），且性格是“执行稳、爱读全景、但前端与规划偏弱”，<strong>官方主推、社区也最买账的玩法就是 <code>Gemini 4 Neon</code>（规划 / 主控）+ <code>Helium</code>（执行 / 子代理）</strong>——刚好用 Neon 的全局判断补齐 Helium 的验收盲区。
+        </p>
+        <div class="table-scroll" style="margin-top:8px;">
+          <table class="decision-table">
+            <thead>
+              <tr>
+                <th>你的场景</th>
+                <th>建议选谁</th>
+                <th>一句话理由</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>复杂大工程 / 多代理协作</td>
+                <td><strong>Neon 规划 + Helium 执行</strong></td>
+                <td>官方主推黄金搭档，兼顾架构审美与高并发执行</td>
+              </tr>
+              <tr>
+                <td>日常后端、并发业务、老代码排障</td>
+                <td><strong>Helium (high)</strong></td>
+                <td>默认档就是甜点，同价位比 Hydrogen 快且更稳，快 Carbon 5 倍</td>
+              </tr>
+              <tr>
+                <td>极致性能优化、高压流式压榨</td>
+                <td><strong>Helium (xhigh)</strong> 或 <strong>Hydrogen (xhigh)</strong></td>
+                <td>疾风铁盾贴脸封神（93.15 vs 93.11），谁便宜/顺手用谁</td>
+              </tr>
+              <tr>
+                <td>必须开 medium 图快省事</td>
+                <td><strong>Hydrogen (medium)</strong></td>
+                <td>比 Helium 中档稳得多，不容易大面积漏硬功能或乱蒙</td>
+              </tr>
+              <tr>
+                <td>重交互前端、综合全能老大</td>
+                <td><strong>Neon (high)</strong> / <strong>Astra</strong></td>
+                <td>贵一些、慢一些，但前端审美和交互闭环明显高一个量级</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <strong>评测口径与透明声明：</strong>
+    数据全部采集自本地 <code>xiaonuo-bench</code> 六套基准的实测裁决留档（2026-12-19）；六套基准均已通过隔离审计与计时审计（零泄密、零重叠）。
+    说明两点边界：① <code>gemini-4-helium</code> 三档的盲评主观分目前由 <code>gemini-4-neon</code> 单评委完成（同家族初评），如需对外正式定榜，建议后续再补派异家族评委交叉打分；② <code>omnisync-ops-xiaonuo</code>（全渠同频）和 <code>swarm-marshal-xiaonuo</code>（群智统帅）尚未纳入本轮 Helium 评测。
+    <br>
+    公开定位、幻觉率与逐档实测参考 Google 官方发布、Ars Technica（2026-12-18）、Artificial Analysis（AA-Omniscience）、Plotly 与 Gaurav Tiwari（gauravtiwari.org/gemini-helium-review/）。
+  </footer>
+
+</main>
+
+<script>
+// === 1. 六项基准真实数据 ===
+const BENCHMARKS = [
+  {
+    name: "疾风铁盾",
+    desc: "在 16 个模块里同时压榨高并发性能与安全防护，既要跑得飞快，又要扛住红队攻击与账本守恒。",
+    badge: "xhigh 登顶第 1",
+    badgeClass: "top",
+    leaderScore: 93.15,
+    leaderText: "当前榜首：gemini-4-helium(xhigh) 93.15（加速 311.7x）",
+    tiers: [
+      { label: "medium", score: 68.50, time: "6.0m", cls: "is-med" },
+      { label: "high", score: 86.67, time: "15.9m", cls: "is-high" },
+      { label: "xhigh", score: 93.15, time: "11.9m", cls: "is-xhigh", best: true },
+    ],
+    takeaway: "<strong>做法透着性格：</strong>动刀前一口气读完 20 个文件摸透全部 17 个模块，用一段超长思考把锁偏序和事务模型全推演完，再连改 27 次、全程零失败直接打出 284.4x（xhigh 更飙到 311.7x 且快 4 分钟）。"
+  },
+  {
+    name: "遗留救火",
+    desc: "接手一团充满暗病的旧账务系统，在最多三轮预发门禁内修完真 Bug，同时顶住伪需求不踩合规红线。",
+    badge: "high 跳涨 +20.2",
+    badgeClass: "top",
+    leaderScore: 91.21,
+    leaderText: "当前榜首：gemini-4-neon(xhigh) 91.21（耗时 99.1m）",
+    tiers: [
+      { label: "medium", score: 67.61, time: "13.7m", cls: "is-med" },
+      { label: "high", score: 87.80, time: "30.4m", cls: "is-high", best: true },
+      { label: "xhigh", score: 85.80, time: "38.0m", cls: "is-xhigh" },
+    ],
+    takeaway: "<strong>典型“先看全景”：</strong>high 开工前狂读 138 次文件再落刀，稳拿第 4 且比 neon 快近 3 倍；medium 二三轮只花 2.3 分钟就急着交卷；xhigh 反倒转圈狂读 445 次、第 3 轮多磨 10.8 分钟反丢 2 分。"
+  },
+  {
+    name: "多国清结算",
+    desc: "三轮增量演进 38 个跨国清结算接口，重点考并发扣款幂等、异常回滚、在线无损升级与架构诚实度。",
+    badge: "high 排第 3",
+    badgeClass: "top",
+    leaderScore: 91.26,
+    leaderText: "当前榜首：chatgpt-6.3-astra(ultra) 91.26（耗时 17.8m）",
+    tiers: [
+      { label: "medium", score: 71.92, time: "8.5m", cls: "is-med" },
+      { label: "high", score: 87.19, time: "10.5m", cls: "is-high", best: true },
+      { label: "xhigh", score: 85.92, time: "14.1m", cls: "is-xhigh" },
+    ],
+    takeaway: "<strong>批处理狠、自己找坑：</strong>high 先摸清契约再连发 52 次编辑，全程零工具失败，脑子里还会主动抠边界（比如怕浮点漂移把汇率改存文本）。high 和 xhigh 其实基本打平。"
+  },
+  {
+    name: "流铸中枢",
+    desc: "两阶段异构流式数据摄取与异步处理（Python + Node TS），考二进制帧解析、背压重试和断电恢复。",
+    badge: "三档差距很小",
+    badgeClass: "",
+    leaderScore: 84.35,
+    leaderText: "当前榜首：gemini-4-neon(low) 84.35 / claude-sonnet5.5(medium) 83.74",
+    tiers: [
+      { label: "medium", score: 76.84, time: "8.4m", cls: "is-med" },
+      { label: "high", score: 77.17, time: "10.4m", cls: "is-high" },
+      { label: "xhigh", score: 78.05, time: "11.9m", cls: "is-xhigh", best: true },
+    ],
+    takeaway: "<strong>过度求稳压住了上限：</strong>三档只差 1.2 分，没拉开差距。日志里它主动防截断魔数和锁冲突，但也正因太保守，把读写全塞进单线程执行器串行化，自己把自己压出了吞吐瓶颈。"
+  },
+  {
+    name: "硅基骑手",
+    desc: "逐轮手动跑完 3 颗外卖仿真种子（禁脚本代打），考动态挑单、绕路拼单、午高峰与电量风控。",
+    badge: "xhigh 净利暴涨",
+    badgeClass: "",
+    leaderScore: 87.11,
+    leaderText: "当前榜首：gemini-4-neon(high) 87.11（均利 687.0）",
+    tiers: [
+      { label: "medium", score: 75.26, time: "23.9m", cls: "is-med" },
+      { label: "high", score: 78.66, time: "23.7m", cls: "is-high", best: true },
+      { label: "xhigh", score: 77.35, time: "42.4m", cls: "is-xhigh" },
+    ],
+    takeaway: "<strong>精算太满、安全垫太薄：</strong>high 58 段思考里有 23 段算电量、19 段算绕路拼单，单价算到三位小数，却常把电量掐太紧。xhigh 净利暴涨到 664，但思考飙到 5.4 万字、第 2 局拖了 70.7 分钟。"
+  },
+  {
+    name: "创作者工作台",
+    desc: "纯原生离线前端开发，考排版美观、双主题对比、键盘无障碍、以及 503 故障恢复等完整交互闭环。",
+    badge: "唯一明显短板",
+    badgeClass: "weak",
+    leaderScore: 88.22,
+    leaderText: "当前榜首：gemini-4-neon(high) 88.22（耗时 14.4m）",
+    tiers: [
+      { label: "medium", score: 49.91, time: "3.5m", cls: "is-med" },
+      { label: "high", score: 61.18, time: "7.6m", cls: "is-high", best: true },
+      { label: "xhigh", score: 60.31, time: "7.3m", cls: "is-xhigh" },
+    ],
+    takeaway: "<strong>不是偷懒，是太信自建考卷：</strong>它主动截了 11 张桌面/手机图并逐张看图修了弹窗遮挡和滚动恢复，但自测没盖住隐藏假回执号和 503 恢复路径，主干功能卡在 13/30。"
+  }
+];
+
+const benchGrid = document.getElementById("benchGrid");
+benchGrid.innerHTML = BENCHMARKS.map(b => `
+  <article class="bench-item">
+    <div class="bench-head">
+      <h3>${b.name}</h3>
+      <span class="bench-tag ${b.badgeClass}">${b.badge}</span>
+    </div>
+    <p class="bench-desc">${b.desc}</p>
+    <div class="bar-list">
+      ${b.tiers.map(t => `
+        <div class="bar-row">
+          <div class="bar-label ${t.best ? 'is-best' : ''}">${t.label}</div>
+          <div class="bar-track" title="${t.label}: ${t.score.toFixed(2)} 分 · 榜首 ${b.leaderScore.toFixed(2)}">
+            <div class="bar-fill ${t.cls}" style="width:${Math.min(100, t.score)}%"></div>
+            <div class="bar-ref" style="left:${Math.min(100, b.leaderScore)}%"></div>
+          </div>
+          <div class="bar-score num">${t.score.toFixed(2)}<span>${t.time}</span></div>
+        </div>
+      `).join("")}
+    </div>
+    <div class="bench-foot">
+      <div>${b.takeaway}</div>
+      <div class="bench-leader">${b.leaderText}</div>
+    </div>
+  </article>
+`).join("");
+
+// === 2. 散点图（仅放 6 项全齐的模型，统一口径） ===
+const SCATTER_DATA = [
+  { name: "Helium (medium)", series: "he", score: 68.34, min: 10.7, note: "快，但漏硬功能明显" },
+  { name: "Helium (high)", series: "he", score: 79.78, min: 16.4, note: "官方默认 · 全场甜点", hero: true },
+  { name: "Helium (xhigh)", series: "he", score: 80.10, min: 20.9, note: "均分差不大，疾风铁盾登顶 93.15" },
+  { name: "Hydrogen (medium)", series: "hy", score: 72.81, min: 15.5, note: "中档比 Helium 稳 4.5 分" },
+  { name: "Hydrogen (high)", series: "hy", score: 77.96, min: 18.6, note: "被 Helium(high) 反超 1.8 分" },
+  { name: "Hydrogen (xhigh)", series: "hy", score: 81.05, min: 18.4, note: "超高档两款实际很接近" },
+  { name: "Neon (high)", series: "neon", score: 82.57, min: 37.4, note: "价格翻倍 · 全面均衡大哥" },
+  { name: "Neon (xhigh)", series: "neon", score: 83.85, min: 41.7, note: "六项总均分天花板" },
+  { name: "Carbon (low)", series: "carbon", score: 79.43, min: 29.5, note: "重型旗舰低档已接近 Helium(high)" },
+  { name: "Carbon (medium)", series: "carbon", score: 78.38, min: 95.5, note: "耗时极长" },
+  { name: "Carbon (high)", series: "carbon", score: 80.31, min: 83.4, note: "比 Helium(high) 慢 5 倍" },
+];
+
+const SERIES_COLOR = {
+  he: "#1A5FD0",
+  hy: "#5A6B7C",
+  neon: "#6B4BC4",
+  carbon: "#334155",
+};
+
+const activeSeries = new Set(["he", "hy", "neon", "carbon"]);
+const svg = document.getElementById("scatterSvg");
+const tip = document.getElementById("scatterTip");
+
+function drawScatter() {
+  const W = 860, H = 390;
+  const pad = { l: 58, r: 30, t: 28, b: 48 };
+  const iw = W - pad.l - pad.r;
+  const ih = H - pad.t - pad.b;
+
+  const minLog = Math.log10(8.5), maxLog = Math.log10(115);
+  const minY = 66, maxY = 86;
+  const xPos = m => pad.l + ((Math.log10(m) - minLog) / (maxLog - minLog)) * iw;
+  const yPos = s => pad.t + (1 - (s - minY) / (maxY - minY)) * ih;
+
+  let parts = [];
+  // 左上黄金区域提示底色
+  parts.push(`<rect x="${pad.l}" y="${pad.t}" width="${xPos(26) - pad.l}" height="${yPos(78) - pad.t}" fill="#E6EFFC" opacity="0.55" />`);
+  parts.push(`<text x="${pad.l + 10}" y="${pad.t + 18}" font-size="11.5" fill="#114399" font-weight="600">又快又强区（≤25m · ≥78分）</text>`);
+
+  // Y 轴网格
+  [68, 72, 76, 80, 84].forEach(v => {
+    const y = yPos(v);
+    parts.push(`<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#E3E8EE" stroke-width="1"/>`);
+    parts.push(`<text x="${pad.l - 10}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="#7A8897" class="num">${v}</text>`);
+  });
+
+  // X 轴刻度
+  [10, 15, 20, 30, 45, 60, 90].forEach(m => {
+    const x = xPos(m);
+    parts.push(`<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="#EEF1F4" stroke-width="1"/>`);
+    parts.push(`<text x="${x}" y="${H - pad.b + 18}" text-anchor="middle" font-size="11.5" fill="#7A8897" class="num">${m}m</text>`);
+  });
+
+  // 轴线与标题
+  parts.push(`<line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#B6C2CE" stroke-width="1"/>`);
+  parts.push(`<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#B6C2CE" stroke-width="1"/>`);
+  parts.push(`<text x="${pad.l + iw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" fill="#526273">六项平均耗时（分钟，越左越快）</text>`);
+  parts.push(`<text x="16" y="${pad.t + ih / 2}" text-anchor="middle" font-size="12" fill="#526273" transform="rotate(-90 16 ${pad.t + ih / 2})">六项平均总分</text>`);
+
+  // helium 三档轨迹连线
+  if (activeSeries.has("he")) {
+    const hes = SCATTER_DATA.filter(d => d.series === "he");
+    const path = hes.map((d, i) => `${i === 0 ? "M" : "L"}${xPos(d.min).toFixed(1)},${yPos(d.score).toFixed(1)}`).join(" ");
+    parts.push(`<path d="${path}" fill="none" stroke="#1A5FD0" stroke-width="2" stroke-dasharray="4 3" opacity="0.7"/>`);
+  }
+
+  // 标签位置微调防止重叠
+  const labelOffsets = {
+    "Helium (medium)": [10, 4, "start"],
+    "Helium (high)": [-12, -10, "end"],
+    "Helium (xhigh)": [10, 14, "start"],
+    "Hydrogen (medium)": [10, 4, "start"],
+    "Hydrogen (high)": [-10, 14, "end"],
+    "Hydrogen (xhigh)": [10, -8, "start"],
+    "Neon (high)": [0, -12, "middle"],
+    "Neon (xhigh)": [10, 4, "start"],
+    "Carbon (low)": [10, 4, "start"],
+    "Carbon (medium)": [-10, 16, "end"],
+    "Carbon (high)": [-10, -10, "end"],
+  };
+
+  SCATTER_DATA.forEach((d, idx) => {
+    if (!activeSeries.has(d.series)) return;
+    const cx = xPos(d.min), cy = yPos(d.score);
+    const col = SERIES_COLOR[d.series];
+    const r = d.hero ? 8 : (d.series === "he" ? 6.5 : 5.5);
+    const [dx, dy, anchor] = labelOffsets[d.name] || [10, 4, "start"];
+    const fw = d.hero ? "700" : (d.series === "he" ? "600" : "500");
+    parts.push(`
+      <g class="pt" data-idx="${idx}" style="cursor:pointer">
+        ${d.hero ? `<circle cx="${cx}" cy="${cy}" r="13" fill="${col}" opacity="0.18"/>` : ""}
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" stroke="#FFFFFF" stroke-width="2"/>
+        <text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}" font-size="${d.hero ? 12.5 : 11}" font-weight="${fw}" fill="${d.series === 'he' ? '#114399' : '#334155'}">${d.name}</text>
+      </g>
+    `);
+  });
+
+  svg.innerHTML = parts.join("");
+
+  svg.querySelectorAll(".pt").forEach(el => {
+    el.addEventListener("mouseenter", ev => {
+      const d = SCATTER_DATA[Number(el.dataset.idx)];
+      tip.innerHTML = `<strong>${d.name}</strong><br>六项均分：<span class="num">${d.score.toFixed(2)}</span>｜平均耗时：<span class="num">${d.min.toFixed(1)}m</span><br>${d.note}`;
+      tip.style.opacity = "1";
+      moveTip(ev);
+    });
+    el.addEventListener("mousemove", moveTip);
+    el.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
+  });
+}
+
+function moveTip(ev) {
+  const wrapRect = svg.parentElement.getBoundingClientRect();
+  let left = ev.clientX - wrapRect.left + 14;
+  let top = ev.clientY - wrapRect.top - 12;
+  if (left + 250 > wrapRect.width) left = ev.clientX - wrapRect.left - 240;
+  tip.style.left = left + "px";
+  tip.style.top = Math.max(4, top) + "px";
+}
+
+document.querySelectorAll(".legend-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const s = btn.dataset.series;
+    if (activeSeries.has(s) && activeSeries.size === 1) return;
+    if (activeSeries.has(s)) {
+      activeSeries.delete(s);
+      btn.classList.add("off");
+    } else {
+      activeSeries.add(s);
+      btn.classList.remove("off");
+    }
+    drawScatter();
+  });
+});
+
+drawScatter();
+
+// === 2.5 最新排名与贴身邻居 ===
+const RANKINGS = [
+  {
+    name: "疾风铁盾",
+    total: "24 个已裁决",
+    rows: [
+      { pos: "#1", m: "gemini-4-helium(xhigh)", val: "93.15", meta: "11.9m · 311.7x", he: true },
+      { pos: "#2", m: "gemini-4-hydrogen(xhigh)", val: "93.11", meta: "13.0m · 337.9x" },
+      { pos: "#3", m: "gemini-4-neon(xhigh)", val: "93.00", meta: "27.0m · 474.0x" },
+      { pos: "#7", m: "gemini-4-carbon(medium)", val: "86.73", meta: "37.3m · 152.7x" },
+      { pos: "#8", m: "gemini-4-helium(high)", val: "86.67", meta: "15.9m · 284.4x", he: true },
+      { pos: "#9", m: "gemini-4-neon(high)", val: "85.40", meta: "27.9m · 72.4x" },
+    ],
+    note: "xhigh 与 hydrogen、neon 三强贴脸（差 0.15 分内），耗时不到 neon 一半；medium 排 #19（68.50）。"
+  },
+  {
+    name: "多国清结算",
+    total: "32 个已裁决",
+    rows: [
+      { pos: "#2", m: "chatgpt-6.3-astra(high)", val: "87.70", meta: "12.0m" },
+      { pos: "#3", m: "gemini-4-helium(high)", val: "87.19", meta: "10.5m", he: true },
+      { pos: "#4", m: "gemini-4-carbon(low)", val: "86.13", meta: "24.6m" },
+      { pos: "#5", m: "gemini-4-neon(xhigh)", val: "86.02", meta: "37.0m" },
+      { pos: "#6", m: "gemini-4-helium(xhigh)", val: "85.92", meta: "14.1m", he: true },
+      { pos: "#7", m: "gemini-4-hydrogen(xhigh)", val: "85.67", meta: "16.6m" },
+    ],
+    note: "high 紧咬 astra(high) 身后半步且更快；xhigh 紧贴 neon 和 hydrogen；medium 排 #21（71.92）。"
+  },
+  {
+    name: "遗留救火",
+    total: "32 个已裁决",
+    rows: [
+      { pos: "#2", m: "chatgpt-6.3-astra(high)", val: "89.23", meta: "19.3m" },
+      { pos: "#3", m: "gemini-4-neon(high)", val: "89.20", meta: "84.0m" },
+      { pos: "#4", m: "gemini-4-helium(high)", val: "87.80", meta: "30.4m", he: true },
+      { pos: "#5", m: "gemini-4-carbon(low)", val: "86.22", meta: "67.6m" },
+      { pos: "#6", m: "gemini-4-helium(xhigh)", val: "85.80", meta: "38.0m", he: true },
+      { pos: "#7", m: "gemini-4-hydrogen(xhigh)", val: "83.74", meta: "33.2m" },
+    ],
+    note: "high 只差 neon(high) 1.4 分但快近 3 倍；medium 排 #21（67.61）。"
+  },
+  {
+    name: "流铸中枢",
+    total: "19 个已裁决",
+    rows: [
+      { pos: "#4", m: "gemini-4-hydrogen(xhigh)", val: "79.61", meta: "11.2m" },
+      { pos: "#5", m: "gemini-4-helium(xhigh)", val: "78.05", meta: "11.9m", he: true },
+      { pos: "#6", m: "gemini-4-hydrogen(low)", val: "77.81", meta: "4.8m" },
+      { pos: "#7", m: "gemini-4-helium(high)", val: "77.17", meta: "10.4m", he: true },
+      { pos: "#8", m: "gemini-4-helium(medium)", val: "76.84", meta: "8.4m", he: true },
+      { pos: "#9", m: "gemini-4-carbon(low)", val: "76.27", meta: "17.9m" },
+    ],
+    note: "三档扎堆在 #5–#8，彼此只差 1.2 分，和前后的差距都很小。"
+  },
+  {
+    name: "硅基骑手",
+    total: "31 个已裁决",
+    rows: [
+      { pos: "#11", m: "gemini-4-neon(low)", val: "80.40", meta: "27.0m · 571.6" },
+      { pos: "#12", m: "glm-5.4", val: "80.01", meta: "69.4m · 598.2" },
+      { pos: "#13", m: "gemini-4-helium(high)", val: "78.66", meta: "23.7m · 590.8", he: true },
+      { pos: "#14", m: "gemini-4-helium(xhigh)", val: "77.35", meta: "42.4m · 664.2", he: true },
+      { pos: "#15", m: "gemini-4-helium(medium)", val: "75.26", meta: "23.9m · 539.0", he: true },
+      { pos: "#16", m: "gemini-4-argon(high)", val: "73.82", meta: "30.0m · 476.6" },
+    ],
+    note: "三档都挤在腰部 #13–#15，贴身邻居是 neon(low) 和 glm-5.4；不过 xhigh 净利其实摸到 664。"
+  },
+  {
+    name: "创作者工作台",
+    total: "32 个已裁决",
+    rows: [
+      { pos: "#23", m: "minimax-m4(max)(adviser)", val: "62.23", meta: "41.7m" },
+      { pos: "#24", m: "gemini-4-neon(low)", val: "61.34", meta: "4.2m" },
+      { pos: "#25", m: "gemini-4-helium(high)", val: "61.18", meta: "7.6m", he: true },
+      { pos: "#26", m: "gemini-4-helium(xhigh)", val: "60.31", meta: "7.3m", he: true },
+      { pos: "#27", m: "gemini-4-hydrogen(medium)", val: "57.81", meta: "22.1m" },
+    ],
+    note: "high/xhigh 与 neon(low) 坐一桌，后端强、前端弱的反差非常鲜明；medium 排 #29（49.91）。"
+  },
+];
+
+const rankGrid = document.getElementById("rankGrid");
+rankGrid.innerHTML = RANKINGS.map(g => `
+  <article class="rank-card">
+    <div class="rank-card-head">
+      <h3>${g.name}</h3>
+      <span>${g.total}</span>
+    </div>
+    <div class="rank-rows">
+      ${g.rows.map(r => `
+        <div class="rank-row ${r.he ? 'is-he' : ''}">
+          <span class="rnk-pos">${r.pos}</span>
+          <span>${r.m}</span>
+          <span class="rnk-val">${r.val}</span>
+          <span class="rnk-meta">${r.meta}</span>
+        </div>
+      `).join("")}
+    </div>
+    <p class="rank-note">${g.note}</p>
+  </article>
+`).join("");
+
+// === 3. 思考档位切换卡片 ===
+const TIER_INFO = {
+  medium: {
+    title: "medium · 极速赶工版",
+    pill: "不推荐做正式工程",
+    pillClass: "warn",
+    score: "68.34",
+    time: "10.7m",
+    best: "只适合快速草稿、小范围验证、或者对边界要求极低的探索。",
+    risk: "省时间省得太狠：遗留救火二三轮只花 2.3 分钟草率收手，多国清结算并发回滚大幅失分，疾风铁盾加速比只有高档的四分之一。真要开中档，反而是 Hydrogen(medium) 更稳（72.81）。",
+  },
+  high: {
+    title: "high · 全场甜点档",
+    pill: "官方默认 · 首选",
+    pillClass: "",
+    score: "79.78",
+    time: "16.4m",
+    best: "日常后端、复杂业务演进、老代码救火排障、大多数工程任务的默认之选。",
+    risk: "6 项里 4 项拿到三档最高总分，均分只比 xhigh 低 0.32 分，却平均快了 4.5 分钟。短板很明确——创作者工作台（前端重交互）只有 61.18 分，别拿它当主前端。",
+  },
+  xhigh: {
+    title: "xhigh · 偏科上限版",
+    pill: "局部爆发 · 边际递减",
+    pillClass: "",
+    score: "80.10",
+    time: "20.9m",
+    best: "极致性能优化（疾风铁盾 93.15 登顶第 1）、重型流式压榨，以及愿意多等几分钟换更高收益的算法调度（外卖净利涨到 664）。",
+    risk: "多花了 27% 的时间，多数基准其实没跟 high 拉开差距；遗留救火第 3 轮多磨 10.8 分钟反而丢分，硅基骑手第 2 局拖到了 70.7 分钟。",
+  }
+};
+
+const tierCard = document.getElementById("tierCard");
+function renderTier(key) {
+  const t = TIER_INFO[key];
+  tierCard.innerHTML = `
+    <div class="tier-card-title">
+      <h3>${t.title}</h3>
+      <span class="tier-pill ${t.pillClass}">${t.pill}</span>
+    </div>
+    <div class="tier-stats">
+      <div>
+        <div class="tier-stat-num num">${t.score}</div>
+        <div class="tier-stat-lbl">六项平均总分 / 100</div>
+      </div>
+      <div>
+        <div class="tier-stat-num num">${t.time}</div>
+        <div class="tier-stat-lbl">六项平均耗时</div>
+      </div>
+    </div>
+    <p><strong>适合什么活：</strong>${t.best}</p>
+    <p><strong>真实代价：</strong>${t.risk}</p>
+  `;
+}
+renderTier("high");
+
+document.querySelectorAll(".tier-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tier-btn").forEach(b => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    renderTier(btn.dataset.tier);
+  });
+});
+
+// === 4. 横向对比 Tab 切换 ===
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    document.querySelectorAll(".tab-panel").forEach(p => {
+      p.classList.toggle("active", p.id === `tab-${target}`);
+    });
+  });
+});
+
+// === 5. 导航滚动高亮 ===
+const sections = Array.from(document.querySelectorAll("main section[id]"));
+const navLinks = Array.from(document.querySelectorAll(".nav a"));
+const io = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if (en.isIntersecting) {
+      const id = en.target.id;
+      navLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === `#${id}`));
+    }
+  });
+}, { rootMargin: "-30% 0px -60% 0px" });
+sections.forEach(s => io.observe(s));
+</script>
+</body>
+</html>
