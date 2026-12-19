@@ -27,7 +27,7 @@
 
 | 发布日期 | 归档目录入口 | 资料类型 | B 站视频 | 简介 |
 |:--------:|--------------|:--------:|----------|------|
-| 261219 | [261219-Gemini-Helium模型测评](./261219-Gemini-Helium模型测评/) | 报告 HTML · 7 张榜单快照 | 12.19 发布后补链 | Gemini Helium 离线交互评测报告、六大工程私榜与官方跑分快照、三档对比及幻觉预警一手索引 |
+| 261219 | [261219-Gemini-Helium模型测评](./261219-Gemini-Helium模型测评/) | 7 张榜单快照 · 一手索引 | 12.19 发布后补链 | Gemini Helium 六大工程私榜与官方跑分快照、三档对比及幻觉预警一手索引 |
 | 261215 | [261215-DeepSeek-V4.1-Flash-1214模型测评](./261215-DeepSeek-V4.1-Flash-1214模型测评/) | CUA 速查 · 产物 · 凭据 | 12.15 发布后补链 | DeepSeek-V4.1-Flash-1214 CUA 配置速查、27 分钟 B 站实测产物、五大私榜快照与 TPS/账单拆解 |
 | 261204 | [261204-MiniMax-M4模型测评](./261204-MiniMax-M4模型测评/) | 试题 · HTML · 游戏源码 | [BV1zXkpzWErH](https://www.bilibili.com/video/BV1zXkpzWErH) | 13 项极限前端原始试题与单文件成品 + H3 预告片复刻 + Godot 塔防源码 + 群友作品 |
 | 261125 | [261125-GLM-5.4模型测评](./261125-GLM-5.4模型测评/) | 成品 HTML · 成绩摘要 | [BV1u6yzzsE3w](https://www.bilibili.com/video/BV1u6yzzsE3w) | GLM-5.4 与 DeepSeek V4.1 Flash「瓶中海洋」WebGL 三份对照成品与私榜摘要 |
