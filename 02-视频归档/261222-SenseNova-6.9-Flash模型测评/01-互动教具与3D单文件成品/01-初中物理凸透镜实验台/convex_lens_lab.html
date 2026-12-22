@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>凸透镜成像规律 · 互动实验台</title>
+<style>
+  :root{
+    --paper:#F5F0E6;
+    --stage:#FBF7EF;
+    --card:#FFFCF6;
+    --ink:#1E2A35;
+    --muted:#6A7784;
+    --line:#E4DACA;
+    --blue:#1F4E6B;
+    --blue-soft:#EAF2F6;
+    --orange:#D9772F;
+    --orange-soft:#FBEEE0;
+    --serif:Georgia,"Songti SC","SimSun","Times New Roman",serif;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    position:relative;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:radial-gradient(rgba(120,90,50,.06) 1px, transparent 1px);
+    background-size:3px 3px;opacity:.5;
+  }
+  .wrap{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:22px 28px 36px}
+
+  /* ---------- header ---------- */
+  .head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:16px;border-bottom:1.5px solid #E3D9C8;margin-bottom:16px;flex-wrap:wrap}
+  .kicker{font-size:12px;letter-spacing:.22em;color:#A8743F;font-weight:600}
+  h1{font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:.02em;line-height:1.2;margin-top:4px}
+  .sub{font-size:13.5px;color:var(--muted);margin-top:5px}
+  .eq{display:flex;flex-direction:column;gap:5px;background:var(--blue-soft);border:1px solid #CFE0E8;border-radius:12px;padding:9px 16px 8px;color:var(--blue)}
+  .eq-row{display:flex;align-items:center;gap:9px;font-family:var(--serif);font-size:17px}
+  .eq-row .op{font-style:normal}
+  .fr{display:inline-flex;flex-direction:column;align-items:center;line-height:1.02}
+  .fr i{font-style:italic;font-size:14px}
+  .fr b{border-top:1.4px solid currentColor;padding-top:1px;margin-top:2px;font-weight:400;font-style:italic;font-size:15px}
+  .eq-note{font-size:10.5px;letter-spacing:.16em;color:#6E8593;font-family:inherit}
+
+  /* ---------- layout ---------- */
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:18px;align-items:start}
+  .col-main{min-width:0}
+  .col-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+  /* ---------- presets ---------- */
+  .presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin-bottom:14px}
+  .preset{
+    position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;
+    padding:9px 11px 8px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+    cursor:pointer;text-align:left;font:inherit;color:var(--ink);
+    transition:background .18s,border-color .18s,transform .12s,box-shadow .18s;
+    min-width:0;
+  }
+  .preset:hover{border-color:#C9B9A2;transform:translateY(-1px);box-shadow:0 6px 14px -10px rgba(60,40,10,.6)}
+  .preset:active{transform:translateY(0)}
+  .p-k{position:absolute;top:7px;right:9px;font-size:10px;color:#B6A690;font-family:var(--mono)}
+  .p-zone{font-family:var(--serif);font-size:13.5px;font-weight:600;color:var(--blue);white-space:nowrap}
+  .p-name{font-size:12px;color:var(--muted);white-space:nowrap}
+  .preset.on{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 8px 18px -12px rgba(31,78,107,.9)}
+  .preset.on .p-zone{color:#fff}
+  .preset.on .p-name{color:#BBD4E1}
+  .preset.on .p-k{color:#8FB0C3}
+  .preset:focus-visible,.switch:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+
+  /* ---------- stage ---------- */
+  .stage{background:var(--stage);border:1px solid #E6DCCB;border-radius:18px;padding:6px 8px 0;position:relative;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 18px 34px -26px rgba(70,48,20,.55)}
+  svg#stage{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;padding:9px 10px 12px;border-top:1px dashed #E6DCCB;font-size:12.5px;color:#5E6B78;margin-top:2px}
+  .lg{display:inline-flex;align-items:center;gap:7px}
+  .sw{display:inline-block;width:22px;border-top:2.5px solid currentColor;border-radius:2px}
+  .sw.dash{border-top-style:dashed;border-top-width:2px}
+  .lg.off{opacity:.32}
+  .lg.muted{color:#93A0AC}
+
+  /* ---------- controls ---------- */
+  .controls{display:grid;grid-template-columns:1.3fr 1fr auto;gap:18px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px 13px;margin-top:14px}
+  .ctrl{min-width:0}
+  .ctrl-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+  .ctrl-head label{font-size:13px;font-weight:600;color:#3C4A57}
+  .ctrl-head output{font-family:var(--mono);font-size:13.5px;font-weight:600;color:var(--blue);font-variant-numeric:tabular-nums}
+  .slider-wrap{position:relative;padding-top:16px}
+  .ticks{position:absolute;top:0;left:0;right:0;height:14px;pointer-events:none}
+  .ticks span{position:absolute;top:0;transform:translateX(-50%);font-size:10px;color:#9AA5B1;font-family:var(--serif);white-space:nowrap}
+  .ticks span::after{content:"";position:absolute;left:50%;top:12px;width:1px;height:5px;background:#C9BFAE}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;display:block}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#DCD3C4}
+  input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#DCD3C4}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#FFFDF8;border:2.5px solid var(--blue);box-shadow:0 2px 5px rgba(40,30,10,.22);transition:transform .12s}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#FFFDF8;border:2.5px solid var(--blue);box-shadow:0 2px 5px rgba(40,30,10,.22)}
+  input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}
+  #f::-webkit-slider-thumb{border-color:var(--orange)}
+  #f::-moz-range-thumb{border-color:var(--orange)}
+  .range-lbl{display:flex;justify-content:space-between;font-size:10.5px;color:#A09480;margin-top:-2px;font-variant-numeric:tabular-nums}
+
+  .switch{
+    display:flex;align-items:center;gap:10px;border:1px solid #E2C6A9;background:var(--orange-soft);
+    color:#8A4A1C;border-radius:12px;padding:10px 14px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;
+    transition:background .2s,border-color .2s,color .2s;white-space:nowrap;
+  }
+  .switch:hover{background:#F9E3CC}
+  .sw-track{width:36px;height:20px;border-radius:20px;background:#D9C6B0;position:relative;flex:none;transition:background .2s}
+  .sw-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+  .switch[aria-checked=true]{background:#3A2C22;border-color:#3A2C22;color:#FFD9B0}
+  .switch[aria-checked=true] .sw-track{background:var(--orange)}
+  .switch[aria-checked=true] .sw-knob{transform:translateX(16px)}
+
+  /* ---------- side cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 17px 16px;box-shadow:0 12px 24px -22px rgba(60,40,10,.55);min-width:0}
+  .card h2{font-size:11px;letter-spacing:.18em;color:#8A7660;font-weight:700;margin-bottom:10px}
+  .readout dl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .readout dl>div{background:#F7F2E8;border-radius:10px;padding:8px 11px 9px;min-width:0}
+  .readout dt{font-size:11px;color:#7C8794;letter-spacing:.02em}
+  .readout dd{font-size:16.5px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .readout dd.hl{color:var(--blue)}
+  .readout dd.small{font-size:14px}
+  .verify{margin-top:11px;padding-top:10px;border-top:1px dashed #E4DACA;font-family:var(--mono);font-size:11.5px;color:#6B7784;line-height:1.55;word-break:break-all}
+  .verify .ok{color:#3E8A67;font-weight:700}
+  .bri{margin-top:9px;font-size:11.5px;color:#8A4A1C;background:var(--orange-soft);border-radius:8px;padding:6px 9px;display:none}
+  .bri.show{display:block}
+
+  .verdict{--accent:#1F4E6B;--tint:#EAF2F6;border-left:4px solid var(--accent)}
+  .v-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+  .v-zone{font-family:var(--serif);font-size:12.5px;font-weight:600;background:var(--tint);color:var(--accent);padding:3px 9px;border-radius:6px}
+  .v-app{font-size:11.5px;color:#8A7660}
+  .v-title{font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:.01em;line-height:1.3;color:var(--ink)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 9px}
+  .chip{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:20px;background:var(--tint);color:var(--accent);border:1px solid rgba(0,0,0,.05)}
+  .v-note{font-size:12.5px;line-height:1.62;color:#5B6874}
+  .v-tip{margin-top:11px;padding:9px 11px;border-radius:10px;background:#F7F2E8;font-size:11.8px;line-height:1.6;color:#6E5B45;border:1px solid #EEE3D2}
+  .v-tip b{color:#8A4A1C}
+  .v-tip.on{background:var(--orange-soft);border-color:#EFC9A6;color:#7A4A24}
+
+  /* ---------- SVG typography (viewBox units) ---------- */
+  svg#stage text{font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif}
+  .axis,.faint{font-size:11.5px;fill:#A2ACB6;letter-spacing:.06em}
+  .flabel{font-size:13px;fill:#6C7A87;font-family:Georgia,"Songti SC","SimSun",serif !important;font-style:italic;font-weight:600;paint-order:stroke;stroke:#FBF7EF;stroke-width:3.5px;stroke-linejoin:round}
+  .dimtxt{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:#FBF7EF;stroke-width:3.5px;stroke-linejoin:round}
+  .imgtag{font-size:12px;font-weight:600;paint-order:stroke;stroke:#FBF7EF;stroke-width:3.5px;stroke-linejoin:round}
+  .baffle-lbl{font-size:12px;fill:#4A5560;font-weight:600;paint-order:stroke;stroke:#FBF7EF;stroke-width:3.5px;stroke-linejoin:round}
+  .callout-t{font-size:14px;fill:#9A5418;font-weight:700}
+  .callout-s{font-size:12px;fill:#9A5418;paint-order:stroke;stroke:#FBF7EF;stroke-width:3.5px;stroke-linejoin:round}
+  .badge{font-size:12.5px;fill:#FFD9B0;font-weight:600}
+  .beam{stroke:#D9A253;stroke-width:1;opacity:.42;fill:none}
+  .rA{stroke:#2E6F9E;stroke-width:2.1;fill:none;stroke-linecap:round}
+  .rB{stroke:#C4642A;stroke-width:2.1;fill:none;stroke-linecap:round}
+  .rC{stroke:#3E8A67;stroke-width:2.1;fill:none;stroke-linecap:round}
+  .xmark{stroke:#C0392B;stroke-width:2.2;fill:none;stroke-linecap:round}
+  .exA{stroke:#2E6F9E;stroke-width:1.6;stroke-dasharray:6 5;opacity:.85;fill:none}
+  .exB{stroke:#C4642A;stroke-width:1.6;stroke-dasharray:6 5;opacity:.85;fill:none}
+
+  @media (max-width:1120px){
+    .main{grid-template-columns:1fr}
+    .col-side{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  }
+  @media (max-width:820px){
+    .wrap{padding:16px 16px 28px}
+    h1{font-size:24px}
+    .presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .controls{grid-template-columns:1fr;align-items:stretch;gap:12px}
+    .col-side{grid-template-columns:1fr}
+    .switch{justify-content:center}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <div class="kicker">初中物理 · 光学 · 互动实验台</div>
+      <h1>凸透镜成像规律</h1>
+      <p class="sub">拖动蜡烛或滑动滑块，观察三条特殊光线如何会聚成像</p>
+    </div>
+    <div class="eq" aria-label="高斯成像公式：1/u 加 1/v 等于 1/f">
+      <div class="eq-row">
+        <span class="fr"><i>1</i><b>u</b></span><i class="op">+</i>
+        <span class="fr"><i>1</i><b>v</b></span><i class="op">=</i>
+        <span class="fr"><i>1</i><b>f</b></span>
+      </div>
+      <span class="eq-note">高斯成像公式</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="col-main">
+      <nav class="presets" id="presets" aria-label="经典场景"></nav>
+
+      <div class="stage">
+        <svg id="stage" viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="凸透镜成像光路图">
+          <defs>
+            <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+              <path d="M22 0H0V22" fill="none" stroke="#ECE3D3" stroke-width="1"/>
+            </pattern>
+            <linearGradient id="lensGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#D6E9F2"/>
+              <stop offset="0.45" stop-color="#F4FBFE"/>
+              <stop offset="1" stop-color="#D6E9F2"/>
+            </linearGradient>
+            <radialGradient id="glow">
+              <stop offset="0" stop-color="#FFD79B" stop-opacity=".95"/>
+              <stop offset="1" stop-color="#FFD79B" stop-opacity="0"/>
+            </radialGradient>
+            <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="7" stroke="#58626D" stroke-width="2.2"/>
+            </pattern>
+            <marker id="arrA" viewBox="0 0 10 10" refX="6.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M0 0 L10 5 L0 10 Z" fill="#2E6F9E"/>
+            </marker>
+            <marker id="arrB" viewBox="0 0 10 10" refX="6.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M0 0 L10 5 L0 10 Z" fill="#C4642A"/>
+            </marker>
+            <marker id="arrC" viewBox="0 0 10 10" refX="6.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M0 0 L10 5 L0 10 Z" fill="#3E8A67"/>
+            </marker>
+          </defs>
+          <g id="scene"></g>
+        </svg>
+        <div class="legend">
+          <span class="lg"><i class="sw" style="color:#2E6F9E"></i>① 平行主光轴 → 过 F′</span>
+          <span class="lg"><i class="sw" style="color:#C4642A"></i>② 过光心 → 方向不变</span>
+          <span class="lg" id="lgC"><i class="sw" style="color:#3E8A67"></i>③ 过 F → 平行出射</span>
+          <span class="lg"><i class="sw dash" style="color:#8FA0AE"></i>虚线 = 反向延长线</span>
+          <span class="lg muted">拖动蜡烛改变物距 · 键盘 1–5 切换场景</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl">
+          <div class="ctrl-head"><label for="u">物距 u</label><output id="outU">20.0 cm</output></div>
+          <div class="slider-wrap">
+            <div class="ticks" id="uTicks"><span id="tickF">F</span><span id="tick2F">2F</span></div>
+            <input id="u" type="range" min="3" max="40" step="0.1" value="20" aria-label="物距">
+          </div>
+          <div class="range-lbl"><span>3 cm</span><span id="uMaxLbl">40 cm</span></div>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><label for="f">焦距 f</label><output id="outF">10.0 cm</output></div>
+          <div class="slider-wrap">
+            <input id="f" type="range" min="5" max="20" step="1" value="10" aria-label="焦距">
+          </div>
+          <div class="range-lbl"><span>5 cm</span><span>20 cm</span></div>
+        </div>
+        <button class="switch" id="coverBtn" type="button" role="switch" aria-checked="false">
+          <span class="sw-track"><span class="sw-knob"></span></span>
+          <span>遮住透镜上半部分</span>
+        </button>
+      </div>
+    </section>
+
+    <aside class="col-side">
+      <section class="card readout">
+        <h2>实时数据</h2>
+        <dl>
+          <div><dt>焦距 f</dt><dd id="valF">10.0 cm</dd></div>
+          <div><dt>物距 u</dt><dd id="valU">20.0 cm</dd></div>
+          <div><dt>像距 v</dt><dd id="valV" class="hl">20.0 cm</dd></div>
+          <div><dt>放大率 m = |v/u|</dt><dd id="valM">1.00×</dd></div>
+        </dl>
+        <div class="verify" id="verify"></div>
+        <div class="bri" id="bri">遮光板已放下 · 像的亮度 ≈ 50%（形状、大小、位置都不变）</div>
+      </section>
+
+      <section class="card verdict" id="verdict" aria-live="polite">
+        <div class="v-top">
+          <span class="v-zone" id="vZone">u &gt; 2f</span>
+          <span class="v-app" id="vApp">应用：照相机</span>
+        </div>
+        <h3 class="v-title" id="vTitle">倒立、缩小、实像</h3>
+        <div class="chips" id="vChips"></div>
+        <p class="v-note" id="vNote"></p>
+        <div class="v-tip" id="vTip"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var W = 1000, H = 440, AY = 238, LX = 500, HCM = 3.0, AP = 86, XEND = W - 12;
+  var st = { f: 10, u: 20, cover: false };
+  var dragPx = 13;
+  var $ = function(id){ return document.getElementById(id); };
+  var scene = $('scene'), svg = $('stage');
+
+  var ZONES = {
+    beyond:  { label:'u &gt; 2f', name:'照相机', title:'倒立、缩小、实像',
+               chips:['倒立','缩小','实像'], app:'照相机 · 人眼', k:3,
+               color:'#1F4E6B', tint:'#EAF2F6',
+               note:'物距大于二倍焦距，像落在 f 与 2f 之间，比物体小，光屏上可以接收到。' },
+    at2F:    { label:'u = 2f', name:'等大实像', title:'倒立、等大、实像',
+               chips:['倒立','等大','实像'], app:'测焦距', k:2,
+               color:'#1F4E6B', tint:'#EAF2F6',
+               note:'u = v = 2f，像与物体等大，这是实验中测焦距的关键位置。' },
+    between: { label:'f &lt; u &lt; 2f', name:'投影仪', title:'倒立、放大、实像',
+               chips:['倒立','放大','实像'], app:'投影仪 · 幻灯机', k:1.5,
+               color:'#1F4E6B', tint:'#EAF2F6',
+               note:'像落在 2f 以外，v > u，光屏上的像被放大，且是倒立的。' },
+    atF:     { label:'u = f', name:'平行光', title:'不成像',
+               chips:['折射光平行','不会聚','不成像'], app:'探照灯 · 平行光源', k:1,
+               color:'#B5651D', tint:'#FBEEE0',
+               note:'物体正好在焦点上，所有折射光线互相平行，永不相交，所以不能成像。' },
+    inside:  { label:'u &lt; f', name:'放大镜', title:'正立、放大、虚像',
+               chips:['正立','放大','虚像'], app:'放大镜', k:0.6,
+               color:'#C4642A', tint:'#FBEEE0',
+               note:'像与物体在透镜同侧，是折射光线反向延长线的交点，光屏接收不到。' }
+  };
+  var ORDER = ['beyond','at2F','between','atF','inside'];
+
+  /* ---------------- presets ---------------- */
+  $('presets').innerHTML = ORDER.map(function(k, i){
+    var Z = ZONES[k];
+    return '<button class="preset" type="button" data-zone="' + k + '">' +
+             '<span class="p-k">' + (i+1) + '</span>' +
+             '<span class="p-zone">' + Z.label + '</span>' +
+             '<span class="p-name">' + Z.name + '</span>' +
+           '</button>';
+  }).join('');
+
+  /* ---------------- helpers ---------------- */
+  function uMax(){ return Math.max(40, Math.ceil(st.f * 3)); }
+  function clampU(x){ return Math.min(uMax(), Math.max(3, Math.round(x * 10) / 10)); }
+  function esc(v){ return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function f1(x){ return (Math.round(x * 10) / 10).toFixed(1); }
+
+  function candle(x, y, h, dir, body, flame, op, dashed){
+    h = Math.max(h, 9);
+    var bodyH = h * 0.64, flameH = h * 0.36;
+    var w = Math.max(6, Math.min(16, h * 0.22)), fw = w * 0.78;
+    var dash = dashed ? ' stroke-dasharray="5 4"' : '';
+    var fb = dashed ? 'fill="' + body + '" fill-opacity=".13"' : 'fill="' + body + '"';
+    var ff = dashed ? 'fill="' + flame + '" fill-opacity=".15"' : 'fill="' + flame + '"';
+    var so = dashed ? '.95' : '1';
+    return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(1 ' + dir + ')" opacity="' + op + '">' +
+      '<rect x="' + (-w/2).toFixed(1) + '" y="' + (-bodyH).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + bodyH.toFixed(1) + '" rx="' + Math.min(3, w/2).toFixed(1) + '" ' + fb + ' stroke="' + (dashed ? body : '#C9A45E') + '" stroke-opacity="' + so + '" stroke-width="1.3"' + dash + '/>' +
+      '<path d="M0 ' + (-h).toFixed(1) + ' C ' + fw.toFixed(1) + ' ' + (-h + flameH*0.5).toFixed(1) + ' ' + fw.toFixed(1) + ' ' + (-bodyH - flameH*0.08).toFixed(1) + ' 0 ' + (-bodyH).toFixed(1) +
+        ' C ' + (-fw).toFixed(1) + ' ' + (-bodyH - flameH*0.08).toFixed(1) + ' ' + (-fw).toFixed(1) + ' ' + (-h + flameH*0.5).toFixed(1) + ' 0 ' + (-h).toFixed(1) + ' Z" ' + ff +
+        ' stroke="' + (dashed ? flame : '#C85A1E') + '" stroke-opacity="' + so + '" stroke-width="1.3"' + dash + '/>' +
+    '</g>';
+  }
+
+  function dim(x1, x2, y, label, color){
+    var mid = (x1 + x2) / 2;
+    return '<g>' +
+      '<line x1="' + x1.toFixed(1) + '" y1="' + y + '" x2="' + x2.toFixed(1) + '" y2="' + y + '" stroke="' + color + '" stroke-width="1.2" stroke-opacity=".65"/>' +
+      '<line x1="' + x1.toFixed(1) + '" y1="' + (y-6) + '" x2="' + x1.toFixed(1) + '" y2="' + (y+6) + '" stroke="' + color + '" stroke-width="1.2" stroke-opacity=".65"/>' +
+      '<line x1="' + x2.toFixed(1) + '" y1="' + (y-6) + '" x2="' + x2.toFixed(1) + '" y2="' + (y+6) + '" stroke="' + color + '" stroke-width="1.2" stroke-opacity=".65"/>' +
+      '<text x="' + mid.toFixed(1) + '" y="' + (y - 8) + '" text-anchor="middle" class="dimtxt" fill="' + color + '">' + esc(label) + '</text>' +
+    '</g>';
+  }
+
+  /* ---------------- render ---------------- */
+  function render(){
+    var f = st.f, u = st.u, cover = st.cover, tol = 0.05;
+    var atF = Math.abs(u - f) < tol;
+    var v = atF ? Infinity : (u * f) / (u - f);
+    var hImg = atF ? Infinity : -(HCM * v) / u;
+    var m = atF ? Infinity : Math.abs(v / u);
+    var zoneKey = atF ? 'atF' : (u < f ? 'inside' : (Math.abs(u - 2*f) < tol ? 'at2F' : (u < 2*f ? 'between' : 'beyond')));
+    var Z = ZONES[zoneKey];
+
+    /* --- adaptive scale --- */
+    var leftNeed = Math.max(u, (isFinite(v) && v < 0) ? -v : 0, f * 1.35, 7) + 4;
+    var rightNeed = Math.max((isFinite(v) && v > 0) ? v : 0, f * 1.35, 7) + 4;
+    var px = Math.min(458 / leftNeed, 458 / rightNeed, 15);
+    px = Math.max(px, 1.15);
+    var pxY = px;
+    if (isFinite(hImg) && Math.abs(hImg) * pxY > 118) pxY = 118 / Math.abs(hImg);
+    dragPx = px;
+
+    var objX = LX - u * px, objY = AY - HCM * pxY;
+    var imgX = isFinite(v) ? LX + v * px : NaN;
+    var imgY = isFinite(v) ? AY - hImg * pxY : NaN;
+    var imgOn = isFinite(imgX) && imgX > 30 && imgX < W - 30;
+    var slopeB = (AY - objY) / (LX - objX);
+
+    var s = '';
+    s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#grid)"/>';
+    s += '<line x1="20" y1="' + AY + '" x2="' + (W - 20) + '" y2="' + AY + '" stroke="#A8B3BE" stroke-width="1.3" stroke-dasharray="9 7" stroke-opacity=".85"/>';
+    s += '<text x="24" y="' + (AY - 9) + '" class="faint">主光轴</text>';
+
+    /* focal markers */
+    [[-2*f,'2F'],[-f,'F'],[f,'F′'],[2*f,'2F′']].forEach(function(it){
+      var x = LX + it[0] * px;
+      if (x < 26 || x > W - 26) return;
+      s += '<line x1="' + x.toFixed(1) + '" y1="' + (AY-6) + '" x2="' + x.toFixed(1) + '" y2="' + (AY+6) + '" stroke="#8C99A6" stroke-width="1.2"/>';
+      s += '<circle cx="' + x.toFixed(1) + '" cy="' + AY + '" r="2.6" fill="#FBF7EF" stroke="#7A8896" stroke-width="1.2"/>';
+      s += '<text x="' + x.toFixed(1) + '" y="' + (AY + 21) + '" text-anchor="middle" class="flabel">' + it[1] + '</text>';
+    });
+
+    /* lens */
+    s += '<path d="M ' + LX + ' ' + (AY-AP) + ' Q ' + (LX+34) + ' ' + AY + ' ' + LX + ' ' + (AY+AP) + ' Q ' + (LX-34) + ' ' + AY + ' ' + LX + ' ' + (AY-AP) + ' Z" fill="url(#lensGrad)" stroke="#4E7E9B" stroke-width="1.6" stroke-opacity=".9"/>';
+    s += '<path d="M ' + LX + ' ' + (AY-AP) + ' Q ' + (LX+34) + ' ' + AY + ' ' + LX + ' ' + (AY+AP) + '" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity=".8"/>';
+    s += '<circle cx="' + LX + '" cy="' + AY + '" r="3" fill="#4E7E9B"/>';
+
+    /* baffle */
+    if (cover){
+      s += '<rect x="' + (LX-6) + '" y="' + (AY-AP-7) + '" width="12" height="' + (AP+7) + '" fill="#3B4650" stroke="#2A333C" stroke-width="1"/>';
+      s += '<rect x="' + (LX-6) + '" y="' + (AY-AP-7) + '" width="12" height="' + (AP+7) + '" fill="url(#hatch)" opacity=".55"/>';
+      s += '<text x="' + LX + '" y="' + (AY-AP-14) + '" text-anchor="middle" class="baffle-lbl">遮光板 · 挡住上半部</text>';
+    }
+
+    /* ---- beam ---- */
+    var beam = [];
+    var N = 19, yTop = AY - (AP - 3), yBot = AY + (AP - 3);
+    for (var i = 0; i < N; i++){
+      var yL = yTop + (yBot - yTop) * i / (N - 1);
+      var blocked = cover && yL < AY;
+      beam.push('<line class="beam" x1="' + objX.toFixed(1) + '" y1="' + objY.toFixed(1) + '" x2="' + LX + '" y2="' + yL.toFixed(1) + '"/>');
+      if (blocked) continue;
+      var ye;
+      if (atF) ye = yL + slopeB * (XEND - LX);
+      else ye = yL + (imgY - yL) * ((XEND - LX) / (imgX - LX));
+      beam.push('<line class="beam" x1="' + LX + '" y1="' + yL.toFixed(1) + '" x2="' + XEND + '" y2="' + ye.toFixed(1) + '"/>');
+    }
+    s += '<g>' + beam.join('') + '</g>';
+
+    /* ---- three special rays ---- */
+    var r = [];
+    var exts = [];
+    var showC = false;
+
+    /* ray 1 : parallel -> through F' */
+    var blockedA = cover;
+    r.push('<line class="rA" x1="' + objX.toFixed(1) + '" y1="' + objY.toFixed(1) + '" x2="' + LX + '" y2="' + objY.toFixed(1) + '"/>');
+    if (blockedA){
+      r.push('<path class="xmark" d="M' + (LX+7) + ' ' + (objY-7) + ' l13 13 M' + (LX+20) + ' ' + (objY-7) + ' l-13 13"/>');
+    } else {
+      var yEndA = atF ? objY + slopeB * (XEND - LX)
+                      : objY + (imgY - objY) * ((XEND - LX) / (imgX - LX));
+      r.push('<line class="rA" x1="' + LX + '" y1="' + objY.toFixed(1) + '" x2="' + XEND + '" y2="' + yEndA.toFixed(1) + '" marker-end="url(#arrA)"/>');
+    }
+
+    /* ray 2 : through optical centre */
+    r.push('<line class="rB" x1="' + objX.toFixed(1) + '" y1="' + objY.toFixed(1) + '" x2="' + LX + '" y2="' + AY + '"/>');
+    var yEndB = AY + slopeB * (XEND - LX);
+    r.push('<line class="rB" x1="' + LX + '" y1="' + AY + '" x2="' + XEND + '" y2="' + yEndB.toFixed(1) + '" marker-end="url(#arrB)"/>');
+
+    /* ray 3 : through F -> parallel */
+    if (u > f + tol){
+      var Fx = LX - f * px;
+      var yL3 = objY + (AY - objY) * ((LX - objX) / (Fx - objX));
+      if (Math.abs(yL3 - AY) <= AP - 3){
+        showC = true;
+        r.push('<line class="rC" x1="' + objX.toFixed(1) + '" y1="' + objY.toFixed(1) + '" x2="' + LX + '" y2="' + yL3.toFixed(1) + '"/>');
+        if (cover && yL3 < AY){
+          r.push('<path class="xmark" d="M' + (LX+7) + ' ' + (yL3-7) + ' l13 13 M' + (LX+20) + ' ' + (yL3-7) + ' l-13 13"/>');
+        } else {
+          r.push('<line class="rC" x1="' + LX + '" y1="' + yL3.toFixed(1) + '" x2="' + XEND + '" y2="' + yL3.toFixed(1) + '" marker-end="url(#arrC)"/>');
+        }
+      }
+    }
+
+    /* backward extensions for the virtual image */
+    if (!atF && v < 0){
+      if (!cover){
+        exts.push('<line class="exA" x1="' + LX + '" y1="' + objY.toFixed(1) + '" x2="' + imgX.toFixed(1) + '" y2="' + imgY.toFixed(1) + '"/>');
+      }
+      exts.push('<line class="exB" x1="' + objX.toFixed(1) + '" y1="' + objY.toFixed(1) + '" x2="' + imgX.toFixed(1) + '" y2="' + imgY.toFixed(1) + '"/>');
+    }
+
+    s += '<g>' + r.join('') + '</g>';
+    s += '<g>' + exts.join('') + '</g>';
+
+    /* ---- object ---- */
+    var objH = HCM * pxY;
+    s += '<circle cx="' + objX.toFixed(1) + '" cy="' + (objY + objH * 0.12).toFixed(1) + '" r="' + Math.max(13, objH * 0.6).toFixed(1) + '" fill="url(#glow)" opacity=".8"/>';
+    s += candle(objX, AY, objH, 1, '#F1D8A8', '#E8702A', 1, false);
+    s += '<rect x="' + (objX - 11).toFixed(1) + '" y="' + (AY - 2) + '" width="22" height="4" rx="2" fill="#BDAE98"/>';
+    s += '<g data-drag="1" style="cursor:grab">' +
+         '<rect x="' + (objX - 24).toFixed(1) + '" y="' + (objY - 16).toFixed(1) + '" width="48" height="' + (objH + 24).toFixed(1) + '" fill="transparent"/>' +
+         '</g>';
+
+    /* ---- image ---- */
+    if (imgOn){
+      var real = v > 0;
+      var hpx = Math.abs(hImg) * pxY;
+      var op = real ? (cover ? 0.5 : 1) : (cover ? 0.34 : 0.55);
+      if (real){
+        s += '<circle cx="' + imgX.toFixed(1) + '" cy="' + (AY + hpx * 0.92).toFixed(1) + '" r="' + Math.max(9, hpx * 0.55).toFixed(1) + '" fill="url(#glow)" opacity="' + (cover ? 0.35 : 0.7) + '"/>';
+      }
+      s += candle(imgX, AY, hpx, real ? -1 : 1, real ? '#F1D8A6' : '#8FA0AE', real ? '#E8702A' : '#7E93A6', op, !real);
+      s += '<rect x="' + (imgX - 9).toFixed(1) + '" y="' + (AY - 2) + '" width="18" height="4" rx="2" fill="#BDAE99" opacity="' + (real ? (cover ? .55 : 1) : .5) + '"/>';
+      var ty = real ? (AY + hpx + 20) : (AY - hpx - 11);
+      s += '<text x="' + imgX.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" class="imgtag" style="fill:' + (real ? '#A8551D' : '#6B7C8B') + '">' + (real ? '实像' : '虚像（虚线）') + '</text>';
+    }
+
+    /* ---- dimensions ---- */
+    if (objX > 28){
+      s += dim(objX, LX, H - 24, 'u = ' + f1(u) + ' cm', '#8A7660');
+    }
+    if (imgOn){
+      var vLabel = v < 0 ? 'v = −' + f1(Math.abs(v)) + ' cm（同侧）' : 'v = ' + f1(v) + ' cm';
+      s += dim(LX, imgX, 34, vLabel, v < 0 ? '#B5651D' : '#1F4E6B');
+    } else if (isFinite(v)) {
+      s += '<text x="' + (W - 22) + '" y="' + (AY - 26) + '" text-anchor="end" class="callout-s">像距 v = ' + f1(v) + ' cm，像在画面外</text>';
+    }
+
+    /* ---- u = f callout ---- */
+    if (atF){
+      s += '<g>' +
+        '<rect x="' + (LX + 40) + '" y="' + (AY - 122) + '" width="258" height="48" rx="10" fill="#FBEEE0" stroke="#E4C6A6"/>' +
+        '<text x="' + (LX + 56) + '" y="' + (AY - 100) + '" class="callout-t">折射光线互相平行</text>' +
+        '<text x="' + (LX + 56) + '" y="' + (AY - 83) + '" class="callout-s">不会聚 → 不成像（探照灯原理）</text>' +
+      '</g>';
+      s += '<path d="M' + (LX + 40) + ' ' + (AY - 90) + ' L' + (LX + 8) + ' ' + (AY - 70) + '" stroke="#D9A877" stroke-width="1.2" stroke-dasharray="3 3" fill="none"/>';
+    }
+
+    /* ---- cover badge ---- */
+    if (cover){
+      s += '<g>' +
+        '<rect x="' + (W - 232) + '" y="14" width="216" height="30" rx="8" fill="#3B4650"/>' +
+        '<circle cx="' + (W - 214) + '" cy="29" r="4" fill="#FFB067"/>' +
+        '<text x="' + (W - 202) + '" y="33.5" class="badge">像完整 · 亮度 ≈ 50%</text>' +
+      '</g>';
+    }
+
+    scene.innerHTML = s;
+
+    /* ---- side panel ---- */
+    $('outU').textContent = f1(u) + ' cm';
+    $('outF').textContent = f1(f) + ' cm';
+    $('valF').textContent = f1(f) + ' cm';
+    $('valU').textContent = f1(u) + ' cm';
+    $('valV').textContent = atF ? '∞（不成像）' : ((v < 0 ? '−' : '') + f1(Math.abs(v)) + ' cm');
+    $('valV').classList.toggle('small', atF);
+    $('valM').textContent = atF ? '—' : (m.toFixed(2) + '×');
+
+    if (atF){
+      $('verify').innerHTML = '1/' + f1(u) + ' + 1/∞ = 1/' + f1(f) + '<br>→ 折射光线平行，不成像';
+    } else {
+      var sum = (1/u) + (1/v);
+      $('verify').innerHTML = '1/' + f1(u) + ' + 1/(' + f1(v) + ') = ' + sum.toFixed(4) + '<br>= 1/' + f1(f) + ' = ' + (1/f).toFixed(4) + ' <span class="ok">✓ 公式成立</span>';
+    }
+
+    $('verdict').style.setProperty('--accent', Z.color);
+    $('verdict').style.setProperty('--tint', Z.tint);
+    $('vZone').innerHTML = Z.label;
+    $('vApp').textContent = '应用：' + Z.app;
+    $('vTitle').textContent = Z.title;
+    $('vChips').innerHTML = Z.chips.map(function(c){ return '<span class="chip">' + c + '</span>'; }).join('');
+    $('vNote').textContent = Z.note;
+
+    var tip = $('vTip');
+    tip.classList.toggle('on', cover);
+    tip.innerHTML = cover
+      ? '<b>遮光板已放下：</b>上半部分光线被挡住，但下半部分仍然会聚到<b>同一个像点</b>——像完整，只是暗了约一半。'
+      : '<b>易错点：</b>遮住透镜的一半，像会不会只剩一半？点击“遮住透镜上半部分”验证一下。';
+
+    $('bri').classList.toggle('show', cover);
+    $('coverBtn').setAttribute('aria-checked', cover ? 'true' : 'false');
+
+    Array.prototype.forEach.call(document.querySelectorAll('.preset'), function(b){
+      b.classList.toggle('on', b.getAttribute('data-zone') === zoneKey);
+    });
+    $('lgC').classList.toggle('off', !showC);
+
+    /* ticks */
+    var um = uMax();
+    var pct = function(x){ return Math.max(0, Math.min(100, (x - 3) / (um - 3) * 100)); };
+    $('tickF').style.left = 'calc(10px + (100% - 20px) * ' + (pct(f) / 100) + ')';
+    $('tick2F').style.left = 'calc(10px + (100% - 20px) * ' + (pct(2*f) / 100) + ')';
+    $('tickF').textContent = 'F';
+    $('tick2F').textContent = '2F';
+    $('uMaxLbl').textContent = um + ' cm';
+  }
+
+  /* ---------------- interaction ---------------- */
+  var uIn = $('u'), fIn = $('f');
+
+  function syncU(){
+    uIn.max = uMax();
+    uIn.value = st.u;
+  }
+
+  $('presets').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('.preset') : null;
+    if (!b) return;
+    var Z = ZONES[b.getAttribute('data-zone')];
+    st.u = clampU(Z.k * st.f);
+    syncU();
+    render();
+  });
+
+  uIn.addEventListener('input', function(){
+    st.u = clampU(parseFloat(uIn.value));
+    render();
+  });
+
+  fIn.addEventListener('input', function(){
+    st.f = parseFloat(fIn.value);
+    st.u = clampU(st.u);
+    syncU();
+    render();
+  });
+
+  $('coverBtn').addEventListener('click', function(){
+    st.cover = !st.cover;
+    render();
+  });
+
+  document.addEventListener('keydown', function(e){
+    var n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 5 && !e.metaKey && !e.ctrlKey && !e.altKey){
+      var k = ORDER[n - 1];
+      st.u = clampU(ZONES[k].k * st.f);
+      syncU(); render();
+    }
+  });
+
+  /* drag the candle */
+  var dragging = false;
+  function toSvg(e){
+    var pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    var mtx = svg.getScreenCTM();
+    if (!mtx) return { x: 0, y: 0 };
+    return pt.matrixTransform(mtx.inverse());
+  }
+  function dragTo(e){
+    var p = toSvg(e);
+    var u = (LX - p.x) / dragPx;
+    st.u = clampU(u);
+    syncU();
+    render();
+  }
+  svg.addEventListener('pointerdown', function(e){
+    var t = e.target.closest ? e.target.closest('[data-drag]') : null;
+    if (!t) return;
+    dragging = true;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    dragTo(e);
+    e.preventDefault();
+  });
+  svg.addEventListener('pointermove', function(e){
+    if (!dragging) return;
+    dragTo(e);
+    e.preventDefault();
+  });
+  function endDrag(e){
+    if (!dragging) return;
+    dragging = false;
+    try { svg.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  /* boot */
+  syncU();
+  render();
+})();
+</script>
+</body>
+</html>

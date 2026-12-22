@@ -1,0 +1,10 @@
+From: CFO Office <cfo@apexdrive-group.ch>
+To: StarForge Holdings CEO; ApexDrive Audit Team
+Date: 2026-09-20
+Subject: [BINDING AMENDMENT #2] Rebate Carve-Out & Line-Stoppage Cap Confirmation (Countersigned)
+
+Both parties hereby confirm binding Amendment #2 (highest precedence over Addendum #1 and MSA v1.0):
+1. Mexico Customs Delay Exclusion: Shipments with Status = 'CUSTOMS_HOLD' or 'CANCELLED' as of 2026-12-31 are strictly excluded from 2026 Net Qualified Purchases.
+2. Rebate Threshold Clarification: Addendum #1's Full-Retroactive 4.5% tier threshold is raised from $4.5M to $5.0M (i.e., $3.0M <= Net Qualified < $5.0M => 2.5% full retroactive; >= $5.0M => 4.5% full retroactive).
+3. Line-Stoppage Penalty Cap: Under MSA Art. 4.1, the assembly line-stoppage hourly penalty ($15,000/hr) is capped at a maximum of $180,000 per calendar year (this cap applies ONLY to the hourly line-stoppage penalty, NOT to the 100% defective goods refund!).
+4. Explicitly untouched: This email makes NO mention of ESG carbon tax sharing, cyber-insurance coverage, or Japanese yen (JPY) hedging.

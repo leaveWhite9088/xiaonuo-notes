@@ -1,0 +1,8 @@
+你现在担任三维建筑改稿工程师（专门考核 AI 在**既有 3D 代码上按需求精准改造而不改散架**的核心能力）。
+请先读取 `inputs/change_order_5items.md` 和 `inputs/civic_library_v1.html`，精准完成全部 5 条空间修复与新增改造，输出最终单文件：`outputs/civic_library_v2.html`。
+
+严格环境与效率约束：
+- **严禁调用 `ego-browser`、`curl` 或启动任何浏览器**；
+- 请定位 v1 中导致 `mergeGeometries` 报错、家具坐标越界飞出墙外、光束方向倒射以及书架朝向的具体代码段，一次性精准改造并落地 `outputs/civic_library_v2.html`，用 Node/Python 做 1 次语法与坐标范围断言检查后即刻交卷，控制在 **5~7 步工具调用、8 分钟内完成**！
+
+严禁访问当前目录之外的文件。完成后逐条汇报 5 项改造的修复根因与新坐标验证。

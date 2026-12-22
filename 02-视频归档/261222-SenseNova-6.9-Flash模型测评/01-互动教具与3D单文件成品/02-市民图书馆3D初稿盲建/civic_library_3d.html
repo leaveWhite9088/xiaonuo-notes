@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>市民图书馆 · 双层环廊中庭 | Civic Library Atrium</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#100d0a;
+    font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    color:#f5efe4;-webkit-font-smoothing:antialiased}
+  #app{position:fixed;inset:0}
+  #app canvas{display:block;outline:none}
+
+  /* ---------- 顶部品牌 ---------- */
+  .brand{position:fixed;left:36px;top:30px;z-index:5;pointer-events:none;
+    padding:22px 30px 22px 0}
+  .brand:before{content:"";position:absolute;inset:-40px -90px -40px -60px;z-index:-1;
+    background:radial-gradient(120% 120% at 0% 0%,rgba(24,17,11,.62),rgba(24,17,11,.18) 55%,transparent 78%)}
+  .brand .k{font-size:10px;letter-spacing:.4em;color:rgba(255,246,230,.6);text-transform:uppercase;font-weight:500}
+  .brand h1{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,serif;
+    font-weight:400;font-size:31px;line-height:1.2;letter-spacing:.07em;margin:11px 0 0;color:#fff8ec;
+    text-shadow:0 2px 26px rgba(0,0,0,.45)}
+  .brand .rule{width:46px;height:1px;background:rgba(233,201,150,.7);margin:15px 0 12px}
+  .brand .s{font-size:11px;line-height:1.85;letter-spacing:.15em;color:rgba(255,246,230,.62)}
+  .brand .s b{font-weight:500;color:rgba(246,214,163,.95)}
+
+  /* ---------- 底部机位面板 ---------- */
+  .dock{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:6;
+    display:flex;flex-direction:column;align-items:center;gap:9px;max-width:calc(100vw - 32px)}
+  .cap{font-size:11.5px;letter-spacing:.16em;color:rgba(255,247,235,.72);
+    padding:0 14px;text-align:center;text-shadow:0 1px 12px rgba(0,0,0,.6)}
+  .cap em{font-style:normal;color:#e9cfa6;margin-right:9px;font-weight:500}
+  .views{display:flex;gap:6px;padding:7px;border-radius:15px;
+    background:rgba(28,23,18,.58);backdrop-filter:blur(20px) saturate(1.25);-webkit-backdrop-filter:blur(20px) saturate(1.25);
+    border:1px solid rgba(255,238,212,.15);box-shadow:0 20px 50px -12px rgba(0,0,0,.55)}
+  .btn{appearance:none;border:1px solid transparent;background:transparent;cursor:pointer;
+    color:rgba(248,240,228,.8);font-size:13px;letter-spacing:.14em;line-height:1;
+    padding:12px 16px 12px 13px;border-radius:10px;transition:background .28s,color .28s,box-shadow .28s,transform .18s;
+    display:flex;align-items:center;gap:8px;white-space:nowrap;font-family:inherit}
+  .btn .n{font-size:9px;letter-spacing:.06em;opacity:.45;font-weight:600;
+    border:1px solid rgba(255,240,215,.35);border-radius:3px;padding:2px 3px;line-height:1}
+  .btn:hover{background:rgba(255,235,200,.1);color:#fff}
+  .btn:active{transform:translateY(1px)}
+  .btn.on{background:linear-gradient(178deg,#efd7ae,#d6b183);color:#2a2016;
+    box-shadow:0 6px 18px -6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.45)}
+  .btn.on .n{border-color:rgba(42,32,22,.4);opacity:.7}
+  .btn:focus-visible{outline:2px solid #e9cfa6;outline-offset:2px}
+
+  .hint{position:fixed;right:32px;bottom:30px;z-index:5;font-size:10.5px;letter-spacing:.16em;
+    color:rgba(255,246,230,.5);pointer-events:none;text-align:right;line-height:1.9;
+    text-shadow:0 1px 10px rgba(0,0,0,.55)}
+
+  /* ---------- 载入层 ---------- */
+  #boot{position:fixed;inset:0;z-index:30;background:#141110;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:22px;transition:opacity .9s ease}
+  #boot.off{opacity:0;pointer-events:none}
+  .ring{width:38px;height:38px;border:1px solid rgba(233,201,150,.2);border-top-color:#e9cfa6;
+    border-radius:50%;animation:spin 1.1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #boot .t{font-size:11px;letter-spacing:.36em;color:rgba(245,239,228,.62)}
+  #boot .e{display:none;max-width:440px;text-align:center;font-size:12.5px;line-height:2;
+    letter-spacing:.06em;color:#e7b9a4;padding:0 24px}
+  #boot.err .ring{display:none}
+  #boot.err .e{display:block}
+  #boot.err .t{display:none}
+
+  .vig{position:fixed;inset:0;z-index:4;pointer-events:none;
+    background:radial-gradient(125% 105% at 50% 45%,transparent 52%,rgba(18,12,7,.42) 100%)}
+
+  @media (max-width:900px){
+    .brand{left:20px;top:18px}.brand h1{font-size:23px}.brand .s{display:none}
+    .views{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
+    .btn{padding:10px 11px;font-size:12px;letter-spacing:.06em}
+    .hint{display:none}
+    .dock{bottom:14px}
+  }
+  @media (max-width:520px){ .btn .n{display:none} .cap{font-size:10.5px} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="vig"></div>
+
+<header class="brand">
+  <div class="k">Civic Library · SenseNova Benchmark</div>
+  <h1>市民图书馆</h1>
+  <div class="rule"></div>
+  <div class="s">双层环廊中庭 &nbsp;·&nbsp; 20 × 16 m<br>25 级踏步 &nbsp;·&nbsp; 楼板 <b>y = 4.5</b> &nbsp;·&nbsp; 檐口 <b>y = 8.8</b></div>
+</header>
+
+<div class="dock">
+  <div class="cap"><em id="vname">中庭仰望</em><span id="vdesc"></span></div>
+  <div class="views" id="views"></div>
+</div>
+
+<div class="hint">拖拽旋转 · 滚轮缩放 · 右键平移<br>数字键 1 – 5 切换机位</div>
+
+<div id="boot"><div class="ring"></div><div class="t">正在构建空间</div>
+  <div class="e">三维引擎加载失败：请检查网络能否访问 cdn.jsdelivr.net，或将 three.js 换用可达 CDN 后重新打开本页。</div></div>
+
+<script>window.__ok=false;setTimeout(function(){if(!window.__ok)document.getElementById('boot').classList.add('err');},14000);</script>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* =====================================================================
+   0. 尺寸常量 —— 全场景唯一真源（所有坐标均由下列常量推导）
+   ===================================================================== */
+const HX = 10, HZ = 8;                 // 平面半宽/半深 → X∈[-10,10], Z∈[-8,8]
+const Y0 = 0;                          // 一层地面
+const SB = 4.2, ST = 4.5;              // 二层楼板底 / 顶
+const TH = ST - SB;                    // 板厚 0.30
+const ROOFB = 8.5, EAVE = 8.8;         // 屋面板底 / 檐口
+const RING = 3.8;                      // 二层环廊进深
+const VX = HX - RING, VZ = HZ - RING;  // 中庭挑空半尺寸 → 12.4 × 8.4
+const RAILH = 1.05;                    // 护栏高
+const RISE = 0.18, TREAD = 0.28, NSTEP = 25;
+const RUN = NSTEP * TREAD;             // 7.00 水平踏面总长
+const ST_W = 1.8;                      // 梯宽
+const ST_XO = VX, ST_XI = VX - ST_W;   // 梯外沿 6.2 / 内沿 4.4（左右镜像）
+const ST_ZT = -VZ;                     // 梯顶  z = -4.2（与北侧环廊口平接）
+const ST_ZB = ST_ZT + RUN;             // 梯底  z = +2.8
+const SUN = new THREE.Vector3(0.34, 1, 0.22).normalize();   // 指向太阳
+
+/* 关键闭合：25 × 0.18 = 4.50 === 楼板顶面 */
+const CHECK = {
+  riseTotal: NSTEP * RISE,
+  stairTopY: NSTEP * RISE,
+  slabTopY: ST,
+  stairTopZ: ST_ZT,
+  stairBotZ: ST_ZB,
+  mouthWidth: ST_XO - ST_XI,
+  voidSize: [VX * 2, VZ * 2],
+  ringWidths: [HX - VX, HZ - VZ]
+};
+
+/* =====================================================================
+   1. 渲染器 / 场景 / 相机
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 500);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.075;
+controls.minDistance = 1.2;
+controls.maxDistance = 62;
+controls.minPolarAngle = 0.06;
+controls.maxPolarAngle = 1.52;
+controls.screenSpacePanning = true;
+
+/* =====================================================================
+   2. 程序化贴图（Canvas，无外部资源）
+   ===================================================================== */
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[(Math.random() * arr.length) | 0];
+
+function tex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/* 2.1 暖橡木地板（4m × 4m 为一个贴图单元，拼缝严格对齐可无缝平铺） */
+const floorTex = tex(1024, 1024, (g, w, h) => {
+  const PW = 64, PL = 512;                       // 0.25m 板宽 / 2m 板长
+  g.fillStyle = '#c49a68'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < w / PW; i++) {
+    const off = (i % 2) ? PL / 2 : 0;
+    for (let j = 0; j < h / PL + 1; j++) {
+      const x0 = i * PW, y0 = ((j * PL + off) % (h + PL)) - PL;
+      const hue = 30 + rnd(-4, 6), li = rnd(57, 67), sat = rnd(33, 43);
+      g.fillStyle = `hsl(${hue},${sat}%,${li}%)`;
+      g.fillRect(x0 + 1, y0 + 1, PW - 2, PL - 2);
+      for (let k = 0; k < 22; k++) {              // 木纹
+        g.strokeStyle = `hsla(${hue - 4},${sat + 6}%,${li - rnd(6, 16)}%,${rnd(.04, .13)})`;
+        g.lineWidth = rnd(.5, 1.9);
+        g.beginPath();
+        const gx = x0 + rnd(3, PW - 3);
+        g.moveTo(gx, y0);
+        g.bezierCurveTo(gx + rnd(-5, 5), y0 + PL * .33, gx + rnd(-5, 5), y0 + PL * .66, gx + rnd(-4, 4), y0 + PL);
+        g.stroke();
+      }
+      g.strokeStyle = 'rgba(58,36,18,.30)'; g.lineWidth = 1.4;   // 拼缝
+      g.strokeRect(x0 + .7, y0 + .7, PW - 1.4, PL - 1.4);
+    }
+  }
+});
+
+/* 2.2 家具用橡木 */
+const oakTex = tex(512, 512, (g, w, h) => {
+  g.fillStyle = '#c9a06a'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 150; k++) {
+    const y = rnd(0, h);
+    g.strokeStyle = `rgba(${rnd(90, 140) | 0},${rnd(58, 92) | 0},${rnd(28, 48) | 0},${rnd(.05, .17)})`;
+    g.lineWidth = rnd(.6, 2.6);
+    g.beginPath(); g.moveTo(0, y);
+    g.bezierCurveTo(w * .3, y + rnd(-9, 9), w * .65, y + rnd(-9, 9), w, y + rnd(-6, 6));
+    g.stroke();
+  }
+  for (let k = 0; k < 2600; k++) {
+    g.fillStyle = `rgba(255,238,205,${rnd(.02, .07)})`;
+    g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), 1);
+  }
+});
+
+/* 2.3 抹灰 */
+const plasterTex = tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#f3eee5'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 4200; k++) {
+    g.fillStyle = `rgba(${rnd(150, 205) | 0},${rnd(140, 192) | 0},${rnd(126, 175) | 0},${rnd(.02, .06)})`;
+    g.fillRect(rnd(0, w), rnd(0, h), 1, 1);
+  }
+});
+
+/* 2.4 室外混凝土 */
+const groundTex = tex(512, 512, (g, w, h) => {
+  g.fillStyle = '#b8b1a5'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 9000; k++) {
+    const v = rnd(-18, 18);
+    g.fillStyle = `rgba(${180 + v | 0},${174 + v | 0},${164 + v | 0},.28)`;
+    g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 4), rnd(1, 4));
+  }
+  g.strokeStyle = 'rgba(96,88,78,.30)'; g.lineWidth = 2;
+  for (let i = 0; i <= 2; i++) {
+    g.beginPath(); g.moveTo(0, i * 256); g.lineTo(w, i * 256); g.stroke();
+    g.beginPath(); g.moveTo(i * 256, 0); g.lineTo(i * 256, h); g.stroke();
+  }
+});
+
+/* 2.5 书脊（中性色，由实例色相乘着色） */
+const bookTex = tex(128, 256, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, 0);
+  gr.addColorStop(0, '#b9b3ab'); gr.addColorStop(.42, '#ffffff');
+  gr.addColorStop(.62, '#f4f1ec'); gr.addColorStop(1, '#a9a49c');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(40,32,24,.55)';
+  g.fillRect(0, 22, w, 5); g.fillRect(0, 34, w, 2);
+  g.fillRect(0, h - 34, w, 3); g.fillRect(0, h - 24, w, 6);
+  g.fillStyle = 'rgba(40,32,24,.22)';
+  g.fillRect(18, 92, w - 36, 26); g.fillRect(26, 130, w - 52, 6);
+  g.fillStyle = 'rgba(255,255,255,.30)'; g.fillRect(0, 0, 5, h);
+});
+
+/* 2.6 天窗地面光斑（裁切至挑空中庭内） */
+const patchTex = tex(1024, 1024, (g, w, h) => {
+  const sx = SUN.x / SUN.y * ROOFB, sz = SUN.z / SUN.y * ROOFB;
+  const X = x => (x + HX) / (2 * HX) * w;
+  const Z = z => (z + HZ) / (2 * HZ) * h;
+  g.clearRect(0, 0, w, h);
+  g.save();
+  g.beginPath(); g.rect(X(-VX), Z(-VZ), (2 * VX) / (2 * HX) * w, (2 * VZ) / (2 * HZ) * h); g.clip();
+  g.filter = 'blur(9px)';
+  g.fillStyle = 'rgba(255,238,203,.95)';
+  const cx = 1.13, cz = 1.05;
+  for (let x = -VX - 3.6; x < VX + 3.6; x += cx)
+    for (let z = -VZ - 2.4; z < VZ + 2.4; z += cz)
+      g.fillRect(X(x - sx + .07), Z(z - sz + .07), (cx - .14) / (2 * HX) * w, (cz - .14) / (2 * HZ) * h);
+  g.restore();
+}, true);
+
+/* 2.7 光束贴图 */
+const beamTex = tex(64, 256, (g, w, h) => {
+  const v = g.createLinearGradient(0, 0, 0, h);
+  v.addColorStop(0, 'rgba(255,241,214,.95)');
+  v.addColorStop(.45, 'rgba(255,236,203,.42)');
+  v.addColorStop(1, 'rgba(255,232,196,0)');
+  g.fillStyle = v; g.fillRect(0, 0, w, h);
+  const m = g.createLinearGradient(0, 0, w, 0);
+  m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(.5, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = m; g.fillRect(0, 0, w, h);
+}, true);
+
+/* 2.8 天空 */
+const skyTex = tex(64, 512, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#8fa9c4'); gr.addColorStop(.42, '#c9d6dd');
+  gr.addColorStop(.62, '#eee9dd'); gr.addColorStop(1, '#f7f1e6');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
+/* =====================================================================
+   3. 材质 + 几何批处理（按材质合并，控制 draw call）
+   ===================================================================== */
+const M = (o) => new THREE.MeshStandardMaterial(o);
+
+const mat = {
+  oak:        M({ color: 0xffffff, map: oakTex, roughness: .62, metalness: 0, envMapIntensity: .40 }),
+  oakLight:   M({ color: 0xf0d9b6, map: oakTex, roughness: .55, metalness: 0, envMapIntensity: .45 }),
+  oakDark:    M({ color: 0x6b4a2c, roughness: .70, metalness: 0, envMapIntensity: .30 }),
+  oakFascia:  M({ color: 0xb98b56, map: oakTex, roughness: .58, envMapIntensity: .40 }),
+  bronze:     M({ color: 0x9c7c4e, roughness: .33, metalness: .88, envMapIntensity: 1.0 }),
+  steel:      M({ color: 0x35302a, roughness: .48, metalness: .70, envMapIntensity: .8 }),
+  plaster:    M({ color: 0xf7f2e9, map: plasterTex, roughness: .96, envMapIntensity: .55 }),
+  concrete:   M({ color: 0xd2cbc0, map: plasterTex, roughness: .90, envMapIntensity: .45 }),
+  fabric:     M({ color: 0x7c6a54, roughness: 1, envMapIntensity: .25 }),
+  fabric2:    M({ color: 0x2f4a44, roughness: 1, envMapIntensity: .25 }),
+  lamp:       M({ color: 0x1d5a3c, roughness: .30, metalness: .35, emissive: 0x2f7d55, emissiveIntensity: .55, side: THREE.DoubleSide }),
+  bulb:       new THREE.MeshBasicMaterial({ color: 0xffe3b6, toneMapped: false }),
+  leaf:       M({ color: 0x3f6b45, roughness: .88, flatShading: true, envMapIntensity: .35 }),
+  pot:        M({ color: 0xd8d1c4, roughness: .85 }),
+  rug:        M({ color: 0x8d4f3a, roughness: 1, envMapIntensity: .2 }),
+  roofTop:    M({ color: 0xd9d4ca, map: plasterTex, roughness: .9, envMapIntensity: .5 }),
+  glass:      new THREE.MeshPhysicalMaterial({ color: 0xdfeef2, roughness: .05, metalness: 0, transparent: true, opacity: .14, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.4 }),
+  glassRail:  new THREE.MeshPhysicalMaterial({ color: 0xcfe2e4, roughness: .06, metalness: 0, transparent: true, opacity: .20, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.2 }),
+  patch:      new THREE.MeshBasicMaterial({ map: patchTex, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  beam:       new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: .13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+};
+
+const BATCH = new Map();
+function batch(key, material, parent, o = {}) {
+  BATCH.set(key, { geos: [], material, parent: parent || scene, cast: o.cast !== false, recv: o.recv !== false, order: o.order || 0 });
+}
+
+function boxGeo(sx, sy, sz, uvS = .42) {
+  const g = new THREE.BoxGeometry(sx, sy, sz);
+  const uv = g.attributes.uv;
+  const dims = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]];
+  for (let f = 0; f < 6; f++) {
+    const a = dims[f][0] * uvS, b = dims[f][1] * uvS;
+    for (let i = 0; i < 4; i++) {
+      const k = f * 4 + i;
+      uv.setXY(k, uv.getX(k) * a, uv.getY(k) * b);
+    }
+  }
+  uv.needsUpdate = true;
+  return g;
+}
+
+/* 以"米"为单位的世界坐标放置盒体；rx 绕 X、ry 绕 Y */
+function B(key, sx, sy, sz, px, py, pz, ry = 0, rx = 0) {
+  const b = BATCH.get(key); if (!b) return;
+  const g = boxGeo(sx, sy, sz);
+  if (rx) g.rotateX(rx);
+  if (ry) g.rotateY(ry);
+  g.translate(px, py, pz);
+  b.geos.push(g);
+}
+
+/* 局部坐标 → 世界坐标（仅绕 Y 旋转），保证家具/楼梯/书本不飞出 */
+function W(cx, cz, ry, lx, lz) {
+  const c = Math.cos(ry), s = Math.sin(ry);
+  return [cx + lx * c + lz * s, cz - lx * s + lz * c];
+}
+function P(key, cx, cz, ry, yb, lx, ly, lz, sx, sy, sz, exRy = 0) {
+  const [wx, wz] = W(cx, cz, ry, lx, lz);
+  B(key, sx, sy, sz, wx, yb + ly, wz, ry + exRy, 0);
+}
+
+function finalizeAll() {
+  for (const [, b] of BATCH) {
+    if (!b.geos.length) continue;
+    const merged = mergeGeometries(b.geos, false);
+    if (!merged) { console.warn('merge failed for batch'); continue; }
+    const m = new THREE.Mesh(merged, b.material);
+    m.castShadow = b.cast; m.receiveShadow = b.recv;
+    m.renderOrder = b.order;
+    b.parent.add(m);
+    b.geos.forEach(g => g.dispose());
+  }
+  BATCH.clear();
+}
+
+/* =====================================================================
+   4. 灯光
+   ===================================================================== */
+scene.add(new THREE.HemisphereLight(0xdce8f2, 0xa98a67, 1.05));
+
+const sun = new THREE.DirectionalLight(0xffe8c4, 3.35);
+sun.position.copy(SUN).multiplyScalar(46);
+sun.target.position.set(0, 0, -1);
+scene.add(sun.target);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera;
+sc.left = -17; sc.right = 17; sc.top = 17; sc.bottom = -17; sc.near = 6; sc.far = 110;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.022;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xcfdcea, 0.55);
+fill.position.set(-24, 16, -20);
+scene.add(fill);
+
+/* 地面天窗光斑 + 丁达尔光束 */
+const patch = new THREE.Mesh(new THREE.PlaneGeometry(2 * HX, 2 * HZ), mat.patch);
+patch.rotation.x = -Math.PI / 2;
+patch.position.set(0, 0.016, 0);
+patch.renderOrder = 6;
+scene.add(patch);
+
+{
+  const len = ROOFB / SUN.y - 0.06;
+  const down = SUN.clone().negate();
+  const beams = [];
+  const base = new THREE.PlaneGeometry(1, len);
+  base.translate(0, -len / 2, 0);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), down);
+  for (let x = -5.4; x <= 5.41; x += 1.8) {
+    for (let z = -3.6; z <= 3.61; z += 1.8) {
+      for (let k = 0; k < 2; k++) {
+        const g = base.clone();
+        if (k) g.rotateY(Math.PI / 2);
+        const mtx = new THREE.Matrix4().compose(new THREE.Vector3(x, ROOFB - 0.02, z), q, new THREE.Vector3(1, 1, 1));
+        g.applyMatrix4(mtx);
+        beams.push(g);
+      }
+    }
+  }
+  base.dispose();
+  const bm = new THREE.Mesh(mergeGeometries(beams, false), mat.beam);
+  bm.renderOrder = 7;
+  scene.add(bm);
+  beams.forEach(g => g.dispose());
+}
+
+/* =====================================================================
+   5. 批处理登记
+   ===================================================================== */
+const southGroup = new THREE.Group(); southGroup.name = 'southWall'; scene.add(southGroup);
+
+batch('oak', mat.oak);
+batch('oakLight', mat.oakLight);
+batch('oakDark', mat.oakDark);
+batch('oakFascia', mat.oakFascia);
+batch('bronze', mat.bronze);
+batch('steel', mat.steel);
+batch('plaster', mat.plaster);
+batch('concrete', mat.concrete);
+batch('fabric', mat.fabric);
+batch('fabric2', mat.fabric2);
+batch('lamp', mat.lamp);
+batch('bulb', mat.bulb, scene, { cast: false, recv: false });
+batch('leaf', mat.leaf);
+batch('pot', mat.pot);
+batch('rug', mat.rug, scene, { cast: false });
+batch('roofTop', mat.roofTop);
+batch('glassRail', mat.glassRail, scene, { cast: false, recv: false, order: 2 });
+batch('glassExt', mat.glass, scene, { cast: false, recv: false, order: 3 });
+batch('mullExt', mat.steel);
+batch('glassExt_S', mat.glass, southGroup, { cast: false, recv: false, order: 3 });
+batch('mullExt_S', mat.steel, southGroup);
+
+/* 玻璃天窗需单独（双面、半透明） */
+batch('skyGlass', mat.glass, scene, { cast: false, recv: false, order: 3 });
+
+/* =====================================================================
+   6. 楼板 / 地面
+   ===================================================================== */
+function floorMaterial(w, d) {
+  const t = floorTex.clone(); t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(w / 4, d / 4);
+  return M({ map: t, roughness: .5, metalness: 0, envMapIntensity: .38 });
+}
+
+/* 一层地面（20 × 16） */
+{
+  const g = new THREE.BoxGeometry(2 * HX, .3, 2 * HZ);
+  const mesh = new THREE.Mesh(g, [mat.concrete, mat.concrete, floorMaterial(2 * HX, 2 * HZ), mat.concrete, mat.concrete, mat.concrete]);
+  mesh.position.set(0, -0.15, 0);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+/* 二层环廊楼板：底 4.2 / 顶 4.5，中央 12.4 × 8.4 完全挑空 */
+function ringSlab(x0, x1, z0, z1, voidFace) {
+  const w = x1 - x0, d = z1 - z0;
+  const f = floorMaterial(w, d);
+  const arr = [mat.plaster, mat.plaster, f, mat.plaster, mat.plaster, mat.plaster];
+  arr[voidFace] = mat.oakFascia;
+  const g = new THREE.BoxGeometry(w, TH, d);
+  const m = new THREE.Mesh(g, arr);
+  m.position.set((x0 + x1) / 2, (SB + ST) / 2, (z0 + z1) / 2);
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  /* 檐口收边：楼板底沿 */
+  B('oakDark', w, .02, d, (x0 + x1) / 2, SB - .01, (z0 + z1) / 2);
+}
+ringSlab(-HX, HX, -HZ, -VZ, 4);   // 北
+ringSlab(-HX, HX, VZ, HZ, 5);     // 南
+ringSlab(-HX, -VX, -VZ, VZ, 0);   // 西（挑空面朝 +X）
+ringSlab(VX, HX, -VZ, VZ, 1);     // 东（挑空面朝 -X）
+
+/* =====================================================================
+   7. 外墙（四向玻璃幕墙 + 竖梃） 南侧独立成组便于剖切
+   ===================================================================== */
+const WALLS = [
+  { id: 'N', along: 'x', at: -HZ, len: 2 * HX, u: [-HX, HX] },
+  { id: 'S', along: 'x', at: HZ, len: 2 * HX, u: [-HX, HX] },
+  { id: 'W', along: 'z', at: -HX, len: 2 * HZ, u: [-HZ, HZ] },
+  { id: 'E', along: 'z', at: HX, len: 2 * HZ, u: [-HZ, HZ] }
+];
+
+for (const w of WALLS) {
+  const sfx = w.id === 'S' ? '_S' : '';
+  const glass = 'glassExt' + sfx, mull = 'mullExt' + sfx;
+  const inward = w.id === 'S' ? -1 : w.id === 'N' ? 1 : w.id === 'W' ? 1 : -1;
+  const n = Math.round(w.len / 2);
+  for (let i = 0; i <= n; i++) {
+    const u = w.u[0] + i * (w.len / n);
+    const off = w.at + inward * 0.05;
+    if (w.along === 'x') B(mull, .09, EAVE - Y0, .09, u, (Y0 + EAVE) / 2, off);
+    else B(mull, .09, EAVE - Y0, .09, off, (Y0 + EAVE) / 2, u);
+  }
+  /* 一层玻璃 0→4.2 */
+  if (w.along === 'x') B(glass, w.len, SB - Y0, .02, 0, (Y0 + SB) / 2, w.at);
+  else B(glass, .02, SB - Y0, w.len, w.at, (Y0 + SB) / 2, 0);
+  /* 二层玻璃 4.5→8.5 */
+  if (w.along === 'x') B(glass, w.len, ROOFB - ST, .02, 0, (ST + ROOFB) / 2, w.at);
+  else B(glass, .02, ROOFB - ST, w.len, w.at, (ST + ROOFB) / 2, 0);
+  /* 二层横向分格 */
+  if (w.along === 'x') B(mull, w.len, .07, .07, 0, 6.55, w.at + inward * .05);
+  else B(mull, .07, .07, w.len, w.at + inward * .05, 6.55, 0);
+  /* 窗台线 */
+  if (w.along === 'x') B(mull, w.len, .05, .13, 0, Y0 + .025, w.at + inward * .06);
+  else B(mull, .13, .05, w.len, w.at + inward * .06, Y0 + .025, 0);
+}
+
+/* 入口：双开门 + 雨篷（随南墙一起剖切） */
+{
+  const z = HZ;
+  B('mullExt_S', 3.4, .12, .16, 0, 3.02, z - .02);
+  B('mullExt_S', .12, 3.0, .16, -1.66, 1.5, z - .02);
+  B('mullExt_S', .12, 3.0, .16, 1.66, 1.5, z - .02);
+  B('glassExt_S', 3.3, 2.94, .03, 0, 1.49, z - .01);
+  B('mullExt_S', .05, 1.0, .06, -.42, 1.15, z - .06);
+  B('mullExt_S', .05, 1.0, .06, .42, 1.15, z - .06);
+  /* 雨篷 */
+  B('bronze', 6.4, .20, 3.0, 0, 3.36, z + 1.5);
+  B('oakLight', 6.0, .04, 2.7, 0, 3.24, z + 1.45);
+  B('steel', .14, 3.2, .14, -2.9, 1.6, z + 2.7);
+  B('steel', .14, 3.2, .14, 2.9, 1.6, z + 2.7);
+  /* 室外铺装台 */
+  B('concrete', 12, .10, 5.6, 0, -.05, z + 2.9);
+}
+
+/* =====================================================================
+   8. 屋顶（檐口 8.8）+ 木格栅天窗
+   ===================================================================== */
+{
+  const OX = HX + .8, OZ = HZ + .8;
+  const roof = (x0, x1, z0, z1) => {
+    const g = new THREE.BoxGeometry(x1 - x0, EAVE - ROOFB, z1 - z0);
+    const m = new THREE.Mesh(g, [mat.bronze, mat.bronze, mat.roofTop, mat.plaster, mat.bronze, mat.bronze]);
+    m.position.set((x0 + x1) / 2, (ROOFB + EAVE) / 2, (z0 + z1) / 2);
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+  };
+  roof(-OX, OX, -OZ, -VZ);
+  roof(-OX, OX, VZ, OZ);
+  roof(-OX, -VX, -VZ, VZ);
+  roof(VX, OX, -VZ, VZ);
+
+  /* 天窗边框 */
+  B('bronze', 2 * VX + .3, .16, .16, 0, ROOFB + .06, -VZ + .05);
+  B('bronze', 2 * VX + .3, .16, .16, 0, ROOFB + .06, VZ - .05);
+  B('bronze', .16, .16, 2 * VZ, -VX + .05, ROOFB + .06, 0);
+  B('bronze', .16, .16, 2 * VZ, VX - .05, ROOFB + .06, 0);
+
+  /* 木格栅：纵向 11 根 + 横向 7 根 */
+  for (let i = 0; i <= 10; i++) {
+    const x = -VX + .3 + i * ((2 * VX - .6) / 10);
+    B('oak', .13, .20, 2 * VZ - .1, x, ROOFB + .10, 0);
+  }
+  for (let j = 0; j <= 6; j++) {
+    const z = -VZ + .3 + j * ((2 * VZ - .6) / 6);
+    B('oak', 2 * VX - .1, .15, .11, 0, ROOFB + .075, z);
+  }
+  /* 天窗玻璃（顶面 8.76） */
+  B('skyGlass', 2 * VX, .02, 2 * VZ, 0, EAVE - .04, 0);
+
+  /* 环廊天花木格栅（温暖顶棚） */
+  for (let x = -HX + .4; x < HX - .3; x += .8) {
+    B('oak', .06, .11, RING - .1, x, ROOFB - .055, -HZ + RING / 2);
+    B('oak', .06, .11, RING - .1, x, ROOFB - .055, HZ - RING / 2);
+  }
+  for (let z = -VZ + .4; z < VZ - .3; z += .8) {
+    B('oak', RING - .1, .11, .06, -HX + RING / 2, ROOFB - .055, z);
+    B('oak', RING - .1, .11, .06, HX - RING / 2, ROOFB - .055, z);
+  }
+}
+
+/* =====================================================================
+   9. 双楼梯：25 × 0.18 = 4.50，顶面 z = -4.2 与楼板顶面平接
+   ===================================================================== */
+function stair(side) {            // side = -1 西 / +1 东
+  const xo = side * ST_XO, xi = side * ST_XI;
+  const xc = (xo + xi) / 2;
+  for (let i = 0; i < NSTEP; i++) {
+    const top = (i + 1) * RISE;
+    const zf = ST_ZB - (i + 1) * TREAD;   // 朝南立面
+    const zc = zf + TREAD / 2;
+    B('oak', ST_W, top, TREAD, xc, top / 2, zc);
+    B('bronze', ST_W - .06, .008, .03, xc, top + .004, zf + .012);   // 铜踏口
+  }
+  /* 内侧玻璃栏板 + 木扶手（沿踏步鼻线 32.7° 起坡） */
+  const z0 = ST_ZB - TREAD, y0 = RISE, z1 = ST_ZT, y1 = NSTEP * RISE;
+  const L = Math.hypot(z1 - z0, y1 - y0);
+  const ang = Math.atan2(y1 - y0, z0 - z1);       // 朝 -Z 上升
+  const zm = (z0 + z1) / 2, ym = (y0 + y1) / 2;
+  B('glassRail', .022, .88, L, xi, ym + .44, zm, 0, ang);
+  B('oakLight', .12, .06, L + .1, xi, ym + .92, zm, 0, ang);
+  B('bronze', .05, .05, L, xi, ym + .885, zm, 0, ang);
+  /* 立杆 */
+  for (let i = 0; i < NSTEP; i += 4) {
+    const z = ST_ZB - (i + .5) * TREAD, y = (i + 1) * RISE;
+    B('bronze', .035, .9, .035, xi, y + .45, z);
+  }
+  /* 梯底起步梁 */
+  B('bronze', .06, .10, .5, xi, .10, ST_ZB - .1);
+}
+
+stair(-1);
+stair(+1);
+
+/* =====================================================================
+   10. 二层环廊护栏：玻璃 + 木扶手，高 1.05，仅在两梯口留洞
+   ===================================================================== */
+function railRun(ax, az, bx, bz, yb) {
+  const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+  if (len < .05) return;
+  const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+  const ry = Math.atan2(dx, dz);
+  B('glassRail', .022, .95, len, cx, yb + .475, cz, ry);
+  B('oakLight', .13, .10, len + .06, cx, yb + 1.0, cz, ry);
+  B('bronze', .02, .035, len, cx, yb + .945, cz, ry);
+  const n = Math.max(1, Math.round(len / 2.4));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    B('bronze', .05, 1.0, .05, ax + dx * t, yb + .5, az + dz * t);
+  }
+}
+
+const RX = VX - .012, RZ = VZ - .012;
+railRun(-RX, -VZ, -RX, VZ, ST);        // 西
+railRun(RX, -VZ, RX, VZ, ST);          // 东
+railRun(-VX, RZ, VX, RZ, ST);          // 南（完整）
+railRun(-ST_XI, -RZ, ST_XI, -RZ, ST);  // 北（两端精确留出 1.8m 梯口）
+
+/* =====================================================================
+   11. 书架 + 书本（实例化，绝不漂浮出层板）
+   ===================================================================== */
+const bookM = [], bookC = [];
+const SPINES = [0x8d2f2a, 0x2c4a52, 0xbf8b3c, 0x3c5a3a, 0xa9603a, 0x54506e,
+                0x8a6a4b, 0xd8cdb6, 0x2a2f38, 0x7a2f45, 0xc9a15c, 0x45697a];
+const bookGeo = new THREE.BoxGeometry(1, 1, 1);
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _m4 = new THREE.Matrix4();
+
+function shelfRun(cx, cz, ry, width, yBase, H) {
+  const D = .36, T = .035, PN = .035;
+  const L = (lx, lz, sx, sy, sz, ly, k = 'oak') => P(k, cx, cz, ry, yBase, lx, ly, lz, sx, sy, sz);
+
+  L(0, 0, width, .10, D - .04, .05);                                   // 踢脚
+  L(-(width / 2 - PN / 2), 0, PN, H - .10, D, .10 + (H - .10) / 2);    // 侧板
+  L((width / 2 - PN / 2), 0, PN, H - .10, D, .10 + (H - .10) / 2);
+  L(0, -(D / 2 - .015), width, H - .10, .03, .10 + (H - .10) / 2);     // 背板
+  L(0, 0, width + .03, T, D + .02, H - T / 2);                         // 顶板
+
+  const NB = 5, yTop = H - .45, step = (yTop - .10) / (NB - 1);
+  const inner = width / 2 - PN - .01;
+
+  for (let i = 0; i < NB; i++) {
+    const yb = .10 + i * step;
+    const top = yb + T;                        // 层板顶面 —— 书本底面基准
+    L(0, 0, width - 2 * PN, T, D - .02, yb + T / 2);
+    /* 书本 */
+    let x = -inner + .012;
+    const maxH = Math.min(step - .105, .40);
+    while (x < inner - .03) {
+      if (Math.random() < .07) { x += rnd(.04, .11); continue; }        // 留空隙
+      const bw = rnd(.022, .052);
+      if (x + bw > inner - .01) break;
+      const bh = Math.max(.16, Math.min(maxH, rnd(.20, .34)));
+      const bd = rnd(.15, .23);
+      const lx = x + bw / 2, lz = D / 2 - .025 - bd / 2;
+      const [wx, wz] = W(cx, cz, ry, lx, lz);
+      _e.set(0, ry, 0); _q.setFromEuler(_e);
+      _v.set(wx, yBase + top + bh / 2, wz);
+      _s.set(bw, bh, bd);
+      bookM.push(new THREE.Matrix4().compose(_v.clone(), _q.clone(), _s.clone()));
+      const c = new THREE.Color(pick(SPINES));
+      c.offsetHSL(rnd(-.02, .02), rnd(-.07, .05), rnd(-.06, .07));
+      bookC.push(c);
+      x += bw + rnd(.001, .004);
+    }
+  }
+}
+
+/* 一层：沿挑空内圈（离栏板 1.5m），书脊面向中庭 */
+const SH_X = -VX - 1.5 - .18;     // ±7.88
+const SH_Z = -VZ - 1.5 - .18;     // ±5.88
+for (const s of [-1, 1]) {
+  for (const z of [-6.0, -2.0, 2.0, 6.0]) shelfRun(s * Math.abs(SH_X), z, s * Math.PI / 2, 3.7, Y0, 2.6);
+  for (const z of [-6.0, -2.0, 2.0, 6.0]) shelfRun(s * Math.abs(SH_X), z, s * Math.PI / 2, 3.7, ST, 2.25);
+}
+for (const s of [-1, 1]) {
+  for (const x of [-3.9, 0, 3.9]) shelfRun(x, -Math.abs(SH_Z), s > 0 ? 0 : Math.PI, 3.7, Y0, 2.6);
+  for (const x of [-3.9, 0, 3.9]) shelfRun(x, -Math.abs(SH_Z), s > 0 ? 0 : Math.PI, 3.7, ST, 2.25);
+}
+
+/* =====================================================================
+   12. 阅览桌 / 座椅 / 绿罩台灯
+   ===================================================================== */
+const shadeGeo = new THREE.CylinderGeometry(.035, .15, .11, 18, 1, true);
+const discGeo = new THREE.CircleGeometry(.148, 20);
+discGeo.rotateX(Math.PI / 2);
+const bulbGeo = new THREE.SphereGeometry(.032, 10, 8);
+
+function pushGeo(key, geo, px, py, pz, sx = 1, sy = 1, sz = 1, ry = 0) {
+  const b = BATCH.get(key); if (!b) return;
+  const g = geo.clone();
+  if (sx !== 1 || sy !== 1 || sz !== 1) g.scale(sx, sy, sz);
+  if (ry) g.rotateY(ry);
+  g.translate(px, py, pz);
+  b.geos.push(g);
+}
+
+function lamp(cx, cz, ry, yb, lx, lz) {
+  const [wx, wz] = W(cx, cz, ry, lx, lz);
+  pushGeo('bronze', discGeo, wx, yb + .765, wz, .42, 1, .42);           // 底座
+  B('bronze', .022, .30, .022, wx, yb + .91, wz);
+  pushGeo('lamp', shadeGeo, wx, yb + 1.10, wz, 1, 1, 1, ry);
+  pushGeo('bulb', discGeo, wx, yb + 1.042, wz, 1, 1, 1);
+  pushGeo('bulb', bulbGeo, wx, yb + 1.03, wz, 1, 1, 1);
+}
+
+function chair(cx, cz, ry, yb) {
+  const D = .5;
+  for (const a of [-1, 1]) for (const b of [-1, 1])
+    P('oakDark', cx, cz, ry, yb, a * .19, (D / 2 - .04), .035, .40, .035, .20);
+  P('oak', cx, cz, ry, yb, 0, 0, .46, .05, .46, .425);
+  P('fabric', cx, cz, ry, yb, 0, 0, .44, .045, .44, .472);
+  P('oak', cx, cz, ry, yb, 0, -D / 2 + .03, .44, .42, .035, .64);
+  P('fabric', cx, cz, ry, yb, 0, -D / 2 + .055, .38, .30, .02, .62);
+}
+
+function table(cx, cz, ry, yb, len, withLamp = true) {
+  const D = .95, H = .74;
+  P('oakLight', cx, cz, ry, yb, 0, 0, len, .05, D, H - .025);
+  for (const s of [-1, 1])
+    P('oak', cx, cz, ry, yb, s * (len / 2 - .42), 0, .07, H - .05, .72, (H - .05) / 2);
+  P('bronze', cx, cz, ry, yb, 0, 0, len - .95, .04, .04, .32);
+  if (withLamp) for (const s of [-1, 1]) lamp(cx, cz, ry, yb, s * (len / 2 - .42), .02);
+  for (const s of [-1, 1]) for (const t of [-1, 1]) chair(cx, cz, ry, yb, s * (len / 4), t * (.42 + .30));
+}
+
+/* 一层：西 / 东 / 北 沿玻璃 */
+for (const s of [-1, 1]) for (const z of [-5.6, -1.9, 1.8, 5.5]) table(s * 9.42, z, s * Math.PI / 2, Y0, 3.0);
+for (const x of [-3.6, 0, 3.6]) table(x, -7.42, 0, Y0, 3.0);
+/* 二层：西 / 东 / 南 */
+for (const s of [-1, 1]) for (const z of [-5.6, -1.9, 1.8, 5.5]) table(s * 9.42, z, s * Math.PI / 2, ST, 3.0);
+for (const x of [-3.9, 0, 3.9]) table(x, 7.45, 0, ST, 3.0);
+
+/* =====================================================================
+   13. 中庭共享长桌 + 吊灯 + 大厅接待台
+   ===================================================================== */
+{
+  const TL = 6.4, TD = 1.35, TH2 = .75, cz = .3;
+  B('oakLight', TL, .07, TD, 0, TH2 - .035, cz);
+  for (const s of [-1, 1]) B('oakDark', .10, TH2 - .07, TD - .18, s * (TL / 2 - .55), (TH2 - .07) / 2, cz);
+  B('bronze', TL - 1.5, .05, .06, 0, .34, cz);
+  /* 长凳 */
+  for (let i = 0; i < 5; i++) {
+    const x = -2.55 + i * 1.28;
+    for (const s of [-1, 1]) {
+      B('oakLight', 1.15, .06, .40, x, .45, cz + s * .95);
+      B('steel', .06, .42, .34, x - .45, .21, cz + s * .95);
+      B('steel', .06, .42, .34, x + .45, .21, cz + s * .95);
+    }
+  }
+  /* 黄铜吊灯 5 盏 */
+  for (let i = 0; i < 5; i++) {
+    const x = -2.4 + i * 1.2;
+    B('steel', .012, ROOFB - 3.62, .012, x, (3.62 + ROOFB) / 2, cz);
+    pushGeo('bronze', shadeGeo, x, 3.56, cz, 2.2, 1.5, 2.2);
+    pushGeo('bulb', discGeo, x, 3.46, cz, 2.1, 1, 2.1);
+    pushGeo('bulb', bulbGeo, x, 3.44, cz, 1.9, 1, 1.9);
+  }
+  /* 大厅接待台 */
+  B('oak', 4.2, 1.02, 1.0, -5.4, .51, 6.15);
+  B('bronze', 4.34, .06, 1.12, -5.4, 1.05, 6.15);
+  B('oakDark', 3.4, .9, .5, -5.4, 1.9, 7.1);
+  /* 休息区 */
+  B('rug', 5.2, .02, 4.2, 5.2, .01, 6.2);
+  for (const s of [-1, 1]) {
+    B('fabric2', 1.5, .42, .85, 5.2 + s * 1.55, .24, 5.15);
+    B('fabric2', 1.5, .52, .22, 5.2 + s * 1.55, .68, 4.78);
+    B('fabric2', .22, .52, .85, 5.2 + s * 1.55 + (s > 0 ? .64 : -.64), .48, 5.15);
+  }
+  B('oakLight', 1.5, .05, .8, 5.2, .40, 6.45);
+  B('steel', .12, .38, .55, 5.2, .19, 6.45);
+}
+
+/* 绿植 */
+const icoGeo = new THREE.IcosahedronGeometry(1, 1);
+const potGeo = new THREE.CylinderGeometry(.24, .18, .5, 18);
+const soilGeo = new THREE.CylinderGeometry(.235, .235, .03, 18);
+function plant(cx, cz, yb, sc = 1) {
+  pushGeo('pot', potGeo, cx, yb + .25 * sc, cz, sc, sc, sc);
+  pushGeo('leaf', soilGeo, cx, yb + .5 * sc, cz, sc, sc, sc);
+  const blobs = [[0, .95, 0, .46], [.22, .78, .12, .30], [-.2, .84, -.16, .28],
+                 [.06, 1.18, -.14, .26], [-.12, .70, .22, .22]];
+  for (const b of blobs) pushGeo('leaf', icoGeo, cx + b[0] * sc, yb + b[1] * sc, cz + b[2] * sc, b[3] * sc, b[3] * sc * .82, b[3] * sc);
+}
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) plant(sx * 3.45, sz * 3.45, Y0, 1.05);
+plant(-8.6, 7.3, Y0); plant(8.6, 7.3, Y0); plant(-9.2, 3.0, Y0, .9);
+plant(-6.9, 4.95, ST, .85); plant(6.9, 4.95, ST, .85); plant(-6.9, -4.95, ST, .85);
+
+/* =====================================================================
+   14. 外部环境
+   ===================================================================== */
+{
+  const g = new THREE.PlaneGeometry(260, 260);
+  const t = groundTex.clone(); t.needsUpdate = true; t.repeat.set(64, 64);
+  const m = new THREE.Mesh(g, M({ map: t, color: 0xcfc8bc, roughness: .95, envMapIntensity: .4 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = -.055;
+  m.receiveShadow = true;
+  scene.add(m);
+}
+{
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, toneMapped: true }));
+  scene.add(sky);
+}
+scene.fog = new THREE.Fog(0xf2ece1, 70, 215);
+
+/* 行道树 */
+batch('bark', mat.oakDark);
+const trunkGeo = new THREE.CylinderGeometry(.16, .24, 1, 8);
+const TREES = [[-15, -12, 1.0], [13, -14.5, 1.15], [-19, 4, .9], [17.5, 9, 1.1],
+               [-13.5, 15, 1.0], [14, 17.5, .95], [-24, -4, 1.2], [23, -7, 1.0],
+               [-21, -19, .85], [21, -20, 1.05]];
+for (const [tx, tz, ts] of TREES) {
+  const th = 3.2 * ts;
+  pushGeo('bark', trunkGeo, tx, th / 2, tz, ts, th, ts);
+  for (const b of [[0, th + .8, 0, 2.0], [.9, th + .2, .4, 1.3], [-.8, th + .3, -.5, 1.25], [.2, th + 1.9, -.3, 1.1]])
+    pushGeo('leaf', icoGeo, tx + b[0] * ts, b[1] * ts, tz + b[2] * ts, b[3] * ts, b[3] * ts * .88, b[3] * ts);
+}
+
+/* =====================================================================
+   15. 合并 + 书本实例化
+   ===================================================================== */
+finalizeAll();
+
+{
+  const inst = new THREE.InstancedMesh(bookGeo,
+    M({ map: bookTex, roughness: .78, metalness: 0, envMapIntensity: .35 }), bookM.length);
+  for (let i = 0; i < bookM.length; i++) {
+    inst.setMatrixAt(i, bookM[i]);
+    inst.setColorAt(i, bookC[i]);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  inst.castShadow = true; inst.receiveShadow = true;
+  scene.add(inst);
+  CHECK.books = bookM.length;
+}
+
+/* 台灯暖光（少量点光源，无阴影） */
+const LAMPS = [[-9.4, -1.9], [9.4, 1.8], [-2.0, .3], [5.2, 6.2]];
+for (const [lx, lz] of LAMPS) {
+  const pl = new THREE.PointLight(0xffcf8f, 9, 7.5, 2);
+  pl.position.set(lx, lz === .3 ? 3.4 : 1.85, lz);
+  scene.add(pl);
+}
+
+/* =====================================================================
+   16. 机位
+   ===================================================================== */
+const VIEWS = [
+  { id: 'atrium', label: '中庭仰望', desc: '一层中庭 · 仰望环廊 / 双梯 / 天窗', fov: 64,
+    pos: [.4, 1.52, 4.0], tgt: [0, 6.3, -2.6], cut: false },
+  { id: 'ring', label: '二层环廊', desc: '栏杆边 · 俯瞰中庭与对侧梯口', fov: 58,
+    pos: [2.2, 5.52, 5.15], tgt: [-2.6, 3.1, -4.5], cut: false },
+  { id: 'stair', label: '楼梯特写', desc: '踏步逐级与 4.5m 楼板衔接', fov: 58,
+    pos: [-4.95, 1.9, 2.75], tgt: [-5.75, 4.5, -4.2], cut: false },
+  { id: 'section', label: '建筑剖面', desc: '南侧前墙剖切 · 上下两层全貌', fov: 36,
+    pos: [15, 10.4, 24.5], tgt: [0, 3.5, .4], cut: true },
+  { id: 'roof', label: '屋顶鸟瞰', desc: '天窗木格栅与中庭空间布局', fov: 42,
+    pos: [13.2, 19.6, 12.4], tgt: [-.8, 3.0, -1.2], cut: false }
+];
+
+const dock = document.getElementById('views');
+VIEWS.forEach((v, i) => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.dataset.id = v.id; b.type = 'button';
+  b.innerHTML = `<span class="n">${i + 1}</span>${v.label}`;
+  b.addEventListener('click', () => applyView(v));
+  dock.appendChild(b);
+});
+
+let tween = null, current = null;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function applyView(v, instant = false) {
+  current = v;
+  southGroup.visible = !v.cut;
+  document.querySelectorAll('.btn').forEach(b => b.classList.toggle('on', b.dataset.id === v.id));
+  document.getElementById('vname').textContent = v.label;
+  document.getElementById('vdesc').textContent = v.desc;
+
+  const p1 = new THREE.Vector3(...v.pos), q1 = new THREE.Vector3(...v.tgt);
+  const asp = camera.aspect || 1.7;
+  if (asp < 1.4) {                              // 窄视口自动后退，避免裁切
+    const k = Math.pow(1.4 / Math.max(asp, .5), .55);
+    p1.sub(q1).multiplyScalar(k).add(q1);
+  }
+  if (instant) {
+    camera.position.copy(p1); controls.target.copy(q1);
+    camera.fov = v.fov; camera.updateProjectionMatrix(); controls.update();
+    return;
+  }
+  tween = { t: 0, dur: 1.45, p0: camera.position.clone(), p1, q0: controls.target.clone(), q1, f0: camera.fov, f1: v.fov };
+}
+
+controls.addEventListener('start', () => { tween = null; });
+addEventListener('keydown', e => {
+  const i = parseInt(e.key, 10);
+  if (i >= 1 && i <= VIEWS.length) applyView(VIEWS[i - 1]);
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* =====================================================================
+   17. 循环
+   ===================================================================== */
+const clock = new THREE.Clock();
+function tick() {
+  const dt = Math.min(clock.getDelta(), .05);
+  if (tween) {
+    tween.t += dt / tween.dur;
+    const e = ease(Math.min(tween.t, 1));
+    camera.position.lerpVectors(tween.p0, tween.p1, e);
+    controls.target.lerpVectors(tween.q0, tween.q1, e);
+    camera.fov = tween.f0 + (tween.f1 - tween.f0) * e;
+    camera.updateProjectionMatrix();
+    if (tween.t >= 1) tween = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+applyView(VIEWS[0], true);
+tick();
+
+/* 首帧后撤出载入层 */
+requestAnimationFrame(() => {
+  window.__ok = true;
+  document.getElementById('boot').classList.add('off');
+  console.info('[几何闭合校验]', JSON.stringify(CHECK));
+});
+</script>
+</body>
+</html>
